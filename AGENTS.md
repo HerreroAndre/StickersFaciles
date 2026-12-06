@@ -2,7 +2,7 @@
 
 ## Alcance y autorizaciones
 
-- Trabajar exclusivamente en la fase autorizada. La autorización vigente cubre únicamente la Fase 0: investigación, documentación y validación inicial.
+- Trabajar exclusivamente en la fase autorizada. La Fase 0 fue aprobada. La autorización vigente cubre exclusivamente la Fase 1: fundamentos técnicos y visuales. No iniciar Fase 2 ni ejecutar las POC de integración con WhatsApp.
 - No avanzar a otra fase ni ejecutar sus pruebas de concepto sin aprobación expresa del usuario.
 - Antes de modificar código, leer README.md, docs/PROGRESS.md y los documentos de requisitos, arquitectura e investigación relevantes.
 - No modificar archivos ajenos al alcance. Preservar cambios y buffers del usuario.
@@ -15,7 +15,7 @@
 - Mantener un único módulo Android inicialmente, MVVM y separación entre presentación, dominio y adaptadores de datos por funcionalidad.
 - Aislar WhatsApp del editor y de la persistencia. No imponer restricciones de exportación a toda la biblioteca.
 - Utilizar dependencias estables, gratuitas y compatibles con API 29 y la cadena de herramientas existente. Justificar cambios de versiones y verificar licencias.
-- Mantener los textos de interfaz en recursos de Android, en español. La plantilla actual aún contiene texto de ejemplo; corregirlo en la fase autorizada correspondiente.
+- Mantener todos los textos de interfaz en recursos de Android, en español. No reintroducir textos de ejemplo ni mensajes de éxito para operaciones pendientes.
 - Procesamiento y almacenamiento locales. No introducir servidores, credenciales, datos privados, sesiones de WhatsApp ni archivos personales en el repositorio.
 - No eludir Scoped Storage ni acceder a bases de datos privadas de otras aplicaciones.
 - No presentar funciones simuladas, propuestas o pruebas parciales como funcionalidades terminadas.
@@ -26,6 +26,7 @@
 
 - Usar las herramientas MCP de Android Studio para leer, buscar y editar archivos, respetando sus controles de concurrencia.
 - Ejecutar las pruebas relevantes y la compilación que corresponda. Evitar compilaciones y pruebas repetitivas si no hubo cambios que las justifiquen.
-- No iniciar emuladores ni pruebas instrumentadas durante la Fase 0.
+- No iniciar emuladores automáticamente. En Fase 1 las pruebas instrumentadas quedan disponibles para ejecución manual; compilarlas no equivale a ejecutarlas.
+- Mantener JUnit4 y pruebas deterministas de Coroutines para la lógica; verificar DataStore con archivos temporales y usar inyección por constructor. No añadir frameworks de pruebas o DI sin necesidad real.
 - Actualizar docs/PROGRESS.md después de cada tarea con resultados reales, decisiones, pendientes y bloqueos.
 - Al finalizar, informar archivos creados/modificados, verificaciones y problemas pendientes. Detenerse en el límite de fase.

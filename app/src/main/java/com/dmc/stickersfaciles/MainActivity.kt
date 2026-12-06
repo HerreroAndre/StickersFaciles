@@ -1,47 +1,53 @@
 package com.dmc.stickersfaciles
 
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.dmc.stickersfaciles.feature.settings.SettingsViewModel
+import com.dmc.stickersfaciles.navigation.StickersFacilesApp
 import com.dmc.stickersfaciles.ui.theme.StickersFacilesTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val repository = (application as StickersFacilesApplication).preferencesRepository
+        @Suppress("DEPRECATION")
+        val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
-            StickersFacilesTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            val factory = remember { viewModelFactory { initializer { SettingsViewModel(repository) } } }
+            val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
+            val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
+            val darkTheme = state.preferences.theme.isDark(isSystemInDarkTheme())
+            SideEffect {
+                // El detector también sigue la selección manual, no solo el tema del dispositivo.
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                window.isNavigationBarContrastEnforced = false
+            }
+            StickersFacilesTheme(darkTheme = darkTheme, dynamicColor = state.preferences.dynamicColors) {
+                StickersFacilesApp(
+                    settings = state,
+                    dynamicColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                    versionName = versionName,
+                    onThemeChange = settingsViewModel::setTheme,
+                    onDynamicColorsChange = settingsViewModel::setDynamicColors,
+                    onRetryPreferences = settingsViewModel::retryLoading,
+                    onDismissError = settingsViewModel::dismissWriteError,
+                )
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    StickersFacilesTheme {
-        Greeting("Android")
     }
 }

@@ -2,7 +2,7 @@
 
 Proyecto Android personal y de portafolio para crear y organizar una biblioteca local de stickers. La propuesta contempla imágenes, animaciones y composiciones con audio, con integración con WhatsApp y WhatsApp Business donde exista soporte técnico verificable.
 
-**Estado: Fase 0 documentada; pendiente de revisión del usuario.** Actualmente existe la plantilla de Android Studio con Jetpack Compose. La biblioteca, los editores, los respaldos y las exportaciones todavía no están implementados.
+**Estado: Fase 1 implementada, pendiente de revisión y comprobación manual en dispositivo.** La aplicación incluye navegación entre Biblioteca, Paquetes, Crear y WhatsApp, estados vacíos y ajustes de apariencia persistentes. El almacenamiento de stickers, los editores, los respaldos ZIP y las integraciones con WhatsApp todavía no están implementados.
 
 ## Enfoque
 
@@ -20,7 +20,19 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-Validación inicial: BUILD SUCCESSFUL, 43 tareas ejecutadas, 30 segundos. La prueba local disponible es el ejemplo aritmético de la plantilla; no verifica funciones de stickers. No se ejecutaron pruebas instrumentadas ni emuladores.
+La compilación debug y las pruebas unitarias de la Fase 1 finalizaron correctamente. Se prueban selección de temas, estado del ViewModel, errores y persistencia real de DataStore al cerrar y reabrir el archivo. También se compiló la suite instrumentada de navegación y UI, sin ejecutarla ni iniciar emuladores.
+
+## Funcionalidades actuales
+
+- Cuatro destinos inferiores, Biblioteca inicial y Ajustes accesibles desde su barra superior.
+- Estado de filtros y scroll conservado al cambiar de sección; navegación con restauración y prevención de destinos duplicados.
+- Temas claro, oscuro y automático; colores dinámicos desde Android 12, con paleta alternativa y selector persistente.
+- Preferencias locales con DataStore, controles accesibles y tratamiento de errores de lectura/escritura.
+- Estados vacíos coherentes y acciones futuras identificadas como pendientes o deshabilitadas.
+- Interfaz en español, recursos Android, Material 3, edge-to-edge y previews claras/oscuras.
+- Respaldo automático desactivado; exclusiones de nube y transferencia y preferencias en noBackupFilesDir.
+
+Las pruebas manuales de Material You, Atrás, rotación, escala de fuente y reapertura están detalladas en [PROGRESS.md](docs/PROGRESS.md). Con un dispositivo conectado por decisión del usuario, la suite de UI puede ejecutarse con `.\gradlew.bat :app:connectedDebugAndroidTest`.
 
 ## Documentación
 
@@ -31,4 +43,4 @@ Validación inicial: BUILD SUCCESSFUL, 43 tareas ejecutadas, 30 segundos. La pru
 - [Avance, entorno y pendientes](docs/PROGRESS.md)
 - [Instrucciones para agentes](AGENTS.md)
 
-El destino previsto es un repositorio GitHub público; la carpeta inspeccionada todavía no tiene repositorio Git. No se realizaron commits ni publicaciones. La licencia del código propio queda pendiente de elección antes de distribuirlo; las dependencias y los recursos ajenos conservarán sus avisos correspondientes.
+El proyecto dispone ahora de Git. La Fase 1 se desarrolló en feature/phase-1, con seguimiento de origin/feature/phase-1. No se realizaron commits, push ni publicaciones durante esta fase. El destino previsto es un portafolio público; la licencia del código propio queda pendiente de elección antes de distribuirlo y las dependencias conservarán sus avisos.

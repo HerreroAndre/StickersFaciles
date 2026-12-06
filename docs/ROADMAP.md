@@ -1,6 +1,6 @@
 # Hoja de ruta por fases
 
-Cada fase es independiente, se revisa y requiere aprobación expresa antes de iniciar la siguiente. Solo la Fase 0 está autorizada. Las POC están definidas, no implementadas.
+Cada fase es independiente, se revisa y requiere aprobación expresa antes de iniciar la siguiente. La Fase 0 fue revisada y aprobada; la Fase 1 está implementada para revisión, con comprobaciones en dispositivo pendientes. Solo la Fase 1 está autorizada actualmente. La Fase 2 y la ejecución de POC siguen sin autorización; las POC están definidas, no implementadas.
 
 | Fase | Objetivo y alcance | Dependencias | Criterios de aceptación |
 | --- | --- | --- | --- |

@@ -1,0 +1,176 @@
+package com.dmc.stickersfaciles.navigation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.dmc.stickersfaciles.R
+import com.dmc.stickersfaciles.core.settings.AppTheme
+import com.dmc.stickersfaciles.core.ui.AppIcons
+import com.dmc.stickersfaciles.core.ui.AppSpacing
+import com.dmc.stickersfaciles.feature.editor.CreateScreen
+import com.dmc.stickersfaciles.feature.library.LibraryScreen
+import com.dmc.stickersfaciles.feature.packs.PacksScreen
+import com.dmc.stickersfaciles.feature.settings.PreferencesError
+import com.dmc.stickersfaciles.feature.settings.SettingsScreen
+import com.dmc.stickersfaciles.feature.settings.SettingsUiState
+import com.dmc.stickersfaciles.feature.whatsapp.WhatsAppScreen
+
+private enum class MainDestination(val route: String, val label: Int) {
+    LIBRARY("library", R.string.nav_library),
+    PACKS("packs", R.string.nav_packs),
+    CREATE("create", R.string.nav_create),
+    WHATSAPP("whatsapp", R.string.nav_whatsapp),
+}
+
+private const val SETTINGS_ROUTE = "settings"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StickersFacilesApp(
+    settings: SettingsUiState,
+    dynamicColorsSupported: Boolean,
+    versionName: String,
+    onThemeChange: (AppTheme) -> Unit,
+    onDynamicColorsChange: (Boolean) -> Unit,
+    onRetryPreferences: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    if (settings.isLoading || settings.error == PreferencesError.READ) {
+        PreferencesStartup(settings.isLoading, onRetryPreferences)
+        return
+    }
+
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
+    val isSettings = route == SETTINGS_ROUTE
+    val current = MainDestination.entries.firstOrNull { it.route == route } ?: MainDestination.LIBRARY
+
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(stringResource(
+                        if (isSettings) R.string.settings_title
+                        else if (current == MainDestination.LIBRARY) R.string.app_name
+                        else current.label
+                    ))
+                },
+                navigationIcon = {
+                    if (isSettings) {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(AppIcons.Back, contentDescription = stringResource(R.string.navigate_back))
+                        }
+                    }
+                },
+                actions = {
+                    if (current == MainDestination.LIBRARY && !isSettings) {
+                        IconButton(onClick = {
+                            navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
+                        }) {
+                            Icon(AppIcons.Settings, contentDescription = stringResource(R.string.open_settings))
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (!isSettings) {
+                NavigationBar {
+                    MainDestination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            modifier = Modifier.testTag("nav_" + destination.route),
+                            selected = route == destination.route,
+                            onClick = { navController.navigateMain(destination) },
+                            icon = {
+                                Icon(
+                                    imageVector = when (destination) {
+                                        MainDestination.LIBRARY -> AppIcons.Library
+                                        MainDestination.PACKS -> AppIcons.Packs
+                                        MainDestination.CREATE -> AppIcons.Create
+                                        MainDestination.WHATSAPP -> AppIcons.Chat
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                            label = { Text(stringResource(destination.label)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(navController, startDestination = MainDestination.LIBRARY.route) {
+            composable(MainDestination.LIBRARY.route) {
+                LibraryScreen(
+                    padding,
+                    onCreate = { navController.navigateMain(MainDestination.CREATE) },
+                    onImport = { navController.navigateMain(MainDestination.WHATSAPP) },
+                )
+            }
+            composable(MainDestination.PACKS.route) { PacksScreen(padding) }
+            composable(MainDestination.CREATE.route) { CreateScreen(padding) }
+            composable(MainDestination.WHATSAPP.route) { WhatsAppScreen(padding) }
+            composable(SETTINGS_ROUTE) {
+                SettingsScreen(padding, settings, dynamicColorsSupported, versionName,
+                    onThemeChange, onDynamicColorsChange, onDismissError)
+            }
+        }
+    }
+}
+
+private fun NavHostController.navigateMain(destination: MainDestination) {
+    if (currentDestination?.route == destination.route) return
+    navigate(destination.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun PreferencesStartup(isLoading: Boolean, onRetry: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.safeDrawingPadding().padding(AppSpacing.large),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (isLoading) CircularProgressIndicator()
+            Text(
+                stringResource(if (isLoading) R.string.loading_preferences else R.string.preferences_read_error),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (!isLoading) Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+        }
+    }
+}
