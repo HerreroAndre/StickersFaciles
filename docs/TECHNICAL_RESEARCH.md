@@ -1,0 +1,267 @@
+# Investigación técnica — Fase 0
+
+Consulta: 2026-12-03/04, America/Buenos_Aires; cierre documental: 2026-12-04. Hubo acceso a Internet. Las fuentes se consultaron en sus ramas publicadas actuales; son mutables. No se ejecutó ninguna POC, no se vinculó WhatsApp ni se validó una integración en dispositivos.
+
+## 1. Entorno observado
+
+| Elemento | Evidencia local |
+| --- | --- |
+| Estructura | settings.gradle.kts incluye :app, aunque el contexto inicial del IDE reportaba cero subproyectos. Plantilla MainActivity, ui/theme, recursos, prueba JUnit y prueba instrumentada de ejemplo. |
+| Identidad | namespace/applicationId com.dmc.stickersfaciles. |
+| SDK | minSdk 29; compileSdk y targetSdk 37. Plataforma android-37.0 revisión 2, API 37.0, PreviewSdkInt=0. También instaladas plataformas 35 y 36. |
+| Herramientas SDK | Build Tools 35.0.0, 36.0.0 y 36.1.0; platform-tools; NDK 27.1.12297006 y CMake 3.22.1 detectados. El proyecto aún no necesita NDK. No se encontró sdkmanager en cmdline-tools/latest/bin. |
+| AGP / Gradle | 9.5.3 / Wrapper 9.6.0, con checksum de distribución configurado. |
+| Kotlin | Catálogo y plugin Compose 2.2.10; resolución del compilador 2.2.10 observada en el build. AGP usa Kotlin incorporado. El Kotlin 2.3.21 que imprime gradlew --version corresponde al entorno interno de Gradle y no identifica el compilador de la app. |
+| Compose | buildFeatures.compose=true; BOM 2026.02.01, Material 3, tooling y preview. |
+| Java | JBR OpenJDK 25.0.4.1 de Android Studio; daemon solicitado Java 25 en gradle/gradle-daemon-jvm.properties. sourceCompatibility/targetCompatibility Java 11 son el nivel de compilación, no el JDK que ejecuta Gradle. |
+| Tema | La plantilla ya selecciona colores dinámicos desde API 31 y paleta alternativa; sigue el tema del sistema. Todavía no existe selector persistente de tema. |
+| Git | git status, git log y git ls-files fallaron: no existe repositorio Git en esta carpeta ni en sus padres. No se inicializó Git. |
+| Privacidad | Sin permisos nuevos. Manifest de plantilla con allowBackup=true; reglas XML de ejemplo no excluyen datos de nube. Resolver en Fase 1 antes de almacenar medios personales. |
+
+La [tabla oficial AGP 9.5][S10] requiere Gradle 9.6.0, Build Tools 36.0.0 y JDK mínimo 17, y admite API 37. El entorno cumple esa base y la compilación confirma compatibilidad práctica. No se sustituyeron versiones. Las dependencias declaradas antiguas de Activity/Core/Lifecycle se conservan; no interpretar el catálogo como inventario completo de versiones transitivas resueltas.
+
+### Compilación y pruebas
+
+La terminal inicialmente no tenía JAVA_HOME ni java en PATH, por lo que el primer intento de consultar Gradle falló antes de compilar. Se estableció JAVA_HOME únicamente en el subshell a la instalación JBR de Android Studio. No hubo cambios globales.
+
+Comando ejecutado: ` .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest ` con ese JAVA_HOME.
+
+Resultado real: **BUILD SUCCESSFUL in 30s; 43 actionable tasks: 43 executed; código de salida 0**. La única prueba local encontrada en fuentes es addition_isCorrect (2 + 2 = 4). La tarea unitaria terminó correctamente; no acredita lógica de stickers.
+
+La búsqueda del XML de resultados dentro de app/build fue bloqueada por las políticas de exclusión del IDE. No se eludió esa exclusión ni se afirma un conteo leído del reporte XML. La evidencia de ejecución es el resultado de Gradle y el archivo de prueba inspeccionado. No se ejecutaron instrumentadas, emuladores, release, benchmarks ni pruebas de WhatsApp.
+
+.gitignore ya excluía local.properties, cachés y builds (app/.gitignore cubre app/build). Se amplió para builds de cualquier módulo, Kotlin, configuración local del IDE, secretos, firmas y carpetas locales de medios/respaldos. No sustituye una revisión de archivos antes de publicar. Sin Git no se pudo ejecutar una revisión de diferencias o de archivos rastreados.
+
+## 2. Stickers convencionales
+
+### Contrato y validación
+
+El [README Android oficial][S01] documenta WebP de 512 × 512, fondo transparente, paquetes de un único tipo y entre 3 y 30 stickers. Estáticos: hasta 100 KB; animados: hasta 500 KB, duración total hasta 10 segundos y frames de al menos 8 ms. Icono estático: 96 × 96, hasta 50 KB. Recomienda contorno blanco de 8 px y primer frame representativo.
+
+El README menciona de 1 a 10 paquetes por aplicación: mantener ese perfil conservador para exportación hasta comprobar su comportamiento actual; no trasladarlo a los paquetes locales. image_data_version permite anunciar cambios y animated_sticker_pack distingue animaciones. avoid_cache está obsoleto y se ignora desde WhatsApp 2.25.9.78. [Fuente][S01]
+
+El [validador de referencia][S02] calcula KB como 1024 bytes: límites 102400 / 512000 bytes. Comprueba dimensiones, cantidad, datos del paquete y consistencia de tipo; una animación debe tener más de un frame. Exige de uno a tres emojis por sticker. Hay diferencias entre texto y código: el icono se recomienda a 96 px, pero el validador admite 24–512; el identificador tiene discrepancias menores de longitud y caracteres. Adoptar 96 px y un ID ASCII seguro menor de 128 caracteres. Probar bordes exactos en POC; no copiar permisividad accidental.
+
+Conservar fondo en el editor no obliga a eliminarlo para exportar: propuesta de adaptación mediante lienzo transparente y márgenes, con previsualización. La aceptación de una imagen totalmente opaca deberá comprobarse; no imponer eliminación automática al original.
+
+### Proveedor e intents
+
+El [proveedor de referencia][S03] expone consultas de metadatos globales o por paquete, lista de stickers y acceso binario con AssetFileDescriptor:
+
+- content://&lt;authority&gt;/metadata
+- content://&lt;authority&gt;/metadata/&lt;pack_identifier&gt;
+- content://&lt;authority&gt;/stickers/&lt;pack_identifier&gt;
+- content://&lt;authority&gt;/stickers_asset/&lt;pack_identifier&gt;/&lt;filename&gt;
+
+Publicar únicamente archivos exportados autorizados y validar cada segmento para evitar acceso fuera de ese conjunto. La declaración documentada requiere proveedor enabled/exported con permiso de lectura com.whatsapp.sticker.READ; no abrir acceso de escritura. Implementación futura sobre archivos privados propios, sin servir toda la biblioteca. [Contrato][S01]
+
+La [actividad oficial][S04] usa com.whatsapp.intent.action.ENABLE_STICKER_PACK con sticker_pack_id, sticker_pack_authority y sticker_pack_name. Permite elegir cliente o indicar paquete destino; WhatsApp solicita confirmación. No confundir lanzar el intent con una exportación aceptada.
+
+### Business, consulta y actualizaciones
+
+Los [clientes de referencia][S05] son com.whatsapp y com.whatsapp.w4b. Consultan sus respectivas autoridades com.whatsapp.provider.sticker_whitelist_check y com.whatsapp.w4b.provider.sticker_whitelist_check en is_whitelisted, pasando authority e identifier y leyendo result. Diseñar tres estados: agregado, no agregado y desconocido/error. Añadir visibilidad específica de paquetes/providers cuando se implemente; no QUERY_ALL_PACKAGES.
+
+La consulta solo cubre paquetes proporcionados por nuestra app. No enumera favoritos o paquetes ajenos. Al actualizar, conservar autoridad/ID y publicar snapshot y versión coherentes; comprobar cuándo refresca cada cliente, caché y reducción/borrado de contenido. No garantizar refresco instantáneo.
+
+### Exportación individual
+
+El contrato de paquetes no ofrece alta de un paquete con un solo sticker. Entrada propuesta: seleccionar un paquete compatible que siga siendo válido, o completar una selección de al menos tres elementos. Si supera el máximo, proponer división; nunca inventar stickers de relleno. Compartir una imagen/animación mediante ACTION_SEND puede ser una alternativa de archivo, pero no se da por probado que la registre como sticker ni como favorito. Esto requiere validación separada.
+
+## 3. Importación y detección autorizada
+
+[Scoped Storage][S07] limita el acceso a datos ajenos. Con el target actual no depender de requestLegacyExternalStorage. [SAF][S06] permite seleccionar documentos o un árbol con intervención del usuario; guardar permisos persistibles de lectura si el proveedor los concede. Revalidarlos al abrir y en cada trabajo: revocación, movimiento, desinstalación del proveedor y restauración pueden invalidarlos.
+
+En API 30+ SAF restringe Android/data y Android/obb; tampoco permite elegir ciertas raíces ni Downloads como árbol. **Android/media no equivale a Android/data**: probar el subárbol de medios que el selector del sistema permita conceder. No garantizar que cada fabricante/cliente lo exponga.
+
+Candidatos habituales de descubrimiento, **no rutas oficiales garantizadas ni verificadas en este equipo**:
+
+- Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers
+- Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Stickers
+- Instalaciones antiguas: WhatsApp/Media/WhatsApp Stickers y variantes Business.
+
+Nombres y localización pueden variar; no construir accesos forzados desde estas cadenas. Usar URI elegida y enumeración de documentos. Si la carpeta no aparece o no se concede, ofrecer selección individual/múltiple y copia manual a un directorio accesible.
+
+| Android | Estrategia y restricción |
+| --- | --- |
+| 10 / API 29 | SAF disponible; no depender del almacenamiento legado aunque algunos equipos lo permitan. |
+| 11–12 / API 30–32 | Scoped Storage obligatorio con target actual; restricciones de árboles anteriores. Comprobar permisos URI tras reinicio. |
+| 13+ / API 33+ | SAF sigue siendo la base sin permisos amplios de medios. Notificaciones requieren tratar autorización cuando corresponda; rechazo no impide importación manual. |
+| 14–17 / API 34–37 | Validar selector, accesos y ejecución diferida en versiones recientes y equipos reales; no extrapolar resultados de API 29. |
+
+Detección propuesta: registrar documento/URI, tamaño y modificación como indicios; copiar a staging solo archivos estables, verificar contenido real y SHA-256 en streaming, presentar candidatos nuevos y pedir selección antes de incorporar. La fecha y el nombre no prueban identidad. Reintentar archivos parcialmente escritos; no notificarlos repetidamente. Calcular hash final aunque los metadatos parezcan iguales si se detecta una modificación. No eliminar ni modificar origen.
+
+[WorkManager][S08] permite trabajo persistente periódico, mínimo 15 minutos; es diferible por restricciones, Doze y decisiones del sistema. No garantiza exactitud ni detección inmediata. Propuesta: trabajo único periódico y revisión al abrir, lotes acotados y cancelables; sin servicios permanentes ni permiso de almacenamiento total. No basar el diseño en FileObserver sobre rutas SAF.
+
+Favoritos, relaciones con chats y paquetes internos no se reconstruyen de una carpeta de WebP. Solo importar archivos visibles; metadatos propios de nuestra biblioteca se crean localmente. No acceder a DB privadas, root, accesibilidad ni sesiones vinculadas para recuperar esa información.
+
+## 4. Stickers sonoros — resultado prioritario
+
+**Oficial documentado:** en el [issue #1163][S09], un colaborador respondió el 2026-11-24 que la API todavía no está disponible para stickers de terceros y que publicarán requisitos cuando esté lista. Consultado el 2026-12-04. La existencia de una función dentro del cliente no implica un contrato para esta app.
+
+**Formato:** no hay codec, contenedor, tamaño, asociación de audio ni endpoints de proveedor oficialmente definidos para este flujo externo en las fuentes revisadas. [WebP RIFF][S11] especifica imagen, alpha, animación y metadatos; no una pista de audio estándar. Sus chunks desconocidos no prueban que WhatsApp reproduzca sonido incrustado.
+
+**Experimental:** el [bot coelhobugado][S12] (MIT) describe WebP y audio Ogg/Opus separados asociados en un mensaje de protocolo reconstruido. Usa Baileys, FFmpeg y un dispositivo vinculado. Su afirmación de tamaños/compatibilidad no modifica los límites oficiales del contrato de paquetes. No fue ejecutado ni verificado. La [extensión sound-sticker-maker][S13] (MIT declarada) depende de WhatsApp Web y sus mecanismos internos; tampoco constituye una integración Android oficial.
+
+**Hipótesis pendientes:** que el cliente comparta conjuntamente imagen y audio mediante una URI accesible, o deje una asociación recuperable en almacenamiento autorizado. Un .webp recibido aislado no permite deducir ni reconstruir el audio ausente. Encontrar un .opus cerca tampoco demuestra asociación.
+
+**No soportado para este alcance:** exportar/actualizar paquetes sonoros mediante el ContentProvider convencional o recuperar sonido y relaciones de mensajes privados sin contrato documentado. No existe evidencia suficiente para prometerlo.
+
+**Viabilidad local:** sí se puede diseñar una composición visual + audio + receta de sincronización en almacenamiento privado y respaldarla. Esto no exige servidor ni sesión externa. Compartir un video renderizado con sonido sería una alternativa multimedia futura, claramente identificada como video, no sticker sonoro integrado.
+
+Los experimentos tienen riesgos de rotura de protocolo, exposición de sesiones/datos, diferencias entre clientes y posibles restricciones de cuenta. No se instalaron ni se propone incorporarlos como solución. Con las restricciones de Android local, sin root ni sesiones externas, la integración sonora queda **bloqueada por API oficial pendiente**, no por falta de un reproductor de audio.
+
+## 5. Matriz de viabilidad de WhatsApp
+
+“Documentado” no significa “probado por este proyecto”.
+
+| Función | Evidencia / estado | Decisión |
+| --- | --- | --- |
+| Paquetes estáticos | Contrato oficial [S01–S04]. | Viable; verificar POC-01. |
+| Paquetes animados | Contrato oficial y validador [S01–S02]. | Viable condicionado al pipeline, POC-02. |
+| Business | Referencia explícita en muestra [S04–S05]. | Probar por separado, sin asumir paridad de todas las versiones. |
+| Exportación individual directa | No demostrada por contrato de paquetes. | Selección de paquete válido; compartir archivo como alternativa diferenciada. |
+| Estado de paquetes propios | Consulta oficial [S05]. | Viable con estado desconocido. |
+| Actualizar propios | Versionado documentado [S01]. | POC de caché/refresco; sin garantía inmediata. |
+| Importación manual | SAF [S06]. | Viable si archivo seleccionado es accesible/decodificable. |
+| Detectar nuevos | Acceso a árbol y trabajo diferido [S06–S08]. | Condicional; POC-03 por equipo y versión. |
+| Favoritos/paquetes ajenos | Sin API en contrato revisado. | Fuera de acceso; no prometer reconstrucción. |
+| Sonido en biblioteca propia | Diseño local, independiente del transporte. | Viable en Fase 6. |
+| Importar sonido recibido | Sin asociación pública verificada. | Pendiente; archivo visual solo no basta. |
+| Exportar sticker sonoro | API externa pendiente [S09]. | No soportado actualmente por vía oficial. |
+
+## 6. Evaluación tecnológica
+
+Son recomendaciones de incorporación gradual, no instalaciones. Confirmar minSdk, versiones transitivas, compatibilidad con Kotlin/AGP y avisos de cada artefacto elegido al incorporarlo. El registro [AndroidX][S14] permite distinguir estable de preview; no actualizar solo por ser más reciente.
+
+| Tecnología | Evaluación, licencia y necesidad | Fase |
+| --- | --- | --- |
+| Kotlin | Mantener 2.2.10 funcional. Apache-2.0 [S15]; adecuado para dominio y UI. | Ya presente / 1 |
+| Compose / Material 3 | Mantener configuración actual. AndroidX Apache-2.0 [S16]; UI declarativa y tema. | Ya presentes / 1 |
+| Coroutines / Flow | Apache-2.0 [S17], concurrencia estructurada y estado. Declarar dependencias directas cuando se usen, sin depender accidentalmente de transitivas. | 1 |
+| DataStore | AndroidX Apache-2.0; preferencias de tema y opciones, no biblioteca relacional. | 1 |
+| Navigation Compose | AndroidX Apache-2.0; suficiente para el flujo previsto, no migrar a otra navegación sin necesidad. Elegir versión estable compatible. | 1 |
+| Hilt | Dagger Apache-2.0 [S18]; útil con repositorios/ViewModels/workers, pero añade generación y compatibilidad de compilador. Empezar con inyección por constructor si el grafo es pequeño; incorporar solo si simplifica. | 1–2, condicional |
+| Room | AndroidX Apache-2.0; relaciones, búsquedas, transacciones y migraciones locales. Sin implementación en Fase 0. Verificar KSP/AGP al elegir versión. | 2 |
+| SAF | API Android; sin biblioteca de pago ni permiso total. Importación y ZIP. Acceso sujeto al proveedor elegido. | 2–3 / 7 |
+| ContentProvider | API Android; contrato de exportación. Aislar snapshots con lectura controlada. No sirve para acceder libremente a otras apps. | POC-01 / 3 |
+| WorkManager | AndroidX Apache-2.0; revisiones diferidas y purga, sin reloj exacto. | 3 / 7 |
+| ImageDecoder | API de plataforma desde 28 [S19], compatible con mínimo 29; imágenes y AnimatedImageDrawable. No proporciona por sí solo un codificador WebP animado ni una API completa de extracción de frames. | 2 / 4–5 |
+| Media3 | AndroidX Apache-2.0; reproducción/edición AV. Transformer depende de codecs del dispositivo y no es un codificador WebP animado; GIF por cargador predeterminado se trata como frame único [S20]. | 5–6; 2 si se necesita audio de biblioteca antes |
+| libwebp | Codificador/decodificador nativo [S21], licencia BSD con avisos [S22]. Candidato a animación, no dependencia inicial. Evaluar JNI, mantenimiento, ABIs, páginas de memoria de 16 KB y costo de APK en POC-02. | POC-02 / 5; 4 solo si encoder Android no basta |
+| ML Kit Subject Segmentation | Procesamiento local, pero beta y descarga mediante Play services [S23]. No elegir como garantía de funcionamiento sin conexión desde primer uso. SDK/modelo sujetos a términos Google [S25], no asumir Apache. | Evaluar en 4 |
+| ML Kit Selfie Segmentation | Modelo incluido, API 23+, beta [S24]; útil para personas, no solución general de objetos. Evaluar calidad y términos, sin compromiso previo. | Evaluar en 4 |
+| Modelo local alternativo | Evaluar runtime y modelo redistribuible incluido. MediaPipe tiene código Apache-2.0 [S26], lo que no determina la licencia de todos los modelos. Guía Android no recuperada en esta consulta; elección y minSdk pendientes. | 4, previo ensayo |
+
+Descartados como base: procesamiento multimedia remoto, bots/Baileys, sesiones WhatsApp Web y almacenamiento total. FFmpeg no se incorpora por defecto: la necesidad, distribución mantenida y licencia según compilación deben justificarse antes de añadir un binario grande. No descartar libwebp por existir ImageDecoder: resuelven responsabilidades distintas.
+
+## 7. Pruebas de concepto propuestas (no ejecutadas)
+
+### POC-01 — Paquete estático
+
+- **Objetivo:** demostrar proveedor, confirmación, alta, consulta y actualización en ambos clientes.
+- **Requisitos/dependencias:** aprobación de Fase 3, app base, tres WebP legales distintos y validados, icono, dispositivo con clientes oficiales y perfil de validación. Sin Room obligatoria para el ensayo aislado.
+- **Procedimiento:** preparar fixtures; implementar proveedor mínimo de solo lectura e intent; registrar versiones; agregar manualmente a Consumer y Business; consultar estado; modificar snapshot y versión conservando ID; comprobar refresco después de cerrar/abrir cliente.
+- **Aceptación:** tres stickers visibles y enviables en cada cliente, sin conversión a imagen; consulta coherente o error explícito; actualización observada y su latencia registrada. Si un cliente falla, documentar aceptación parcial, no anunciar compatibilidad completa.
+- **Riesgos:** caché, paquete ya agregado, visibilidad, permisos del proveedor, diferencias de versión, límite global de paquetes.
+- **Pruebas manuales:** cancelar confirmación, cliente ausente, ambos instalados, restauración del acceso al proveedor y actualización.
+- **Automatizables:** 2/3/30/31 elementos, tamaños límite y +1 byte, dimensiones inválidas, rutas maliciosas, esquema de cursor y apertura de solo archivos publicados. La confirmación del cliente sigue siendo una prueba real.
+
+### POC-02 — Conversión y exportación animada
+
+- **Objetivo:** probar GIF y video a WebP animado compatible con presupuesto de calidad, tiempo y memoria.
+- **Requisitos/dependencias:** POC-01, fixtures locales con licencia, extractor de frames y codificador candidato; no asumir que Media3 completa toda la conversión.
+- **Procedimiento:** GIF con transparencia y disposiciones de frames distintas y video corto; recortar, escalar y codificar; inspeccionar dimensiones, bytes, frames, tiempos y alpha; crear paquete exclusivamente animado; agregar a ambos clientes.
+- **Aceptación:** dentro del perfil oficial, más de un frame, reproducción sin saltos indebidos ni pérdida de transparencia; aceptación real en ambos clientes; registrar memoria máxima, duración y dispositivo antes de aprobar pipeline.
+- **Riesgos:** agotamiento de memoria, codecs no disponibles, frames GIF mal compuestos, HDR/orientación, desajuste temporal, degradación por compresión, compatibilidad de binarios nativos.
+- **Pruebas manuales:** movimiento alto, bordes transparentes, primer/último frame, cancelación y app en segundo plano.
+- **Automatizables:** inspección de encabezados y demux, frame de 7/8 ms, duración 10000/10001 ms, tamaño máximo/+1, estático marcado animado y mezcla de tipos. No afirmar calidad perceptual por hash.
+
+### POC-03 — Importación desde árbol autorizado
+
+- **Objetivo:** comprobar descubrimiento y copia de nuevos medios sin alterar origen.
+- **Requisitos/dependencias:** aprobación de Fase 3, SAF, hashing, almacenamiento privado, fixtures y dispositivos API 29, 30+ y reciente; incluir al menos dos proveedores/fabricantes cuando sea posible.
+- **Procedimiento:** seleccionar carpeta visible; persistir lectura; listar/capturar estado; añadir archivo nuevo desde origen; revisar al abrir y con trabajo periódico; mostrar candidatos; importar seleccionados; repetir, reiniciar dispositivo y revocar permiso.
+- **Aceptación:** copia privada idéntica, SHA-256 coincidente y sin duplicados al repetir; origen intacto; permiso persistente cuando se concede; revocación comprensible y alternativa manual. Registrar retraso real del trabajo, sin SLA.
+- **Riesgos:** Android/media no expuesto, .nomedia, archivos parciales, reloj inexacto, OEM, cierre forzado, enumeraciones costosas y nombres Business variables.
+- **Pruebas manuales:** carpeta real de ambos clientes cuando accesible, denegar acceso/notificación, mover árbol y repetir tras reinicio.
+- **Automatizables:** proveedor de documentos de prueba, metadatos cambiantes, contenido igual con otro nombre, archivos corruptos, hash streaming, trabajador idempotente y sin operaciones de borrado/escritura en origen.
+
+### POC-04 — Investigación experimental de sonido
+
+- **Objetivo:** determinar si aparece una vía oficial local para audio y si un recibido puede recuperarse mediante acceso autorizado; un resultado negativo es válido.
+- **Requisitos/dependencias:** aprobación específica antes de ejecutar, documentación oficial actualizada, muestras propias/consentidas, dispositivo real y versiones registradas. No bots, root, servidores, extensiones ni vinculación de cuentas.
+- **Procedimiento:** volver a revisar contrato e issue; observar función del cliente oficial si está disponible; seleccionar únicamente archivos que el usuario pueda compartir o conceder; inspeccionar contenedores y presencia de pistas/relaciones públicas. Si surge API oficial, ensayar su contrato. Si no surge, detener ensayo de transporte y registrar bloqueo.
+- **Aceptación:** evidencia reproducible y documentada de exportación/importación por contrato oficial, o conclusión explícita de no viabilidad bajo restricciones. No aceptar un video enviado como prueba de sticker sonoro.
+- **Riesgos:** despliegue gradual, ausencia de muestras, formato privado, pérdida de audio al compartir y falsas asociaciones entre archivos.
+- **Pruebas manuales:** comportamiento de recepción/reproducción y archivos visibles, sin inspeccionar DB privada.
+- **Automatizables:** clasificador de contenedor, composición local audio/imagen, validación de referencias, sincronización y respaldo con fixtures; no pueden validar un transporte inexistente.
+- **Bloqueo actual:** API externa sonora pendiente. No comprometer formato ni dependencias hasta resolverlo.
+
+## 8. Registro de fuentes
+
+Todas consultadas el **2026-12-04**, excepto la primera lectura de S00/S01 iniciada el 2026-12-03. Fuentes de repositorios oficiales son evidencia del contrato/muestra publicada; los proyectos experimentales son evidencia de sus propias afirmaciones, no certificación de WhatsApp. No se copió código externo.
+
+| ID | Fuente y uso |
+| --- | --- |
+| S00 | [WhatsApp/stickers](https://github.com/WhatsApp/stickers): repositorio inicial, muestra BSD. |
+| S01 | [README Android][S01]: requisitos y contrato. |
+| S02 | [StickerPackValidator.java][S02]: constantes, bytes y comprobaciones. |
+| S03 | [StickerContentProvider.java][S03]: rutas, columnas y descriptores. |
+| S04 | [AddStickerPackActivity.java][S04]: intent y selección de cliente. |
+| S05 | [WhitelistCheck.java][S05]: paquetes, autoridades y consulta. |
+| S06 | [Android SAF][S06]: selección, restricciones y persistencia. También recuperada en la base documental oficial del IDE. |
+| S07 | [Almacenamiento Android 11][S07]: Scoped Storage. |
+| S08 | [Work requests][S08]: periodicidad y restricciones. |
+| S09 | [Issue oficial #1163][S09]: respuesta del colaborador del 24/11/2026. |
+| S10 | [AGP 9.5][S10]: compatibilidad y revisión 9.5.3. |
+| S11 | [WebP RIFF][S11]: contenedor sin pista sonora estándar. |
+| S12 | [Bot experimental][S12]: lectura documental, no ejecutado. |
+| S13 | [Extensión experimental][S13]: lectura de repositorio, no ejecutada. |
+| S14 | [Versiones AndroidX][S14]: estabilidad. |
+| S15 | [Kotlin FAQ][S15]: mantenimiento y licencia. |
+| S16 | [Licencia AndroidX][S16]: Apache-2.0; revisar avisos por artefacto. |
+| S17 | [Licencia Coroutines][S17]. |
+| S18 | [Licencia Dagger/Hilt][S18]. |
+| S19 | [ImageDecoder][S19]: API de plataforma. |
+| S20 | [Formatos Transformer][S20]: capacidades y límites. |
+| S21 | [API libwebp][S21]: codificación y decodificación. |
+| S22 | [Licencia libwebp][S22]. |
+| S23 | [Subject Segmentation][S23]: beta y modelo descargado. |
+| S24 | [Selfie Segmentation][S24]: beta y modelo incluido. |
+| S25 | [Términos ML Kit][S25]: condiciones del SDK/modelos. |
+| S26 | [Licencia MediaPipe][S26]: licencia del código, no certifica modelos. |
+
+Páginas no recuperadas: guía de migración Kotlin incorporado y guía Android Image Segmenter de MediaPipe. No se usaron para confirmar capacidades. Reconsultar esta última antes de seleccionar runtime/modelo. Kotlin incorporado se identificó por configuración del proyecto y resolución real, con contexto de las [notas AGP 9.0](https://developer.android.com/build/releases/agp-9-0-0-release-notes).
+
+## 9. Incertidumbres y siguiente decisión
+
+Pendientes de evidencia: comportamiento de clientes reales y caché; límite actual de paquetes exportados por app; acceso a carpetas por OEM; audio recibido y asociación autorizada; publicación de API sonora; modelo de segmentación general con licencia y operación completamente local; calidad/costo del pipeline nativo.
+
+La base compila, pero no acredita integración externa, rendimiento ni funcionamiento API 29 en dispositivo. Revisar documentación y aprobar Fase 1; las POC se ejecutarán en sus fases autorizadas. No se avanzó a Fase 1.
+
+[S01]: https://raw.githubusercontent.com/WhatsApp/stickers/main/Android/README.md
+[S02]: https://raw.githubusercontent.com/WhatsApp/stickers/main/Android/app/src/main/java/com/example/samplestickerapp/StickerPackValidator.java
+[S03]: https://raw.githubusercontent.com/WhatsApp/stickers/main/Android/app/src/main/java/com/example/samplestickerapp/StickerContentProvider.java
+[S04]: https://raw.githubusercontent.com/WhatsApp/stickers/main/Android/app/src/main/java/com/example/samplestickerapp/AddStickerPackActivity.java
+[S05]: https://raw.githubusercontent.com/WhatsApp/stickers/main/Android/app/src/main/java/com/example/samplestickerapp/WhitelistCheck.java
+[S06]: https://developer.android.com/training/data-storage/shared/documents-files
+[S07]: https://developer.android.com/about/versions/11/privacy/storage
+[S08]: https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work
+[S09]: https://github.com/WhatsApp/stickers/issues/1163
+[S10]: https://developer.android.com/build/releases/agp-9-5-0-release-notes
+[S11]: https://developers.google.com/speed/webp/docs/riff_container
+[S12]: https://github.com/coelhobugado/whatsapp-figurinhas-com-som
+[S13]: https://github.com/haythamasalama/sound-sticker-maker
+[S14]: https://developer.android.com/jetpack/androidx/versions
+[S15]: https://kotlinlang.org/docs/faq.html
+[S16]: https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt
+[S17]: https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt
+[S18]: https://github.com/google/dagger/blob/master/LICENSE.txt
+[S19]: https://developer.android.com/reference/android/graphics/ImageDecoder
+[S20]: https://developer.android.com/media/media3/transformer/supported-formats
+[S21]: https://developers.google.com/speed/webp/docs/api
+[S22]: https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/COPYING
+[S23]: https://developers.google.com/ml-kit/vision/subject-segmentation/android
+[S24]: https://developers.google.com/ml-kit/vision/selfie-segmentation/android
+[S25]: https://developers.google.com/ml-kit/terms
+[S26]: https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE

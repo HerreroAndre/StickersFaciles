@@ -1,0 +1,30 @@
+# Configuración local y archivos generados
+*.iml
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+*.hprof
+
+# Firmas y secretos locales
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+secrets.properties
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.p12
+*.pfx
+
+# Datos personales y respaldos de trabajo (no fixtures de pruebas)
+/local-media/
+/local-backups/
