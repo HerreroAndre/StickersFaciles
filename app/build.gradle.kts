@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.android.application)
@@ -38,6 +40,38 @@ android {
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+// Verificación estática del artefacto real; no instala ni ejecuta la aplicación.
+tasks.register("verifyReleasePocIsolation") {
+    dependsOn("assembleRelease")
+    val apkDirectory = layout.buildDirectory.dir("outputs/apk/release")
+    inputs.dir(apkDirectory)
+    doLast {
+        val apks = apkDirectory.get().asFile.listFiles()?.filter { it.extension == "apk" }.orEmpty()
+        check(apks.isNotEmpty()) { "Release APK missing" }
+        val forbidden = listOf(
+            "com/dmc/stickersfaciles/feature/whatsapp/lab/",
+            "com.dmc.stickersfaciles.feature.whatsapp.lab.",
+            ".poc.stickers", ".permission.POC_WRITE", "lab_title",
+            "com.whatsapp.intent.action.ENABLE_STICKER_PACK"
+        )
+        apks.forEach { apk ->
+            ZipFile(apk).use { zip ->
+                zip.entries().asSequence().filter {
+                    it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
+                }.forEach { entry ->
+                    val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    val text = String(bytes, Charsets.ISO_8859_1)
+                    val utf16 = String(bytes, Charsets.UTF_16LE)
+                    forbidden.forEach { token ->
+                        check(!text.contains(token) && !utf16.contains(token)) { "Experimental content in release: ${entry.name}: $token" }
+                    }
+                }
+            }
+        }
+        logger.lifecycle("Release POC isolation verified: no laboratory classes, provider, permissions, action or resources.")
+    }
+}
 
 dependencies {
     implementation(libs.androidx.room.runtime)

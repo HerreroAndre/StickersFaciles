@@ -1,6 +1,38 @@
 # Arquitectura
 
-Estado: Fases 1 y 2 implementadas (2026-12-06). Verificación JVM y compilación realizadas; validación general de dispositivo aplazada hasta Fase 6 por decisión del usuario. Las entidades expresamente marcadas como futuras no están implementadas.
+Estado: Fases 1 y 2 implementadas; Fase 2 aprobada documentalmente. Fase 3A preparada en debug (2026-12-06), sin POC validada en dispositivo. Verificación JVM y compilación realizadas; pruebas generales aplazadas hasta Fase 6. Solo Fase 3A autorizada; las entidades y subfases futuras siguen pendientes.
+
+## Fase 3A — Laboratorio aislado
+
+### Variantes y composición
+
+- src/debug contiene el manifest, recursos y todos los componentes de las POC en feature/whatsapp/lab. src/testDebug contiene la lógica JVM y src/androidTestDebug la suite de proveedor.
+- WhatsAppScreen añade un punto WhatsAppLabEntry por variante. Debug muestra el acceso a una Activity privada; release compila una función sin UI ni capacidades experimentales. No se cambian las otras pantallas.
+- WhatsAppLabActivity conserva preferencias, tema Material 3 y colores dinámicos con los componentes existentes. Constructor DI de LabViewModel, adaptadores y LibraryViewModel; colección ligada al ciclo de vida.
+- verifyReleasePocIsolation construye el APK release y comprueba manifest, DEX y tabla de recursos contra clases/autoridad/permiso/acción/recurso del laboratorio. No instala ni publica el APK.
+- Sin dependencias nuevas, cambios de versiones, entidades Room ni migraciones.
+
+### POC-01
+
+PocContract contiene el perfil puro de validación y la lista exacta de rutas/archivos. PocPackStore genera arte propio con Canvas/Bitmap al pulsar Preparar en el dispositivo; valida formato, dimensiones, tamaño, alpha y ausencia de animación. Ese encoder no se ejecuta al compilar. Mantiene dos conjuntos inmutables en un directorio privado exclusivo y publica una versión mediante AtomicFile. El paquete no entra en la biblioteca.
+
+PocStickerProvider expone únicamente metadata, metadata/ID, stickers/ID y stickers_asset/ID/archivo. ID sf_poc_static_01 y autoridad com.dmc.stickersfaciles.poc.stickers. Proyecciones acotadas a columnas oficiales, consultas sin SQL suministrado por el llamante, rutas codificadas exactas y allowlist de archivos. Lectura conforme a com.whatsapp.sticker.READ, sin redefinir ese permiso. Escritura protegida por permiso propio signature y rechazada en todos los métodos; no se conceden permisos amplios de URI.
+
+Cada llamada consulta un snapshot; metadata fija su versión por UID para la consulta posterior de stickers. Archivos de versiones anteriores siguen accesibles bajo nombres inmutables. Ese estado en memoria no es un protocolo transaccional entre todas las llamadas del cliente, no sobrevive a muerte de proceso ni distingue pipelines paralelos de un mismo UID. La validación manual exige cerrar el cliente antes de publicar v2 y comprobar después su caché y contenido.
+
+WhatsAppClientAccess utiliza paquetes explícitos e intent oficial. Consulta por cliente con cuatro estados: agregado, no agregado, desconocido y no disponible. Retornar del intent, incluso RESULT_OK, no equivale a exportación confirmada. Los resultados negativos o inesperados se muestran sin registrar contenido sensible. No se aplica esta arquitectura experimental a paquetes reales.
+
+### POC-03
+
+TreeSourceAccess conserva solo URI concedidas por ACTION_OPEN_DOCUMENT_TREE y lectura persistida cuando se concede. Configuración mínima Properties/AtomicFile en noBackupFilesDir; ninguna URI personal en el repositorio. Se vuelve a consultar acceso y permisos al iniciar y antes de escanear. Desvincular elimina configuración y libera la concesión cuando no la comparte el otro cliente. Un fallo al guardar revierte la concesión recién adquirida.
+
+TreeScanner usa DocumentsContract, cursor, temporales exclusivos y Dispatchers.IO; mutex común para no interferir entre escaneos. Solo archivos directos; presupuesto explícito de 1000 archivos y 32 MiB por archivo, con resultado parcial cuando corresponde. Reutiliza copyAndHash e inspectMedia de Fase 2, sin escribir en el origen. Metadatos antes/después y hash distinguen candidatos, cambios, duplicados, errores y archivos todavía escritos.
+
+Los informes y la comparación viven en el ViewModel durante la sesión; solo un escaneo completo reemplaza el baseline anterior. Selección enviada a LibraryViewModel.import, que conserva validación, publicación privada, deduplicación y transacción Room existentes. No se duplica el importador ni se cambia el esquema de biblioteca. El contenido se revalida al importar porque el origen puede cambiar después del escaneo.
+
+No hay WorkManager, notificaciones, escaneo automático, historial definitivo de fuentes ni sincronización. Esas responsabilidades solo se considerarán en 3B tras evidencia real y autorización.
+
+Fuentes, procedimiento, límites de coherencia y tabla pendiente por cliente/Android en [PHASE_3A_VALIDATION.md](PHASE_3A_VALIDATION.md). Se consultó el contrato oficial; ninguna interacción con WhatsApp se ejecutó como parte de la compilación.
 
 ## Implementación de Fase 2
 

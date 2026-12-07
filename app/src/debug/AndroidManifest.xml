@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="${applicationId}.permission.POC_WRITE" android:protectionLevel="signature" />
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <provider android:authorities="com.whatsapp.provider.sticker_whitelist_check;com.whatsapp.w4b.provider.sticker_whitelist_check" />
+    </queries>
+    <application>
+        <activity android:name=".feature.whatsapp.lab.WhatsAppLabActivity" android:exported="false" android:label="@string/lab_title" />
+        <provider
+            android:name=".feature.whatsapp.lab.PocStickerProvider"
+            android:authorities="${applicationId}.poc.stickers"
+            android:enabled="true"
+            android:exported="true"
+            android:readPermission="com.whatsapp.sticker.READ"
+            android:writePermission="${applicationId}.permission.POC_WRITE"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>

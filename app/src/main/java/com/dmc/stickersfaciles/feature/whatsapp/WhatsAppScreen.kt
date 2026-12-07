@@ -19,6 +19,7 @@ import com.dmc.stickersfaciles.core.ui.ScreenContent
 @Composable
 fun WhatsAppScreen(padding: PaddingValues) {
     ScreenContent(padding) {
+        WhatsAppLabEntry()
         Text(stringResource(R.string.no_linked_folders), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.whatsapp_intro))
         InfoCard(stringResource(R.string.manual_import_title), stringResource(R.string.manual_import_description),

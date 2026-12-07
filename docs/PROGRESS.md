@@ -2,7 +2,85 @@
 
 Actualizado: 2026-12-06 (America/Buenos_Aires).
 
-## Estado y autorización vigente
+## Fase 3A — Implementación preparada; validación real pendiente
+
+Fase 2 revisada documentalmente y aprobada por el usuario. Autorizadas exclusivamente POC-01 y POC-03 como implementación debug; las pruebas puntuales serán realizadas posteriormente por el usuario en dispositivo físico. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas hasta Fase 6. No se autoriza Fase 3B/3C/3D.
+
+Rama comprobada antes de editar: feature/phase-3, árbol limpio. Releídos requisitos, arquitectura, investigación y validación de Fase 2. Se aplicó la guía android-permissions-security al aislamiento del proveedor.
+
+Contrato oficial revisado: permiso com.whatsapp.sticker.READ (singular), endpoints, columnas, intent, clientes y consulta de estado. Sin POC ejecutadas ni evidencia de aceptación de WhatsApp.
+
+Implementados source sets debug/release, proveedor de arte propio, generación local de dos versiones, laboratorio, permisos SAF de lectura y escaneo manual con hashes. No se cambiaron dependencias, versiones ni Room. La biblioteca, persistencia e importación de Fase 2 se conservan sin modificaciones.
+
+### Resultado funcional preparado
+
+- POC-01: figuras propias P1/P2/P3 generadas al pulsar Preparar en dispositivo; perfil estático validado antes de publicar, proveedor mínimo de lectura e identificador fijo sf_poc_static_01.
+- Dos conjuntos de archivos inmutables y puntero AtomicFile; v2 cambia la tercera figura y aumenta image_data_version. metadata fija snapshot por UID para stickers; no sustituye un protocolo de actualización de producción.
+- Intents separados para Consumer/Business, visibilidad específica, versiones instaladas, estados agregado/no agregado/desconocido/no disponible y retornos sin éxito inferido. Se permite volver a solicitar el intent para un paquete agregado, con aviso.
+- POC-03: selección SAF y lectura independiente por cliente, permiso persistido solo cuando existe realmente, comprobación tras reiniciar y antes de escanear, desvinculación y liberación cuando no se comparte la URI.
+- Cursor y temporales privados con hashing/validación reutilizados, metadatos antes/después, duplicados contra biblioteca y escaneo, candidatos nuevos/modificados y comparación de dos escaneos completos.
+- Límites explícitos de POC: archivos directos, 1000 archivos y 32 MiB por archivo. Escaneo cancelable y serializado; no toca originales.
+- Importación seleccionada mediante LibraryViewModel y LibraryRepository existentes, con su deduplicación, cancelación y Room. No se duplica el importador.
+- Activity privada y recursos en español, tema existente y acceso solo debug desde WhatsApp. No se rediseñaron las otras pantallas.
+
+### Seguridad y decisiones
+
+Proveedor con allowlist exacta, esquema/autoridad/rutas codificadas validados, proyecciones oficiales y rechazo de query/fragment desconocidos. Solo sirve archivos experimentales; no conoce DB, preferencias ni medios de biblioteca. Usa com.whatsapp.sticker.READ; escritura protegida por permiso propio signature y rechazada en métodos/modos. Sin grants de URI amplios, permisos generales, root, cuentas ni protocolos reconstruidos.
+
+Configuración experimental mínima en noBackupFilesDir con AtomicFile; no se registran URI personales o conversaciones. Los errores aparecen como estados comprensibles. Sin WorkManager, notificaciones ni automatización. La comparación vive en memoria y se conserva durante cambios de configuración; no se implementa el historial definitivo de fuentes.
+
+Los detalles del contrato, sus límites y el procedimiento exacto están en [PHASE_3A_VALIDATION.md](PHASE_3A_VALIDATION.md). No se copió código de la muestra oficial y no se agregaron dependencias.
+
+### Verificaciones reales
+
+1. Build por MCP Gradle del IDE correcto para assembleDebug, testDebugUnitTest, assembleDebugAndroidTest y verifyReleasePocIsolation.
+2. Resultado de testDebugUnitTest: **38 passed, 0 skipped, 0 failed**: 30 casos previos más 8 de PocLogicTest (perfil/límites, rutas, versiones, estados, comparación y duplicados).
+3. Compilados cinco casos nuevos de PocProviderTest junto con las suites instrumentadas previas; **no ejecutados**. Incluyen validación de fixtures reales de Android, aislamiento de biblioteca, versiones, manifest, rutas/escritura y acceso imposible a árbol.
+4. Verificador release superado: construye el APK real y revisa manifest/DEX/resources.arsc. Sin clases del paquete lab, autoridad/proveedor experimental, permiso, acción externa ni recurso lab_title. La única función de enlace release no tiene UI ni capacidades.
+5. Comprobación final de terminal con JAVA_HOME temporal: .\\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain. **BUILD SUCCESSFUL in 5s; 124 tareas: 17 ejecutadas, 107 actualizadas; exit code 0**. Mensaje explícito de aislamiento release verificado.
+6. Sincronización Gradle correcta y git diff --check correcto. Persisten advertencias heredadas de DataStore/Unsafe con JBR 25; no causan fallos.
+7. Intentos previos detectaron una colisión java de la DSL Gradle y una extensión Flow mal invocada en la suite instrumentada. Ambos corregidos antes de los resultados anteriores.
+8. No se iniciaron emuladores, instalaciones, previews, pruebas manuales/visuales/instrumentadas, intents de WhatsApp ni escaneos reales. Ninguna POC se declara validada por compilar.
+
+### Inventario de Fase 3A
+
+Creados:
+
+- app/src/debug/AndroidManifest.xml
+- app/src/debug/res/values/strings.xml
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/WhatsAppLabEntry.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocModels.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocPackStore.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocStickerProvider.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/WhatsAppClientAccess.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/TreeSourceAccess.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/TreeScanner.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/LabViewModel.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/LabScreen.kt
+- app/src/debug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/WhatsAppLabActivity.kt
+- app/src/release/java/com/dmc/stickersfaciles/feature/whatsapp/WhatsAppLabEntry.kt
+- app/src/testDebug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocLogicTest.kt
+- app/src/androidTestDebug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocProviderTest.kt
+- docs/PHASE_3A_VALIDATION.md
+
+Modificados: AGENTS.md, app/build.gradle.kts, feature/whatsapp/WhatsAppScreen.kt, README.md, docs/ARCHITECTURE.md, docs/ROADMAP.md y docs/PROGRESS.md.
+
+### Pendientes y límite de fase
+
+- Completar la tabla real por cliente/dispositivo/Android: alta, tres stickers visibles y enviables, estado, actualización/caché; acceso a carpeta real, nuevos candidatos, importación, duplicados, originales intactos, persistencia y revocación.
+- El arte se genera y valida en Android al preparar; sus bytes reales aún no se comprobaron en dispositivo.
+- El permiso oficial controla lectura; no se inventan certificados ni se redefine la identidad del cliente. La prueba de aceptación externa requiere los clientes reales.
+- El contrato no da atomicidad multi-llamada: los pins por UID se pierden tras muerte del proceso y no distinguen pipelines paralelos de un mismo UID. Cerrar el cliente antes de cambiar versión y evaluar caché por separado.
+- Los proveedores pueden omitir metadatos, negar Android/media o bloquear temporalmente una llamada; no se promete cancelación instantánea ni snapshot remoto entre escaneo/importación.
+- No se conservan informes de escaneo tras muerte de proceso ni se exploran subcarpetas. No trasladar el presupuesto experimental a límites de biblioteca.
+- Las pruebas generales previas siguen aplazadas hasta Fase 6. Procedimientos puntuales y negativos se registran en PHASE_3A_VALIDATION.md; los negativos son resultados válidos.
+- Roadmap dividido en 3A pruebas de concepto, 3B importación/sincronización, 3C exportación definitiva y 3D administración. Revisar evidencia y alternativas y obtener autorización expresa antes de cualquier subfase siguiente.
+
+Fase 3A finalizada como preparación de POC. Sin commits, push, publicación ni vinculación de cuentas. Se espera validación puntual del usuario y autorización expresa; no se avanza a 3B/3C/3D.
+
+## Registro de cierre anterior — Fase 2
+
+## Estado y autorización vigente al cierre de Fase 2
 
 **Fase actual: 2 — Administrador local implementado; revisión del usuario y validación general de dispositivo pendientes.**
 El usuario revisó documentalmente Fase 1 y autorizó exclusivamente Fase 2. Por su decisión expresa, las pruebas generales manuales, visuales e instrumentadas de Fase 1 y siguientes quedan aplazadas hasta Fase 6. No se presentan como ejecutadas. Fase 3 y las POC siguen sin autorización.

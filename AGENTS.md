@@ -2,7 +2,7 @@
 
 ## Alcance y autorizaciones
 
-- Trabajar exclusivamente en la fase autorizada. Las Fases 0 y 1 fueron revisadas documentalmente. La autorización vigente cubre exclusivamente la Fase 2: administrador local de stickers. No iniciar Fase 3 ni ejecutar las POC de integración con WhatsApp.
+- Trabajar exclusivamente en la fase autorizada. Las Fases 0, 1 y 2 fueron revisadas documentalmente. La autorización vigente cubre exclusivamente Fase 3A: preparar POC-01 y POC-03 en debug. Su validación puntual en dispositivo corresponde al usuario. No iniciar 3B, 3C, 3D ni ejecutar otras POC sin aprobación expresa.
 - No avanzar a otra fase ni ejecutar sus pruebas de concepto sin aprobación expresa del usuario.
 - Antes de modificar código, leer README.md, docs/PROGRESS.md y los documentos de requisitos, arquitectura e investigación relevantes.
 - No modificar archivos ajenos al alcance. Preservar cambios y buffers del usuario.
