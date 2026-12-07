@@ -38,6 +38,7 @@ fun SettingsScreen(
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorsChange: (Boolean) -> Unit,
     onDismissError: () -> Unit,
+    integrationSettings: @Composable () -> Unit = {},
 ) {
     ScreenContent(padding) {
         Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
@@ -109,6 +110,7 @@ fun SettingsScreen(
                 }
             }
         }
+        integrationSettings()
         Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.app_version, versionName))

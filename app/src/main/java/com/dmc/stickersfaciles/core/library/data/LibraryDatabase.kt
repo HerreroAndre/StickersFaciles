@@ -1,6 +1,7 @@
 package com.dmc.stickersfaciles.core.library.data
 
 import androidx.room.*
+import com.dmc.stickersfaciles.feature.whatsapp.data.*
 
 @Entity(indices = [Index(value = ["hash"], unique = true), Index(value = ["path"], unique = true)])
 data class MediaAsset(@PrimaryKey val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null)
@@ -60,5 +61,8 @@ abstract class LibraryDao {
     @Query("UPDATE PackEntity SET modified = :time WHERE id = :id") abstract suspend fun touchPack(id: String, time: Long)
 }
 
-@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class], version = 1, exportSchema = true)
-abstract class LibraryDatabase : RoomDatabase() { abstract fun libraryDao(): LibraryDao }
+@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class], version = 2, exportSchema = true)
+abstract class LibraryDatabase : RoomDatabase() {
+    abstract fun libraryDao(): LibraryDao
+    abstract fun syncDao(): SyncDao
+}

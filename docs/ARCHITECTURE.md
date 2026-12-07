@@ -1,8 +1,56 @@
 # Arquitectura
 
-Estado: Fases 1 y 2 implementadas; Fase 2 aprobada documentalmente. Fase 3A preparada en debug (2026-12-06), sin POC validada en dispositivo. Verificación JVM y compilación realizadas; pruebas generales aplazadas hasta Fase 6. Solo Fase 3A autorizada; las entidades y subfases futuras siguen pendientes.
+Estado: Fases 1/2 conservadas; el usuario informa pruebas puntuales satisfactorias de 3A y autoriza exclusivamente 3B. No proporcionó datos de dispositivo, Android, clientes ni resultados desglosados. Fase 3B implementada (cierre 2026-12-07), con build y 55 pruebas JVM aprobadas; validación general de dispositivo pendiente de Fase 6. No se inicia 3C/3D.
 
-## Fase 3A — Laboratorio aislado
+## Fase 3B — Fuentes, candidatos y detección
+
+### Persistencia y dominio
+
+Room v2 añade AuthorizedSource, ImportCandidate, DetectedContent y SyncOptions. MIGRATION_1_2 crea tablas/índices e inicializa opciones; no toca las seis tablas de biblioteca. Esquemas v1/v2 exportados y suite de migración preparada. No hay migración destructiva.
+
+Source y Candidate son modelos puros por funcionalidad; SyncRepository y DocumentSource separan coordinación y acceso Android. SyncDao implementa almacenamiento; RoomSyncRepository compone relaciones/decisiones/importación, SourceScanner confirma lotes y SafDocuments encapsula SAF. Constructor DI en Application; no Hilt ni módulos adicionales.
+
+AuthorizedSource tiene cliente único, URI de árbol normalizada, nombre, estado/persistencia/automático y fechas/checkpoint. ImportCandidate es único por fuente/documento, con hash/MIME/metadatos/verificación/estado. DetectedContent conserva decisión y marca de aviso por hash para evitar repeticiones al renombrar, cambiar de fuente o desvincular. Un representante pendiente estable por hash; duplicados se pueden promover si desaparece su fuente representante.
+
+SyncOptions, fila id=0, es la única verdad de intervalo/avisos/revisión al abrir; automático pertenece a la fila de cada fuente. DataStore conserva solo apariencia. Inicial: 30 minutos, avisos y automático desactivados; revisión al abrir condicionada a fuentes automáticas.
+
+### Escaneo y recuperación
+
+Solo archivos directos del árbol concedido. Ventanas de 25 IDs ordenados, con presupuesto entre documentos de 30 segundos y checkpoint persistido. No hay límite total de archivos ni el máximo experimental de 32 MiB. Ante falta de paginación SAF se reenumeran metadatos con memoria acotada para construir cada ventana; no se vuelven a copiar todos los bytes.
+
+Nuevos/cambiados/desconocidos/fallidos se verifican con copyAndHash e inspectMedia existentes. Metadatos conocidos sin cambios permiten reutilizar una verificación hasta 24 horas; manual fuerza la lectura de los documentos recorridos. No se consideran prueba de identidad: deduplicación y decisiones se basan en SHA-256, y al importar se recalcula siempre.
+
+Un checkpoint parcial no actualiza lastComplete. Cada documento persistido es idempotente; una caída antes de guardar su checkpoint puede repetirlo sin duplicar identidad ni avisos. Se mantienen candidatos anteriores si una enumeración falla o es parcial. Temporales exclusivos en caché, borrados al terminar y recuperados bajo mutex al inicializar. No se escriben originales.
+
+El mutex compartido coordina fuentes, escaneos, importaciones seleccionadas y entrega de avisos. No se garantiza snapshot remoto ni cancelación instantánea de llamadas bloqueantes. Los informes reales de rendimiento/cancelación se acumulan para Fase 6.
+
+### Trabajo persistente
+
+WorkManager runtime-ktx 2.10.5, Apache-2.0, agregado mediante catálogo sin cambiar otras versiones directas. WorkerFactory por constructor mediante Configuration.Provider; inicialización por configuración propia y restauración desde Room.
+
+Periódico único wa.periodic.UUID con UPDATE y batería no baja. Intervalos 15/30/60/180/360 minutos. Solicita cadena wa.scan.UUID con KEEP, compartida con acciones manuales/al abrir. MORE agrega un Worker dependiente con APPEND_OR_REPLACE. Backoff exponencial desde 30 segundos y hasta cinco reintentos por fallo transitorio; después puede reintentarse manualmente o en el siguiente periódico.
+
+Desvincular/desactivar cancela periódico y cadena; detener revisión cancela solo cadena y conserva checkpoint. Revisión al abrir evita repetir solicitudes dentro de cinco minutos salvo continuación pendiente. Android/Doze/batería/OEM pueden retrasar todo; no se promete tiempo real ni se implementan servicios permanentes. Nombres Worker conservados para trabajo persistido en builds optimizados.
+
+### Revisión, importación y avisos
+
+IntegrationViewModel expone StateFlow de datos, carga, operaciones, errores y resumen. WhatsAppScreen muestra ambas fuentes y sus controles. CandidatesScreen usa LazyVerticalGrid adaptable, estados y selección; CandidateImages limita primer fotograma a 192 px, cuatro decodificaciones y LRU de 8 MiB, sin medios permanentes para pendientes. Ajustes integra los controles sin rediseñar apariencia.
+
+importDetailed amplía el importador existente con resultado/hash efectivo; import sigue devolviendo Boolean a la biblioteca anterior. El estado se confirma con ese hash y el resultado real. Un observador de MediaAsset reconcilia candidatos/avisos también tras importaciones manuales.
+
+SourceNotifications agrupa en un solo ID y canal local, con texto público genérico. Solicita POST_NOTIFICATIONS solo por gesto contextual de Ajustes; el rechazo no bloquea lectura/importación. Marcas persistidas por hash evitan repetir avisos. Reclamar antes de publicar admite una ventana de fallo que puede omitir un aviso; el candidato permanece disponible. No se promete entrega exactamente una vez.
+
+Un PendingIntent explícito/inmutable abre una ruta interna de candidatos, sin URI externas ni importación. La acción se consume para no repetir navegación por rotación. Al retornar de ajustes del sistema se comprueba de nuevo permiso/canal.
+
+### Seguridad y compatibilidad
+
+Concesiones solo de lectura, comprobadas al abrir y antes de usar la fuente. Se liberan cuando no las comparte la otra fuente o el laboratorio; la comunicación de propiedad con el laboratorio se implementa por variante, sin llevar sus componentes a release. Desvincular no borra biblioteca. No se migran URI experimentales a producción sin volver a confirmar en SAF.
+
+El verificador existente de aislamiento release sigue intacto y supera las nuevas funcionalidades de producción sin admitir contenido experimental. No se modifica el ContentProvider de POC ni se exportan paquetes reales.
+
+Evidencia, fuentes, inventario, criterios y recorridos pendientes en [PHASE_3B_VALIDATION.md](PHASE_3B_VALIDATION.md). Las pruebas de Room/Work están compiladas, no ejecutadas; periodicidad, notificaciones y acceso reales de 3B permanecen pendientes.
+
+## Fase 3A — Laboratorio aislado (registro de implementación anterior)
 
 ### Variantes y composición
 
@@ -30,7 +78,7 @@ TreeScanner usa DocumentsContract, cursor, temporales exclusivos y Dispatchers.I
 
 Los informes y la comparación viven en el ViewModel durante la sesión; solo un escaneo completo reemplaza el baseline anterior. Selección enviada a LibraryViewModel.import, que conserva validación, publicación privada, deduplicación y transacción Room existentes. No se duplica el importador ni se cambia el esquema de biblioteca. El contenido se revalida al importar porque el origen puede cambiar después del escaneo.
 
-No hay WorkManager, notificaciones, escaneo automático, historial definitivo de fuentes ni sincronización. Esas responsabilidades solo se considerarán en 3B tras evidencia real y autorización.
+En el laboratorio no hay WorkManager ni sincronización definitiva. Esas responsabilidades se implementan ahora en producción en 3B según la sección anterior, tras el informe satisfactorio y la autorización del usuario.
 
 Fuentes, procedimiento, límites de coherencia y tabla pendiente por cliente/Android en [PHASE_3A_VALIDATION.md](PHASE_3A_VALIDATION.md). Se consultó el contrato oficial; ninguna interacción con WhatsApp se ejecutó como parte de la compilación.
 

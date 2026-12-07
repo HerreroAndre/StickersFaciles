@@ -2,28 +2,54 @@ package com.dmc.stickersfaciles
 
 import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.work.Configuration
+import com.dmc.stickersfaciles.core.library.LibraryRepository
+import com.dmc.stickersfaciles.core.library.data.*
 import com.dmc.stickersfaciles.core.settings.PreferencesRepository
 import com.dmc.stickersfaciles.feature.settings.data.DataStorePreferencesRepository
+import com.dmc.stickersfaciles.feature.whatsapp.data.*
+import com.dmc.stickersfaciles.feature.whatsapp.work.*
+import com.dmc.stickersfaciles.feature.whatsapp.experimentalUsesTree
 import java.io.File
+import kotlinx.coroutines.*
 
-class StickersFacilesApplication : Application() {
-    val libraryRepository: com.dmc.stickersfaciles.core.library.LibraryRepository by lazy {
-        val database = androidx.room.Room.databaseBuilder(
-            this, com.dmc.stickersfaciles.core.library.data.LibraryDatabase::class.java,
-            File(noBackupFilesDir, "library.db").absolutePath
-        ).build()
-        com.dmc.stickersfaciles.core.library.data.RoomLibraryRepository(
-            database,
-            com.dmc.stickersfaciles.core.library.data.PrivateMediaStore(File(noBackupFilesDir, "media")),
-            contentResolver
-        )
+class StickersFacilesApplication : Application(), Configuration.Provider {
+    val database: LibraryDatabase by lazy {
+        Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
+            .addMigrations(MIGRATION_1_2).build()
     }
-    // Una instancia por proceso; noBackupFilesDir refuerza la política de almacenamiento local.
+    val libraryRepository: LibraryRepository by lazy {
+        RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver)
+    }
+    val sourceDocuments by lazy { SafDocuments(this) }
+    val sourceScanner by lazy { SourceScanner(database, sourceDocuments) }
+    val syncJobs by lazy { WorkSyncJobs(this) }
+    val syncRepository by lazy {
+        RoomSyncRepository(this, database, sourceDocuments, sourceScanner, syncJobs, libraryRepository) { experimentalUsesTree(this, it) }
+    }
+    val sourceNotifications by lazy { SourceNotifications(this, syncRepository) }
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(SourceWorkerFactory(this)).build()
+    override fun onCreate() {
+        super.onCreate()
+        applicationScope.launch { try { syncRepository.initialize() } catch (_: Exception) { /* Reintentable al abrir la integración. */ } }
+        applicationScope.launch {
+            try {
+                database.invalidationTracker.createFlow("MediaAsset").collect { sourceNotifications.flush() }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* La lectura de la UI conserva su propio estado de error. */ }
+        }
+    }
+    fun reviewSourcesOnOpen() {
+        applicationScope.launch {
+            try { syncRepository.initialize(); syncRepository.onOpen() } catch (_: Exception) {}
+        }
+    }
     val preferencesRepository: PreferencesRepository by lazy {
         DataStorePreferencesRepository(
-            PreferenceDataStoreFactory.create {
-                File(noBackupFilesDir, "appearance.preferences_pb")
-            }
+            PreferenceDataStoreFactory.create { File(noBackupFilesDir, "appearance.preferences_pb") }
         )
     }
 }

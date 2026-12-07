@@ -63,7 +63,9 @@ class TreeSourceAccess(private val context: Context) {
         // No liberar la concesión compartida por el otro cliente ni una concesión de escritura ajena.
         if (old != null && old !in values.values) release(Uri.parse(old))
     }
-    private fun release(uri: Uri) {
+    private suspend fun release(uri: Uri) {
+        val app = context.applicationContext as com.dmc.stickersfaciles.StickersFacilesApplication
+        if (app.database.syncDao().sources().any { it.uri == uri.toString() }) return
         try { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         catch (_: SecurityException) {}
     }

@@ -63,6 +63,10 @@ fun StickersFacilesApp(
     onRetryPreferences: () -> Unit,
     onDismissError: () -> Unit,
     libraryViewModel: com.dmc.stickersfaciles.feature.library.LibraryViewModel? = null,
+    integrationViewModel: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel? = null,
+    candidateImages: com.dmc.stickersfaciles.feature.whatsapp.CandidateImages? = null,
+    notificationsAllowed: () -> Boolean = { false },
+    candidateRequest: Int = 0,
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -72,7 +76,11 @@ fun StickersFacilesApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
-    val isSettings = route == SETTINGS_ROUTE
+    val isCandidates = route == "candidates?source={source}"
+    val isSettings = route == SETTINGS_ROUTE || isCandidates
+    androidx.compose.runtime.LaunchedEffect(candidateRequest) {
+        if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
+    }
     val current = MainDestination.entries.firstOrNull { it.route == route } ?: MainDestination.LIBRARY
 
     Scaffold(
@@ -81,7 +89,8 @@ fun StickersFacilesApp(
             TopAppBar(
                 title = {
                     Text(stringResource(
-                        if (isSettings) R.string.settings_title
+                        if (isCandidates) R.string.sync_candidates
+                        else if (isSettings) R.string.settings_title
                         else if (current == MainDestination.LIBRARY) R.string.app_name
                         else current.label
                     ))
@@ -140,10 +149,20 @@ fun StickersFacilesApp(
             }
             composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding) }
-            composable(MainDestination.WHATSAPP.route) { WhatsAppScreen(padding) }
+            composable(MainDestination.WHATSAPP.route) {
+                WhatsAppScreen(padding, integrationViewModel,
+                    onReview = { id -> navController.navigate(if (id == null) "candidates" else "candidates?source=$id") { launchSingleTop = true } },
+                    onManualImport = { navController.navigateMain(MainDestination.LIBRARY) })
+            }
+            composable("candidates?source={source}", arguments = listOf(androidx.navigation.navArgument("source") {
+                type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
+            })) { entry ->
+                com.dmc.stickersfaciles.feature.whatsapp.CandidatesScreen(padding, integrationViewModel, candidateImages, entry.arguments?.getString("source"))
+            }
             composable(SETTINGS_ROUTE) {
                 SettingsScreen(padding, settings, dynamicColorsSupported, versionName,
-                    onThemeChange, onDynamicColorsChange, onDismissError)
+                    onThemeChange, onDynamicColorsChange, onDismissError,
+                    integrationSettings = { com.dmc.stickersfaciles.feature.whatsapp.SyncSettings(integrationViewModel, notificationsAllowed) })
             }
         }
     }

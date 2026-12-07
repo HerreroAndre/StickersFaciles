@@ -2,9 +2,9 @@
 
 Fecha de implementación: 2026-12-06 (America/Buenos_Aires).
 Rama verificada: feature/phase-3, inicialmente limpia.
-**Estado: implementación experimental preparada; ninguna POC validada todavía en dispositivo.**
+**Estado actualizado: el usuario informa pruebas puntuales satisfactorias de Fase 3A y autoriza Fase 3B.** Este registro se basa en su informe, no en observación directa del agente. No se proporcionaron dispositivo, Android/API, versiones de clientes, fecha de ejecución, tiempos ni resultados desglosados; permanecen desconocidos.
 
-La Fase 2 fue aprobada documentalmente. Solo se autorizó Fase 3A. No se iniciaron 3B, 3C, 3D, editores, sonido ni otras POC. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas a Fase 6. Las comprobaciones puntuales siguientes las realizará posteriormente el usuario en un dispositivo físico.
+La Fase 2 fue aprobada documentalmente. Solo se autorizó Fase 3A. No se iniciaron 3B, 3C, 3D, editores, sonido ni otras POC. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas a Fase 6. Los procedimientos siguientes conservan el recorrido preparado en 3A; el usuario ya informó un resultado global satisfactorio. Los detalles no proporcionados no se deducen de ese informe.
 
 ## Alcance y separación
 
@@ -134,12 +134,16 @@ Ejecutar el recorrido **por separado** para WhatsApp y WhatsApp Business.
 10. Revocar la concesión desde el proveedor o configuración del sistema cuando lo permita, o desvincular. Comprobar acceso no disponible y posibilidad de seleccionar de nuevo. Si ambos clientes comparten URI, desvincular uno debe conservar la lectura del otro hasta desvincular ambos.
 11. Registrar por separado origen/proveedor, persistencia, revocación, descubrimiento, importación, duplicados e integridad. No registrar URI personales completas ni contenido de chats.
 
-## Tabla de resultados reales (pendientes)
+## Informe recibido y desglose pendiente
+
+Registro: 2026-12-06. El usuario comunicó que las pruebas puntuales de Fase 3A fueron satisfactorias. Se conserva ese resultado global sin inferir un resultado independiente por cliente o procedimiento. El evento de build/run exitoso del IDE no proporciona modelos, versiones ni evidencia detallada adicional.
+
+La tabla siguiente conserva los datos aún no proporcionados; no significa que el usuario no haya ejecutado las pruebas.
 
 | Fecha | Dispositivo | Android/API | Cliente / versión | POC-01 alta/envío/estado | POC-01 actualización/latencia | POC-03 carpeta/proveedor/lectura | POC-03 nuevo/importación/duplicados | Persistencia/revocación/originales | Resultado |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pendiente | Pendiente | Pendiente | WhatsApp / pendiente | No ejecutado | No ejecutado | No ejecutado | No ejecutado | No ejecutado | Sin validar |
-| Pendiente | Pendiente | Pendiente | WhatsApp Business / pendiente | No ejecutado | No ejecutado | No ejecutado | No ejecutado | No ejecutado | Sin validar |
+| No proporcionada | No proporcionado | No proporcionado | WhatsApp / no proporcionada | Sin desglose | Sin desglose | Sin desglose | Sin desglose | Sin desglose | Sin conclusión individual documentada |
+| No proporcionada | No proporcionado | No proporcionado | WhatsApp Business / no proporcionada | Sin desglose | Sin desglose | Sin desglose | Sin desglose | Sin desglose | Sin conclusión individual documentada |
 
 Un resultado negativo es evidencia válida: registrar la acción, mensaje y versión, sin inventar capacidades o extrapolar a otros dispositivos.
 
@@ -154,6 +158,6 @@ Un resultado negativo es evidencia válida: registrar la acción, mensaje y vers
 - La suite instrumentada puede publicar versiones del paquete experimental: ejecutarla antes del recorrido manual o registrar ese cambio. No modifica paquetes de biblioteca.
 - Las pruebas generales de Fase 2, Room y accesibilidad siguen pendientes según PHASE_2_VALIDATION.md.
 
-Antes de autorizar 3B: completar la tabla con resultados reales, revisar negativos y alternativas, acordar proveedores/API objetivo, persistencia/revocación y política de archivos cambiantes/duplicados; después obtener autorización expresa del usuario. Una POC negativa puede motivar limitar el alcance o conservar solo importación manual. No iniciar WorkManager ni sincronización por haber compilado esta fase.
+La Fase 3B fue autorizada expresamente por el usuario tras su informe satisfactorio. El desglose de la tabla sigue pendiente y no bloquea la autorización ya concedida. Conservarlo como información desconocida y completarlo solo cuando el usuario proporcione los datos. Una POC negativa puede motivar limitar el alcance o conservar solo importación manual. No iniciar WorkManager ni sincronización por haber compilado esta fase.
 
 La exportación definitiva queda en 3C y la administración de integraciones en 3D, cada una con autorización propia.

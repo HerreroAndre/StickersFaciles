@@ -31,9 +31,12 @@ data class LibraryFilter(val query: String = "", val type: StickerType? = null, 
 fun normalize(value: String): String = Normalizer.normalize(value.trim().replace(Regex("\\s+"), " "), Normalizer.Form.NFKC).lowercase(Locale.ROOT)
 fun stickerName(source: String?, hash: String): String = source?.substringBeforeLast('.')?.trim()?.take(120)?.takeIf { it.isNotBlank() } ?: "Sticker ${hash.take(8)}"
 
+data class ImportOutcome(val created: Boolean, val hash: String?)
+
 interface LibraryRepository {
     val library: Flow<Library>
     suspend fun import(source: String): Boolean
+    suspend fun importDetailed(source: String): ImportOutcome = ImportOutcome(import(source), null)
     suspend fun reconcile(): Int
     suspend fun renameSticker(id: String, name: String)
     suspend fun favorite(ids: Set<String>, value: Boolean)

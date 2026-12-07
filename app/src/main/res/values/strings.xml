@@ -61,7 +61,7 @@
     <string name="app_version">Versión %1$s</string>
     <string name="app_description">Una biblioteca de stickers personal, con almacenamiento y procesamiento locales.</string>
     <string name="app_privacy">Sin cuentas, publicidad, analíticas ni servicios remotos. El respaldo automático de Android está desactivado.</string>
-    <string name="development_status">Administrador local · Fase 2</string>
+    <string name="development_status">Importación y detección local · Fase 3B</string>
     <string name="loading_preferences">Cargando tus preferencias…</string>
     <string name="preferences_read_error">No se pudieron leer los ajustes locales. Reintenta para continuar.</string>
     <string name="preferences_write_error">No se pudo guardar el cambio. Se conserva la última configuración guardada; puedes intentarlo de nuevo.</string>

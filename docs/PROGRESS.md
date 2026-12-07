@@ -1,8 +1,103 @@
 # Progreso del proyecto
 
-Actualizado: 2026-12-06 (America/Buenos_Aires).
+Actualizado: 2026-12-07 (America/Buenos_Aires).
 
-## Fase 3A — Implementación preparada; validación real pendiente
+## Fase 3B — Implementada; validación general pendiente de Fase 6
+
+El usuario informa que las pruebas puntuales de Fase 3A fueron satisfactorias y autoriza exclusivamente Fase 3B. Registro basado en su informe, no en observación del agente: dispositivo, Android/API, versiones de clientes, fecha de ejecución, tiempos y resultados desglosados no proporcionados. No se infieren esos datos del evento de build/run satisfactorio del IDE.
+
+Rama comprobada: feature/phase-3, árbol inicialmente limpio. Documentación y código de Fases 2/3A releídos. Se mantienen API 29, módulo, package, preferencias y laboratorio debug. Sin autorización para 3C/3D.
+
+Implementados Room v2 con migración explícita, fuentes/candidatos/decisiones por hash/opciones, escaneo recuperable por lotes, WorkManager 2.10.5, avisos locales y pantallas de revisión. **Build final correcto: 55 passed, 0 skipped, 0 failed**. APK instrumentado compilado, no ejecutado. El laboratorio sigue fuera del APK release.
+
+### Funcionalidades y criterios de aceptación
+
+| Área | Resultado y evidencia |
+| --- | --- |
+| Fuentes | Vincular/cambiar/desvincular ambas independientemente mediante SAF; nombre, estado, fechas, opciones y candidatos en Room. Lectura persistida/temporal, revocación y concesiones compartidas gestionadas. Validación real de 3B pendiente. |
+| Escaneo | Manual, al abrir cuando corresponde y periódico. Ventanas ordenadas de 25 documentos, checkpoint por documento y último recorrido completo conservado ante parciales. Sin topes totales de 1000 archivos ni 32 MiB. |
+| Detección | Hash real para nuevos/modificados/desconocidos; caché de verificación hasta 24 horas para metadatos conocidos sin cambios; manual revalida. Importados/ignorados se recuerdan por contenido y los duplicados se reconocen entre fuentes y biblioteca. |
+| Revisión | Cuadrícula adaptable, primer fotograma, selección individual/múltiple/todos, filtros, estados, importar/ignorar, errores y resumen. No hay importación automática. |
+| Importador | Fase 2 reutilizada mediante importDetailed con hash real; contrato import Boolean conservado. Biblioteca/media permanecen al desvincular. |
+| WorkManager | Periódicos únicos UPDATE, cadena por fuente KEEP y continuaciones APPEND_OR_REPLACE; reintento exponencial, cancelación y WorkerFactory por constructor. Opciones persistidas reflejadas al programar/restaurar. |
+| Ajustes | Automático por fuente; 15/30/60/180/360 minutos, avisos y revisión al abrir. Room es la única verdad, DataStore conserva apariencia. Biblioteca funcional con todo desactivado. |
+| Avisos | Canal agrupado, cantidad, marcas persistidas por hash, permiso contextual y acceso a ajustes. PendingIntent abre candidatos; bloqueo con texto genérico. La falta de permiso no bloquea importación. Entrega real pendiente. |
+| Conservación | Seis tablas originales intactas; esquema v1 preservado, migración v1→v2 explícita y esquema v2 exportado. Se mantienen laboratorio/debug y pruebas anteriores. |
+| Seguridad/alcance | Solo lectura de URI concedidas; sin datos de chats, root, cuentas, servidores, permisos generales, exportación definitiva ni editores. No se avanza a 3C/3D. |
+
+### Modelo y decisiones
+
+- AuthorizedSource: UUID, cliente único, árbol normalizado, nombre, acceso/persistencia/automático, fechas y checkpoint.
+- ImportCandidate: identidad determinista fuente/documento, FK CASCADE solo hacia fuente, URI/metadatos/hash/fechas/tipo/estado; unicidad por documento y fuente.
+- DetectedContent: decisión y aviso por hash; evita repeticiones incluso por otro nombre/fuente. Representante pendiente estable, con promoción si se desvincula su fuente.
+- SyncOptions: fila id=0 para intervalo, avisos y revisión al abrir; no se duplican en DataStore.
+- Migración sin alterar datos anteriores. No se migra silenciosamente la configuración experimental de carpetas: se confirma con SAF en producción.
+- Cancelar/errar conserva checkpoint y resultados confirmados; se actualiza lastComplete solo al finalizar la enumeración. No se deduce eliminación desde un listado parcial.
+- Temporales de escaneo en caché, inspección/hash reutilizados y limpieza bajo mutex; miniaturas en LRU de 8 MiB, cuatro decodificaciones a 192 px, sin medios permanentes pendientes.
+- Lectura compartida con laboratorio protegida por enlace por variante. No se modificó el ContentProvider experimental ni se relajó el verificador release.
+- Se conserva el nombre de clases Worker para trabajos persistidos en release; sin Hilt ni frameworks nuevos.
+
+### Dependencia incorporada
+
+Solo androidx.work:work-runtime-ktx **2.10.5**, Apache-2.0, declarada en libs.versions.toml. Se eligió una línea estable compatible con la cadena existente, sin actualizar otras versiones directas. Documentación oficial y decisiones en PHASE_3B_VALIDATION.md.
+
+### Verificaciones reales
+
+- Sincronización Gradle correcta.
+- Comando final por MCP Gradle del IDE: **:app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain**.
+- Resultado final: **Build finished successfully; 55 passed, 0 skipped, 0 failed**.
+- Previamente, la misma secuencia en terminal con JAVA_HOME temporal terminó BUILD SUCCESSFUL in 38s, 124 tareas, 24 ejecutadas y 100 actualizadas; código 0. La última comprobación incluye ajustes posteriores de representantes, nombres Worker y retorno de permisos del sistema.
+- 38 pruebas anteriores conservadas; nuevas SyncPolicyTest (12) e IntegrationViewModelTest (5), JUnit4 y Coroutines deterministas, sin frameworks añadidos.
+- Doce casos instrumentados nuevos preparados: SyncMigrationTest (1), SyncPersistenceTest (10), SyncWorkTest (1). Compilados junto a las suites previas, **no ejecutados**.
+- Esquema Room v2 exportado y v1 sin modificar. Prueba de migración incluye medios, nombre, favorito, paquetes, etiquetas, relaciones y opciones iniciales.
+- Verificación del APK release superada con las comprobaciones experimentales intactas; incluye compilación release/lint vital, no instalación.
+- git diff --check correcto. Advertencias heredadas de DataStore/Unsafe con JBR 25 y uso de srcDir en Gradle sin fallos.
+- No se ejecutaron emuladores, pruebas generales manuales/visuales/instrumentadas, instalaciones, escaneos reales ni avisos reales por el agente.
+- La revisión automática rechazó modificar AGENTS.md por considerar que cambiaba restricciones del proyecto sin aprobación específica para ese archivo. Se dejó intacto; el alcance 3B procede de la instrucción expresa del usuario y se registra en estos documentos.
+
+### Inventario de Fase 3B
+
+Creados bajo app/src/main/java/com/dmc/stickersfaciles/feature/whatsapp/:
+
+- domain/SyncModels.kt y domain/DocumentSource.kt.
+- data/SyncTables.kt, data/SyncMigration.kt, data/SafDocuments.kt.
+- data/SourceScanner.kt, data/RoomSyncRepository.kt y data/SourceNotifications.kt.
+- work/SourceWork.kt.
+- IntegrationViewModel.kt, CandidateImages.kt, CandidatesScreen.kt y SyncSettings.kt.
+
+Otros creados:
+
+- app/src/main/res/values/sync_strings.xml y app/src/main/res/drawable/ic_detected_stickers.xml.
+- app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/2.json.
+- app/src/test/java/com/dmc/stickersfaciles/feature/whatsapp/SyncPolicyTest.kt.
+- app/src/test/java/com/dmc/stickersfaciles/feature/whatsapp/IntegrationViewModelTest.kt.
+- app/src/androidTest/java/com/dmc/stickersfaciles/SyncMigrationTest.kt.
+- app/src/androidTest/java/com/dmc/stickersfaciles/SyncPersistenceTest.kt.
+- app/src/androidTest/java/com/dmc/stickersfaciles/SyncWorkTest.kt.
+- docs/PHASE_3B_VALIDATION.md.
+
+Modificados:
+
+- app/build.gradle.kts y gradle/libs.versions.toml.
+- app/src/main/AndroidManifest.xml.
+- MainActivity.kt y StickersFacilesApplication.kt.
+- core/library/LibraryModels.kt y core/library/data/LibraryDatabase.kt, RoomLibraryRepository.kt.
+- feature/settings/SettingsScreen.kt, feature/whatsapp/WhatsAppScreen.kt y navigation/StickersFacilesApp.kt.
+- app/src/main/res/values/strings.xml.
+- WhatsAppLabEntry.kt en debug/release y lab/TreeSourceAccess.kt de debug, exclusivamente para respetar concesiones compartidas.
+- README.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/PHASE_3A_VALIDATION.md y docs/PROGRESS.md.
+
+### Pendientes, límites y siguiente fase
+
+La implementación y lógica JVM están verificadas; no se consideran verificados en dispositivo los intervalos reales, Doze/OEM, notificaciones, permisos, migración instalada ni recorridos de UI. Los pasos acumulados están en [PHASE_3B_VALIDATION.md](PHASE_3B_VALIDATION.md), junto con los pendientes anteriores para Fase 6.
+
+Limitaciones explícitas: archivos directos sin subcarpetas; reenumeración de metadatos en proveedores sin paginación; coste de un archivo/bloqueo de proveedor puede superar el presupuesto entre documentos; sin garantía de snapshot remoto ni cancelación inmediata. Cambios sin metadatos pueden demorarse hasta revalidación o revisión manual. Los candidatos ausentes no se purgan y el listado mantiene metadatos completos en memoria, con imágenes acotadas.
+
+Marcar el aviso antes de publicarlo evita repeticiones; una muerte de proceso en esa ventana puede omitir el aviso, manteniendo el candidato. No se promete entrega exactamente una vez. No hay importación sin confirmación, límites artificiales de biblioteca, purga, exportación definitiva ni sincronización de conversaciones.
+
+Para 3C: autorización expresa, revisión del contrato y snapshots de exportación independientes de fuentes/biblioteca; conservar como desconocidos los detalles no proporcionados de la validación de 3A. **Fase 3B finalizada; se espera autorización y no se avanza a 3C/3D.** Sin commits, push, publicación ni cuentas.
+
+## Registro histórico de Fase 3A — Implementación preparada; validación real pendiente al cierre anterior
 
 Fase 2 revisada documentalmente y aprobada por el usuario. Autorizadas exclusivamente POC-01 y POC-03 como implementación debug; las pruebas puntuales serán realizadas posteriormente por el usuario en dispositivo físico. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas hasta Fase 6. No se autoriza Fase 3B/3C/3D.
 

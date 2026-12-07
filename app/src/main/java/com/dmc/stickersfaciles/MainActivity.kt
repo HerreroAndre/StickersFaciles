@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,9 +21,26 @@ import com.dmc.stickersfaciles.navigation.StickersFacilesApp
 import com.dmc.stickersfaciles.ui.theme.StickersFacilesTheme
 
 class MainActivity : ComponentActivity() {
+    private var candidateRequest by androidx.compose.runtime.mutableIntStateOf(0)
+    override fun onStart() {
+        super.onStart()
+        (application as StickersFacilesApplication).reviewSourcesOnOpen()
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == com.dmc.stickersfaciles.feature.whatsapp.data.SourceNotifications.REVIEW_ACTION) {
+            candidateRequest++
+            intent.action = null
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (intent?.action == com.dmc.stickersfaciles.feature.whatsapp.data.SourceNotifications.REVIEW_ACTION) {
+            candidateRequest++
+            intent.action = null
+        }
         val repository = (application as StickersFacilesApplication).preferencesRepository
         @Suppress("DEPRECATION")
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
@@ -37,6 +55,14 @@ class MainActivity : ComponentActivity() {
                 } }
             }
             val libraryViewModel: com.dmc.stickersfaciles.feature.library.LibraryViewModel = viewModel(factory = libraryFactory)
+            val app = application as StickersFacilesApplication
+            val integrationFactory = remember {
+                viewModelFactory { initializer {
+                    com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel(app.syncRepository) { app.sourceNotifications.flush() }
+                } }
+            }
+            val integration: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel = viewModel(factory = integrationFactory)
+            val images = remember { com.dmc.stickersfaciles.feature.whatsapp.CandidateImages(app) }
             val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
             val darkTheme = state.preferences.theme.isDark(isSystemInDarkTheme())
             SideEffect {
@@ -49,6 +75,10 @@ class MainActivity : ComponentActivity() {
                 StickersFacilesApp(
                     settings = state,
                     libraryViewModel = libraryViewModel,
+                    integrationViewModel = integration,
+                    candidateImages = images,
+                    notificationsAllowed = app.sourceNotifications::allowed,
+                    candidateRequest = candidateRequest,
                     dynamicColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     versionName = versionName,
                     onThemeChange = settingsViewModel::setTheme,

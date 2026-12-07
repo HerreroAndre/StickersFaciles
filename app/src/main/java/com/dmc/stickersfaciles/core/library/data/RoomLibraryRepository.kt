@@ -36,7 +36,8 @@ class RoomLibraryRepository(
     override suspend fun reconcile(): Int = withContext(Dispatchers.IO) {
         mediaLock.withLock { store.reconcile(dao.assets().map { it.path }.toSet()) }
     }
-    override suspend fun import(source: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun import(source: String): Boolean = importDetailed(source).created
+    override suspend fun importDetailed(source: String): ImportOutcome = withContext(Dispatchers.IO) {
         mediaLock.withLock {
             val staged = store.temporary()
             try {
@@ -48,7 +49,7 @@ class RoomLibraryRepository(
                         inspectMedia(staged)
                         store.publish(staged, hash)
                     }
-                    return@withLock false
+                    return@withLock ImportOutcome(false, hash)
                 }
                 val info = inspectMedia(staged)
                 val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -64,7 +65,7 @@ class RoomLibraryRepository(
                     dao.insertSticker(StickerEntity(UUID.randomUUID().toString(), stickerName(displayName, hash),
                         if (info.animated) "ANIMATED" else "STATIC", asset.id, false, now, now))
                 }
-                true
+                ImportOutcome(true, hash)
             } finally {
                 // Solo temporales de esta importación; nunca originales o medios referenciados.
                 staged.delete()
