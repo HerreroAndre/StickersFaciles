@@ -3,6 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <permission android:name="${applicationId}.permission.EXPORT_WRITE" android:protectionLevel="signature" />
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <provider android:authorities="com.whatsapp.provider.sticker_whitelist_check;com.whatsapp.w4b.provider.sticker_whitelist_check" />
+    </queries>
 
     <application
         android:name=".StickersFacilesApplication"
@@ -14,6 +20,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.StickersFaciles">
+        <provider android:name=".feature.whatsapp.export.data.ProductionStickerProvider"
+            android:authorities="com.dmc.stickersfaciles.stickers"
+            android:enabled="true" android:exported="true"
+            android:readPermission="com.whatsapp.sticker.READ"
+            android:writePermission="${applicationId}.permission.EXPORT_WRITE"
+            android:grantUriPermissions="false" />
         <provider android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
             <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove" />

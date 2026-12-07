@@ -1,6 +1,24 @@
 # Arquitectura
 
-Estado: Fases 1/2 conservadas; el usuario informa pruebas puntuales satisfactorias de 3A y autoriza exclusivamente 3B. No proporcionó datos de dispositivo, Android, clientes ni resultados desglosados. Fase 3B implementada (cierre 2026-12-07), con build y 55 pruebas JVM aprobadas; validación general de dispositivo pendiente de Fase 6. No se inicia 3C/3D.
+Estado: Fases 1/2/3A/3B conservadas; 3B revisada y aprobada documentalmente. Fase 3C autorizada e implementada (2026-12-07), con la secuencia solicitada correcta y 68 pruebas JVM aprobadas. APK instrumentado compilado, sin ejecución. Pruebas generales de dispositivo aplazadas a Fase 6; el informe satisfactorio de 3A no valida el proveedor definitivo. No se inicia 3D.
+
+## Fase 3C — Exportación estática independiente
+
+ExportProfile concentra reglas puras, evaluación válido/conversión/intervención/no compatible/corrupto y división ordenada 3–30. ExportRepository coordina biblioteca por su contrato, conversión, validación de recursos, archivos y Room. StaticExportConverter procesa con APIs nativas fuera del hilo principal, acota decodificación, aplica orientación EXIF y lienzo proporcional transparente. Copia WebP compatible o intenta lossless/API30 y calidades 100→70 en siete pasos, sin modificar originales.
+
+Room v3 agrega ExportPack, ExportSnapshot, ExportSticker y ExportObservation; MIGRATION_2_3 explícita, sin tocar datos v2. Se conservan v1/v2 y se exporta v3. Las procedencias locales opcionales no producen cascadas. Metadatos congelados al preparar; tipo estático implícito, fechas iniciales y versión 1. No se introduce gestión anticipada de actualizaciones.
+
+ExportFiles mantiene exports/staging, snapshots y recovery en noBackupFilesDir. Todas las partes se generan antes de la transacción de inserción. Movimiento atómico cuando está disponible; huérfanos apartados conservadoramente, sin purga. Un mutex serializa preparación/publicación. PREPARED es privado; confirmación explícita y validación completa publican estado/puntero juntos. BROKEN conserva datos pero no se expone.
+
+ProductionStickerProvider utiliza autoridad estable com.dmc.stickersfaciles.stickers, cuatro endpoints oficiales, permiso externo de lectura y permiso propio de escritura signature, con escritura rechazada y sin concesiones URI. Rutas codificadas exactas, proyecciones acotadas, sin SQL externo y recursos registrados exclusivamente. onCreate no procesa imágenes; catálogo publicado acotado a diez y hash por apertura limitado al tamaño oficial. Nunca expone media ni candidatos.
+
+Cada identidad externa mantiene su único snapshot inmutable en 3C. Así no se mezclan versiones entre llamadas ni se depende de sesiones por UID. No se afirma atomicidad del cliente ante corrupción o fallos de disco. Versionado/reemplazo/retirada se diseñarán en 3D con autorización propia.
+
+ExportViewModel usa StateFlow, constructor DI, cancelación y SavedStateHandle para la correlación de retorno externo. ExportScreen reutiliza selección/configuración/preparación/revisión desde Biblioteca, detalle, Paquetes y WhatsApp, con metadatos editables, icono por parte y emojis. No hay éxito por launch o retorno; ExportClients consulta cada cliente y se persisten observación, resultado y versión independientemente. Estado desconocido recuperable por consulta propia. No se enumeran paquetes ajenos.
+
+Sin nuevas dependencias ni preferencias. Las tareas KSP de exportación de esquema debug/release se ordenan para evitar acceso concurrente al JSON versionado durante cambios. Importación, WorkManager, DataStore, temas y laboratorio permanecen separados. verifyReleasePocIsolation mantiene exclusiones del laboratorio y comprueba además manifest/configuración del proveedor definitivo. El intent y permiso oficial legítimos de producción no son una fuga experimental.
+
+Contrato, compresión, modelo completo, seguridad, límites y recorridos de Fase 6 en [PHASE_3C_VALIDATION.md](PHASE_3C_VALIDATION.md). Las secciones siguientes conservan el registro arquitectónico de las fases anteriores; las referencias históricas a exportación pendiente se resuelven por esta sección.
 
 ## Fase 3B — Fuentes, candidatos y detección
 

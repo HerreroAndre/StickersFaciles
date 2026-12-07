@@ -2,7 +2,38 @@
 
 Actualizado: 2026-12-07 (America/Buenos_Aires).
 
-## Fase 3B — Implementada; validación general pendiente de Fase 6
+## Fase 3C — Implementada y verificada automáticamente; dispositivo pendiente de Fase 6
+
+Autorización expresa tras aprobación documental de 3B, incluida actualización exclusiva del alcance desactualizado de AGENTS.md. Rama feature/phase-3 comprobada, árbol inicialmente limpio. Las discrepancias documentales de autorización se informaron antes de editar. Se conserva el informe satisfactorio del usuario sobre 3A sin inferir dispositivo/versiones.
+
+Implementados: entrada individual/múltiple/desde paquetes, completar selección con Biblioteca, exclusión confirmada de mixtos, configuración de metadatos/emojis/icono por parte, división sin pérdida ni relleno, preparación cancelable y revisión de derivados, snapshots independientes, proveedor de producción y alta/consulta separada por cliente.
+
+Room v3 y MIGRATION_2_3 agregan ExportPack, ExportSnapshot, ExportSticker y ExportObservation sin alterar tablas v2. Originales intactos; exportaciones en directorio separado, staging por parte, hash y publicación confirmada, recuperación conservadora sin purga. Identidades y archivos publicados inmutables; reemplazo e incorporación a paquetes ya exportados pendientes de 3D.
+
+Pipeline nativo PNG/JPEG/WebP estático, orientación EXIF, decodificación acotada, relación de aspecto y margen transparente. Reutiliza WebP conforme mediante copia; si convierte, lossless/API30 o búsqueda descendente 100/95/90/85/80/75/70. Error si no cabe, aviso de calidad y revisión previa. Sin dependencias nuevas.
+
+Proveedor com.dmc.stickersfaciles.stickers en main: endpoints/columnas/MIME oficiales, permiso com.whatsapp.sticker.READ sin redefinir, escritura prohibida, permiso propio signature y grantUriPermissions=false. Rutas codificadas estrictas, recursos registrados publicados, sin acceso a originales. Un snapshot por identidad evita depender de sesiones por UID. Perfil conservador de diez publicados, sin limitar preparados ni biblioteca.
+
+El intent oficial se lanza solo por confirmación del usuario y cliente explícito. Ni retorno ni RESULT_OK implican alta. Se persisten estado/resultado/fecha/versión por cliente; consulta propia distingue agregado/no agregado/desconocido/no disponible. WorkManager/importación y laboratorio debug se conservan.
+
+Verificación intermedia: debug, suite instrumentada y Lint release compilados; 64 pruebas JVM aprobadas. Corregidas la API de ubicación de AAPT2 y la lectura de booleanos del manifest. Un fallo interno Lint/FIR del proveedor se evitó con accesores explícitos; Lint permanece habilitado. Resultado final posterior: **Build finished successfully; 68 passed, 0 skipped, 0 failed** para :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain por MCP Gradle del IDE. Son 55 pruebas previas + 10 ExportProfileTest + 3 ExportFilesTest. Quince nuevas pruebas instrumentadas y las anteriores solo compiladas; ninguna ejecutada. Release/Lint vital y verificador del APK correctos. Se ordenó KSP release después de KSP debug para evitar una carrera observada al reexportar el mismo esquema v3; JSON final válido. git diff --check correcto (código 0).
+
+Inventario principal nuevo:
+- feature/whatsapp/export/domain/ExportProfile.kt.
+- feature/whatsapp/export/data/ExportTables.kt, ExportFiles.kt, StaticExportConverter.kt, ExportRepository.kt, ExportClients.kt y ProductionStickerProvider.kt.
+- feature/whatsapp/export/ExportViewModel.kt y ExportScreen.kt.
+- res/values/export_strings.xml y esquema Room 3.json.
+- app/src/test/java/com/dmc/stickersfaciles/feature/whatsapp/ExportProfileTest.kt y ExportFilesTest.kt (13 casos JVM aprobados).
+- app/src/androidTest/java/com/dmc/stickersfaciles/ExportMigrationTest.kt, StaticExportConversionTest.kt y ExportPersistenceProviderTest.kt (15 casos instrumentados compilados, no ejecutados).
+- docs/PHASE_3C_VALIDATION.md.
+
+Inventario total de 3C: 17 nuevos y 16 modificados. Los archivos feature/whatsapp/export están bajo app/src/main/java/com/dmc/stickersfaciles; recurso en app/src/main/res/values y esquema en app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/3.json.
+
+Modificados: AGENTS.md, README.md, ARCHITECTURE.md, ROADMAP.md, PROGRESS.md y TECHNICAL_RESEARCH.md; app/build.gradle.kts y manifest main; Application, MainActivity, LibraryDatabase, navegación, LibraryScreen/LibraryDialogs, PacksScreen y WhatsAppScreen. Esquemas v1/v2, dependencias e implementación de importación/sincronización preservados.
+
+Pendientes: ejecución real de migraciones/conversión/proveedor/IPC, calidad perceptual, alta/envío por ambos clientes y recorridos acumulados de Fases 1/2/3B/3C en Fase 6. No se ejecutaron emuladores, previews, pruebas instrumentadas, instalaciones ni exportaciones reales. Sin commits/push/cuentas. Administración avanzada, purga y actualizaciones esperan autorización de 3D; no se inicia.
+
+## Registro histórico de Fase 3B — Implementada; validación general pendiente de Fase 6
 
 El usuario informa que las pruebas puntuales de Fase 3A fueron satisfactorias y autoriza exclusivamente Fase 3B. Registro basado en su informe, no en observación del agente: dispositivo, Android/API, versiones de clientes, fecha de ejecución, tiempos y resultados desglosados no proporcionados. No se infieren esos datos del evento de build/run satisfactorio del IDE.
 
@@ -157,6 +188,8 @@ Creados:
 - app/src/testDebug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocLogicTest.kt
 - app/src/androidTestDebug/java/com/dmc/stickersfaciles/feature/whatsapp/lab/PocProviderTest.kt
 - docs/PHASE_3A_VALIDATION.md
+
+Inventario total de 3C: 17 nuevos y 16 modificados. Los archivos feature/whatsapp/export están bajo app/src/main/java/com/dmc/stickersfaciles; recurso en app/src/main/res/values y esquema en app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/3.json.
 
 Modificados: AGENTS.md, app/build.gradle.kts, feature/whatsapp/WhatsAppScreen.kt, README.md, docs/ARCHITECTURE.md, docs/ROADMAP.md y docs/PROGRESS.md.
 

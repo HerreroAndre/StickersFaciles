@@ -14,7 +14,7 @@ import com.dmc.stickersfaciles.core.library.*
 import com.dmc.stickersfaciles.feature.library.*
 
 @Composable
-fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null) {
+fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val library = state.library
     var activeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -64,6 +64,7 @@ fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null) {
                 TextButton(onClick = { deleting = active }) { Text(stringResource(R.string.delete)) }
             }
             val members = library.memberships.filter { it.packId == active.id }.sortedBy { it.position }
+            TextButton(onClick = { onExport(members.map { it.stickerId }, active.name, active.id) }) { Text(stringResource(R.string.export_action)) }
             if (members.isEmpty()) Text(stringResource(R.string.pack_no_stickers))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(members, key = { it.stickerId }) { member ->
@@ -94,7 +95,7 @@ fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null) {
         vm?.action { deletePack(pack.id) }; activeId = null
     } }
     if (picker && active != null) PackContentDialog(active, library, vm) { picker = false }
-    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm) { detail = null } }
+    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm, onExport = { onExport(listOf(it.id), it.name, null) }) { detail = null } }
 }
 
 @Composable

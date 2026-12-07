@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -67,6 +68,7 @@ fun StickersFacilesApp(
     candidateImages: com.dmc.stickersfaciles.feature.whatsapp.CandidateImages? = null,
     notificationsAllowed: () -> Boolean = { false },
     candidateRequest: Int = 0,
+    exportViewModel: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null,
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -74,10 +76,21 @@ fun StickersFacilesApp(
     }
 
     val navController = rememberNavController()
+    var exportSelection by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
+    var exportName by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var exportSource by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val openExport: (List<String>, String, String?) -> Unit = { ids, name, source ->
+        if (exportViewModel?.state?.value?.busy != true) {
+            exportViewModel?.clear()
+            exportSelection = ids; exportName = name; exportSource = source
+        }
+        navController.navigate("export") { launchSingleTop = true }
+    }
+    com.dmc.stickersfaciles.feature.whatsapp.export.ExportLauncher(exportViewModel)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
     val isCandidates = route == "candidates?source={source}"
-    val isSettings = route == SETTINGS_ROUTE || isCandidates
+    val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
     }
@@ -89,7 +102,8 @@ fun StickersFacilesApp(
             TopAppBar(
                 title = {
                     Text(stringResource(
-                        if (isCandidates) R.string.sync_candidates
+                        if (route == "export") R.string.export_action
+                        else if (isCandidates) R.string.sync_candidates
                         else if (isSettings) R.string.settings_title
                         else if (current == MainDestination.LIBRARY) R.string.app_name
                         else current.label
@@ -145,19 +159,24 @@ fun StickersFacilesApp(
                     padding,
                     onCreate = { navController.navigateMain(MainDestination.CREATE) },
                     vm = libraryViewModel,
+                    onExport = openExport,
                 )
             }
-            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel) }
+            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding) }
             composable(MainDestination.WHATSAPP.route) {
                 WhatsAppScreen(padding, integrationViewModel,
                     onReview = { id -> navController.navigate(if (id == null) "candidates" else "candidates?source=$id") { launchSingleTop = true } },
-                    onManualImport = { navController.navigateMain(MainDestination.LIBRARY) })
+                    onManualImport = { navController.navigateMain(MainDestination.LIBRARY) },
+                    exportVm = exportViewModel, onExport = { openExport(emptyList(), "", null) })
             }
             composable("candidates?source={source}", arguments = listOf(androidx.navigation.navArgument("source") {
                 type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
             })) { entry ->
                 com.dmc.stickersfaciles.feature.whatsapp.CandidatesScreen(padding, integrationViewModel, candidateImages, entry.arguments?.getString("source"))
+            }
+            composable("export") {
+                com.dmc.stickersfaciles.feature.whatsapp.export.ExportScreen(padding, libraryViewModel, exportViewModel, exportSelection, exportName, exportSource)
             }
             composable(SETTINGS_ROUTE) {
                 SettingsScreen(padding, settings, dynamicColorsSupported, versionName,

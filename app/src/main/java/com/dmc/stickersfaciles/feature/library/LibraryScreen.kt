@@ -19,7 +19,7 @@ import com.dmc.stickersfaciles.R
 import com.dmc.stickersfaciles.core.library.*
 
 @Composable
-fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewModel? = null) {
+fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val progress = vm?.progress?.collectAsStateWithLifecycle()?.value ?: ImportProgress()
     var query by rememberSaveable { mutableStateOf("") }
@@ -76,6 +76,7 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
         if (selected.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { selected = emptyList() }) { Text(stringResource(R.string.selection_count, selected.size)) }
+                TextButton(onClick = { onExport(selected, "", null) }) { Text(stringResource(R.string.export_action)) }
                 TextButton(onClick = { organize = true }) { Text(stringResource(R.string.organize)) }
                 TextButton(onClick = { vm?.action { favorite(selected.toSet(), true) } }) { Text(stringResource(R.string.favorite)) }
                 TextButton(onClick = { vm?.action { favorite(selected.toSet(), false) } }) { Text(stringResource(R.string.unfavorite)) }
@@ -92,7 +93,7 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
     }
     if (tags) TagsDialog(library, vm) { tags = false }
     if (organize) OrganizeDialog(selected.toSet(), library, vm) { organize = false }
-    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm) { detail = null } }
+    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm, onExport = { onExport(listOf(it.id), it.name, null) }) { detail = null } }
 }
 
 @Composable

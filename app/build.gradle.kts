@@ -41,11 +41,14 @@ android {
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+// Ambas variantes exportan el mismo esquema versionado: evitar lectura/escritura simultánea al cambiarlo.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach { mustRunAfter("kspDebugKotlin") }
 
 // Verificación estática del artefacto real; no instala ni ejecuta la aplicación.
 tasks.register("verifyReleasePocIsolation") {
     dependsOn("assembleRelease")
     val apkDirectory = layout.buildDirectory.dir("outputs/apk/release")
+    val aapt2File = androidComponents.sdkComponents.aapt2
     inputs.dir(apkDirectory)
     doLast {
         val apks = apkDirectory.get().asFile.listFiles()?.filter { it.extension == "apk" }.orEmpty()
@@ -53,10 +56,24 @@ tasks.register("verifyReleasePocIsolation") {
         val forbidden = listOf(
             "com/dmc/stickersfaciles/feature/whatsapp/lab/",
             "com.dmc.stickersfaciles.feature.whatsapp.lab.",
-            ".poc.stickers", ".permission.POC_WRITE", "lab_title",
-            "com.whatsapp.intent.action.ENABLE_STICKER_PACK"
+            ".poc.stickers", ".permission.POC_WRITE", "lab_",
+            "WhatsAppLabActivity", "PocStickerProvider"
         )
         apks.forEach { apk ->
+            val process = ProcessBuilder(aapt2File.get().executable.get().asFile.absolutePath, "dump", "xmltree", apk.absolutePath, "--file", "AndroidManifest.xml")
+                .redirectErrorStream(true).start()
+            val manifest = process.inputStream.bufferedReader().use { it.readText() }
+            check(process.waitFor() == 0) { "Unable to decode release manifest" }
+            val provider = manifest.split("E: provider").drop(1).map { it.substringBefore("E:") }
+                .single { it.contains("ProductionStickerProvider") }
+            listOf("com.dmc.stickersfaciles.stickers", "com.whatsapp.sticker.READ", "com.dmc.stickersfaciles.permission.EXPORT_WRITE").forEach {
+                check(provider.contains(it)) { "Production provider contract missing: $it" }
+            }
+            listOf("enabled", "exported").forEach {
+                check(provider.lineSequence().any { line -> line.contains(":$it(") && line.trim().endsWith("=true") }) { "Production provider must be enabled/exported" }
+            }
+            check(provider.lineSequence().any { it.contains(":grantUriPermissions(") && it.trim().endsWith("=false") }) { "Production provider must not grant URIs" }
+            check(!manifest.contains("QUERY_ALL_PACKAGES"))
             ZipFile(apk).use { zip ->
                 zip.entries().asSequence().filter {
                     it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
@@ -70,7 +87,7 @@ tasks.register("verifyReleasePocIsolation") {
                 }
             }
         }
-        logger.lifecycle("Release POC isolation verified: no laboratory classes, provider, permissions, action or resources.")
+        logger.lifecycle("Release POC isolation verified; production provider contract and permissions verified.")
     }
 }
 

@@ -2,7 +2,7 @@
 
 ## Alcance y autorizaciones
 
-- Trabajar exclusivamente en la fase autorizada. Las Fases 0, 1 y 2 fueron revisadas documentalmente. La autorización vigente cubre exclusivamente Fase 3A: preparar POC-01 y POC-03 en debug. Su validación puntual en dispositivo corresponde al usuario. No iniciar 3B, 3C, 3D ni ejecutar otras POC sin aprobación expresa.
+- Trabajar exclusivamente en la fase autorizada. Las Fases 0, 1, 2 y 3B fueron revisadas documentalmente y aprobadas. Las pruebas puntuales de Fase 3A fueron satisfactorias según informe del usuario. La autorización vigente cubre exclusivamente Fase 3C: exportación estática definitiva con snapshots independientes, proveedor de producción y ambos clientes. No iniciar Fase 3D ni fases posteriores ni ejecutar otras POC sin aprobación expresa. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas hasta Fase 6; no realizar exportaciones reales automáticamente.
 - No avanzar a otra fase ni ejecutar sus pruebas de concepto sin aprobación expresa del usuario.
 - Antes de modificar código, leer README.md, docs/PROGRESS.md y los documentos de requisitos, arquitectura e investigación relevantes.
 - No modificar archivos ajenos al alcance. Preservar cambios y buffers del usuario.

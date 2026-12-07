@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmc.stickersfaciles.feature.settings.SettingsViewModel
@@ -62,6 +63,13 @@ class MainActivity : ComponentActivity() {
                 } }
             }
             val integration: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel = viewModel(factory = integrationFactory)
+            val exportFactory = remember {
+                viewModelFactory { initializer {
+                    com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel(app.exportRepository, app.exportClients,
+                        createSavedStateHandle())
+                } }
+            }
+            val exportVm: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel = viewModel(factory = exportFactory)
             val images = remember { com.dmc.stickersfaciles.feature.whatsapp.CandidateImages(app) }
             val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
             val darkTheme = state.preferences.theme.isDark(isSystemInDarkTheme())
@@ -76,6 +84,7 @@ class MainActivity : ComponentActivity() {
                     settings = state,
                     libraryViewModel = libraryViewModel,
                     integrationViewModel = integration,
+                    exportViewModel = exportVm,
                     candidateImages = images,
                     notificationsAllowed = app.sourceNotifications::allowed,
                     candidateRequest = candidateRequest,

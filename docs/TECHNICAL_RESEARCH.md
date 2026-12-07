@@ -2,6 +2,14 @@
 
 Consulta: 2026-12-03/04, America/Buenos_Aires; cierre documental: 2026-12-04. Hubo acceso a Internet. Las fuentes se consultaron en sus ramas publicadas actuales; son mutables. No se ejecutó ninguna POC, no se vinculó WhatsApp ni se validó una integración en dispositivos.
 
+## Decisión de implementación 3C (2026-12-07)
+
+Revisión puntual del contrato estático de WhatsApp/stickers main sin cambios sustanciales frente a 3A; enlaces exactos y fecha en [PHASE_3C_VALIDATION.md](PHASE_3C_VALIDATION.md). Se conserva el perfil conservador de diez publicados, separado de preparados y biblioteca.
+
+La implementación definitiva usa ImageDecoder/Canvas y encoder WebP nativo, sin nueva dependencia: copia compatible o lossless/API30 y calidades descendentes acotadas 100 a 70, con revisión perceptual pendiente. PNG estático de icono. Se rechaza APNG además de animaciones detectadas por plataforma.
+
+Decisión de consistencia: identidad publicada con un único snapshot inmutable en 3C, sin sesiones por UID ni reemplazos. Los nombres incluyen ID de snapshot. La actualización avanzada debe diseñarse en 3D; el contrato externo no garantiza atomicidad de múltiples llamadas. Estas decisiones no constituyen prueba de aceptación real de los clientes.
+
 ## 1. Entorno observado
 
 | Elemento | Evidencia local |

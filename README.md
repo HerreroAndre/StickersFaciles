@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 3B implementada.** El usuario informa pruebas puntuales satisfactorias de 3A, sin proporcionar datos de dispositivo/versiones ni desglose. Las pruebas generales manuales, visuales e instrumentadas de 3B siguen aplazadas hasta Fase 6. Fases 3C/3D sin autorización.
+**Estado: Fase 3C implementada y verificada automáticamente.** Fase 3B revisada documentalmente y aprobada. La autorización actual cubre solo 3C; 3D requiere aprobación propia. Las pruebas puntuales de 3A fueron satisfactorias según el usuario, sin desglose de dispositivo/versiones. Las pruebas generales manuales, visuales e instrumentadas permanecen aplazadas hasta Fase 6.
 
 ## Funcionalidades implementadas
 
@@ -17,7 +17,7 @@ Aplicación Android personal y de portafolio para organizar una biblioteca local
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-Los editores, stickers sonoros funcionales, integración definitiva con WhatsApp, exportación de paquetes reales, fuentes de producción, ZIP y papelera siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+Los editores, stickers sonoros funcionales, administración y actualización avanzada de exportaciones, ZIP y papelera siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
 
 ## Fuentes de WhatsApp y WhatsApp Business
 
@@ -27,13 +27,23 @@ Ajustes permite activar detección por cliente, intervalo de 15/30/60/180/360 mi
 
 Room v2 migra explícitamente desde v1 y conserva los datos previos. Escaneos por lotes recuperables, hashes y decisiones persistidos, notificación agrupada opcional y miniaturas sin reproducción automática. La periodicidad y los avisos aún requieren las pruebas reales aplazadas.
 
+## Exportación estática a WhatsApp
+
+Desde Biblioteca (detalle o selección múltiple), Paquetes o WhatsApp → Exportaciones propias: completar selección, confirmar exclusión de animados/sonoros, configurar nombre/editor/emojis/icono y revisar división. Preparar snapshots privados, revisar imágenes derivadas y confirmar exposición/adición por cliente.
+
+PNG/JPEG/WebP estático se adaptan sin recortar a WebP 512 × 512 con transparencia y hasta 102400 bytes. Se preservan orientación, proporciones y originales. Copia sin recomprimir cuando ya cumple; en otro caso compresión nativa acotada con aviso de calidad. Paquetes de 3–30; las partes finales se redistribuyen sin relleno.
+
+Room v3, migración no destructiva v2→v3 y archivos independientes. Proveedor definitivo protegido, autoridad com.dmc.stickersfaciles.stickers. Preparados privados separados de publicados, con perfil conservador de diez publicados. Estados Consumer/Business independientes; lanzar o retornar del intent no confirma alta. No se ejecutaron exportaciones reales por el agente.
+
+La incorporación a paquetes ya exportados, reemplazo de versiones y retirada quedan pendientes de 3D. Detalles, fuentes, garantías y recorridos de Fase 6 en [PHASE_3C_VALIDATION.md](docs/PHASE_3C_VALIDATION.md).
+
 ## Laboratorio de WhatsApp (solo debug)
 
 Desde WhatsApp → Laboratorio de WhatsApp:
 
 - POC-01: tres figuras propias generadas al pulsar Preparar, proveedor aislado de lectura, alta/consulta por cliente y segunda versión experimental.
 - POC-03: carpetas SAF independientes por cliente, lectura persistida/revocación, escaneo manual, comparación por SHA-256 e importación seleccionada mediante Fase 2.
-- No se exportan paquetes de biblioteca ni se implementa sincronización automática. El laboratorio y proveedor no se incluyen en release.
+- El laboratorio no exporta paquetes de biblioteca ni sincroniza automáticamente. Su proveedor permanece fuera de release; las funciones definitivas viven separadas en main.
 - Procedimientos y tabla de resultados pendientes en [PHASE_3A_VALIDATION.md](docs/PHASE_3A_VALIDATION.md).
 
 ## Compilación y verificación
@@ -49,6 +59,8 @@ Resultado final de Fase 2: build correcto; **30 passed, 0 skipped, 0 failed** en
 
 Fase 3B: build debug y APK instrumentado correctos, **55 pruebas JVM aprobadas**, sin ejecutar instrumentadas. Se conserva la suite de Fases 1/2/3A. La tarea `.\gradlew.bat :app:verifyReleasePocIsolation` construye y examina el APK release para comprobar ausencia del laboratorio; verificación superada. Fase 3A no añadió dependencias. Fase 3B incorpora WorkManager 2.10.5, sin actualizar otras versiones directas.
 
+Fase 3C: secuencia solicitada completa correcta, **68 pruebas JVM aprobadas** (55 previas + 13 nuevas), APK instrumentado compilado sin ejecución y proveedor definitivo/aislamiento experimental comprobados en release, con Lint habilitado. Quince nuevos casos instrumentados quedan preparados para Fase 6. Sin nuevas dependencias.
+
 Room 2.8.5 y KSP 2.3.15 se agregaron mediante el catálogo de versiones, sin cambiar versiones directas existentes. ImageDecoder es una API de plataforma disponible antes de nuestro mínimo y evita un motor multimedia adicional. Fuentes y licencias en [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se apartan en recovery sin purga; su revisión y la gestión de espacio siguen pendientes. La app informa medios faltantes y permite repararlos reimportando el mismo contenido. No existe una transacción atómica conjunta entre disco y Room.
@@ -63,6 +75,7 @@ La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se aparta
 - [Evidencia y pruebas acumuladas para Fase 6](docs/PHASE_2_VALIDATION.md)
 - [POC-01/POC-03 y validación puntual de Fase 3A](docs/PHASE_3A_VALIDATION.md)
 - [Fase 3B: migración, detección y pruebas acumuladas](docs/PHASE_3B_VALIDATION.md)
+- [Fase 3C: exportación, snapshots, proveedor y validación pendiente](docs/PHASE_3C_VALIDATION.md)
 - [Instrucciones para agentes](AGENTS.md)
 
-Fase 3B desarrollada en feature/phase-3, conservando las fases previas y el laboratorio solo debug. Sin commits, push, publicación ni vinculación de cuentas. La licencia del código propio sigue pendiente antes de distribuirlo. El informe satisfactorio de 3A no se extrapola a las nuevas revisiones periódicas o avisos. No se avanza a 3C/3D sin autorización.
+Fase 3C desarrollada en feature/phase-3, conservando las fases previas y el laboratorio solo debug. Sin commits, push, distribución ni vinculación de cuentas. La licencia del código propio sigue pendiente antes de distribuirlo. El informe de 3A no se extrapola al proveedor definitivo ni a la detección de 3B. No se inicia 3D sin autorización.

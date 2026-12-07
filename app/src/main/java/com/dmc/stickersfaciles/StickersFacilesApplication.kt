@@ -17,11 +17,16 @@ import kotlinx.coroutines.*
 class StickersFacilesApplication : Application(), Configuration.Provider {
     val database: LibraryDatabase by lazy {
         Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3).build()
     }
     val libraryRepository: LibraryRepository by lazy {
         RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver)
     }
+    val exportRepository by lazy {
+        com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportRepository(database, libraryRepository,
+            com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportFiles(File(noBackupFilesDir, "exports")))
+    }
+    val exportClients by lazy { com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportClients(this) }
     val sourceDocuments by lazy { SafDocuments(this) }
     val sourceScanner by lazy { SourceScanner(database, sourceDocuments) }
     val syncJobs by lazy { WorkSyncJobs(this) }
