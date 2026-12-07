@@ -7,6 +7,17 @@ import com.dmc.stickersfaciles.feature.settings.data.DataStorePreferencesReposit
 import java.io.File
 
 class StickersFacilesApplication : Application() {
+    val libraryRepository: com.dmc.stickersfaciles.core.library.LibraryRepository by lazy {
+        val database = androidx.room.Room.databaseBuilder(
+            this, com.dmc.stickersfaciles.core.library.data.LibraryDatabase::class.java,
+            File(noBackupFilesDir, "library.db").absolutePath
+        ).build()
+        com.dmc.stickersfaciles.core.library.data.RoomLibraryRepository(
+            database,
+            com.dmc.stickersfaciles.core.library.data.PrivateMediaStore(File(noBackupFilesDir, "media")),
+            contentResolver
+        )
+    }
     // Una instancia por proceso; noBackupFilesDir refuerza la política de almacenamiento local.
     val preferencesRepository: PreferencesRepository by lazy {
         DataStorePreferencesRepository(

@@ -1,11 +1,121 @@
 # Progreso del proyecto
 
-Actualizado: 2026-12-05 (America/Buenos_Aires).
+Actualizado: 2026-12-06 (America/Buenos_Aires).
 
-## Estado y autorización
+## Estado y autorización vigente
 
-**Fase actual: 1 — Fundamentos implementados para revisión.**
-Fase 0 revisada y aprobada por el usuario. La autorización cubre exclusivamente Fase 1; no se inició Fase 2 ni se ejecutaron POC de WhatsApp. Queda pendiente la comprobación manual en dispositivo y la aprobación del usuario.
+**Fase actual: 2 — Administrador local implementado; revisión del usuario y validación general de dispositivo pendientes.**
+El usuario revisó documentalmente Fase 1 y autorizó exclusivamente Fase 2. Por su decisión expresa, las pruebas generales manuales, visuales e instrumentadas de Fase 1 y siguientes quedan aplazadas hasta Fase 6. No se presentan como ejecutadas. Fase 3 y las POC siguen sin autorización.
+
+Rama verificada antes de modificar archivos: feature/phase-2; árbol inicialmente limpio. No se realizaron commits ni push.
+
+Implementados Room v1, almacenamiento privado con SHA-256 y recuperación conservadora de huérfanos, importación SAF cancelable, biblioteca, detalle, favoritos, etiquetas y paquetes. Resultado final: build correcto y **30 pruebas JVM aprobadas, 0 omitidas y 0 fallidas**. APK instrumentado compilado, sin ejecutarlo. Plan acumulado en [PHASE_2_VALIDATION.md](PHASE_2_VALIDATION.md).
+
+## Informe de cierre de Fase 2
+
+### Funcionalidades y criterios
+
+| Criterio | Implementación y evidencia |
+| --- | --- |
+| Importación real individual/múltiple | OpenMultipleDocuments desde Biblioteca, copia privada, MIME/decodificación real, nombres y metadatos; recorrido con proveedores pendiente de Fase 6. |
+| Deduplicación y consistencia | SHA-256 streaming; unicidad Room, publicación antes de transacción, temporales y cuarentena conservadora; JVM prueba hashes, rutas y publicación/reconciliación. Suite Android preparada para importación real con ContentResolver/Room. |
+| Biblioteca y reproducción | LazyVerticalGrid, primer fotograma, vista de detalle con reproducir/detener y ciclo de vida; compatibilidad real, memoria y calidad pendientes de dispositivo. |
+| Búsqueda y filtros | Nombre/etiqueta/paquete, tipo y favoritos combinables; lógica JVM ejecutada. Sonoros sin datos ficticios. |
+| Favoritos y selección | Individual/múltiple por pulsación prolongada y estado Room; relaciones y favoritos en suite Android compilada, no ejecutada. |
+| Etiquetas | Crear, renombrar, asignar/quitar y eliminar sin borrar stickers; normalización determinista probada en JVM. Unicidad SQL y cascadas en suite Android pendiente. |
+| Paquetes | Crear, renombrar, cantidad, miniaturas, detalle, selector múltiple de contenido, quitar, ordenar y eliminar con confirmación. Relación muchos a muchos sin límites externos; suite Room preparada para conservación de stickers y bytes. |
+| Persistencia | Seis tablas Room con índices, FK y transacciones, esquema v1 exportado; SQL/KSP verificados en build. Reapertura real de Room en suite instrumentada pendiente. |
+| Errores y cancelación | Resumen por posiciones del lote, errores independientes, resultados completados preservados; pruebas JVM de fallo de lectura/escritura y cancelación a mitad de streaming y de lote. |
+| Conservación de Fase 1 | Preferencias y tema sin cambios funcionales; sus 14 pruebas JVM originales continúan aprobadas. Suite Compose ajustada al nuevo acceso de importación y compilada. |
+| Cadena y alcance | API 29, namespace, módulo, Kotlin/AGP/BOM conservados. Sin proveedores WhatsApp, editores, audio funcional, ZIP, purga ni permisos generales. |
+
+Los criterios de comportamiento Android están implementados y compilados, pero no se declaran validados en dispositivo. Se respeta la postergación expresa a Fase 6.
+
+### Modelo definitivo y decisiones
+
+- MediaAsset: UUID físico, hash/ruta únicos, MIME, bytes, dimensiones, animación y duración codificada opcional.
+- StickerEntity: UUID lógico, nombre/tipo, referencia visual, favorito y fechas; referencia audio nullable y desfase reservados sin implementar sonido.
+- PackEntity y PackSticker: nombre/fechas, pertenencia múltiple y orden por relación; eliminar paquete solo borra relaciones.
+- TagEntity y StickerTag: nombre visible, clave normalizada única y pertenencia múltiple; eliminar etiqueta conserva stickers.
+- Un repositorio compartido de biblioteca evita duplicar coordinación transaccional entre funcionalidades. Constructor DI en Application/Activity, StateFlow y Lifecycle.
+- Normalización de etiquetas: NFKC, trim, espacios consecutivos colapsados y lowercase Locale.ROOT; conserva acentos. Nombres visibles de hasta 120 caracteres.
+- No se implementa borrado de stickers: se conserva el requisito de papelera de 30 días para Fase 7.
+- Room v1 sin migraciones destructivas; esquema versionado preparado para migraciones explícitas futuras.
+
+### Dependencias y almacenamiento
+
+Room runtime/ktx/compiler/testing **2.8.5** y KSP **2.3.15**, ambos Apache-2.0, incorporados mediante libs.versions.toml para persistencia y generación. Licencias y fuentes en ARCHITECTURE.md. ImageDecoder/AnimatedImageDrawable son API de plataforma; no se añade Coil, Glide, Media3 ni motor nativo. No se cambiaron versiones directas existentes. dependencyInsight confirmó kotlin-stdlib **2.2.10** en debugRuntimeClasspath.
+
+library.db y media viven en noBackupFilesDir. SHA-256/copia usan buffers de 64 KiB; se conserva el original íntegro, se publica antes de insertar referencias y se serializan importación/reconciliación. Se distinguen originals, thumbnails, derived, temporary y recovery. Miniaturas regenerables de 256 px y LRU de 16 MiB; animaciones de detalle con objetivo máximo de 1024 px. GIF/WebP guardan retardos codificados sin sustituirlos por valores inventados.
+
+Huérfanos y temporales interrumpidos se apartan en recovery sin borrado; medios faltantes se notifican y la reimportación del mismo hash puede repararlos conservando identidad. El disco y Room no comparten una transacción atómica.
+
+### Verificaciones reales
+
+- Sincronización Gradle del IDE correcta.
+- Primer build de incorporación resolvió Room/KSP y generó código; detectó recursos aún en incorporación. Se completaron antes del build siguiente.
+- Compilaciones intermedias correctas: 15 s y 9 s en terminal, código 0; preceden a los ajustes finales.
+- **Build final por MCP Gradle del IDE: :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest --console=plain; Build finished successfully; 30 passed, 0 skipped, 0 failed.**
+- Cobertura JVM nueva: LibraryLogicTest (8), AnimationTimingTest (4), LibraryViewModelTest (4). Sumadas a las 14 originales: 30.
+- Una revisión final añadió la prueba de regresión que evita restablecer un conteo antiguo de archivos faltantes después de repararlos y recibir nuevas emisiones.
+- LibraryPersistenceTest (6 casos) y FoundationsUiTest compilan en el APK instrumentado; **no ejecutados**.
+- git diff --check correcto; advertencia local LF/CRLF en build.gradle.kts, sin errores de espacios.
+- Revisión estática sin permisos generales, ContentProvider, migración destructiva ni lecturas completas de bytes en producción.
+- No se ejecutaron emuladores, previews, pruebas manuales/visuales/instrumentadas, instalaciones, POC ni integración externa.
+
+### Archivos creados
+
+Bajo app/src/main/java/com/dmc/stickersfaciles/:
+
+- core/library/LibraryModels.kt
+- core/library/data/LibraryDatabase.kt
+- core/library/data/RoomLibraryRepository.kt
+- core/library/data/PrivateMediaStore.kt
+- core/library/data/AnimationTiming.kt
+- core/library/data/LocalImageLoader.kt
+- feature/library/LibraryViewModel.kt
+- feature/library/LibraryDialogs.kt
+- feature/library/MediaPreview.kt
+
+Pruebas y documentación:
+
+- app/src/test/java/com/dmc/stickersfaciles/core/library/LibraryLogicTest.kt
+- app/src/test/java/com/dmc/stickersfaciles/core/library/AnimationTimingTest.kt
+- app/src/test/java/com/dmc/stickersfaciles/feature/library/LibraryViewModelTest.kt
+- app/src/androidTest/java/com/dmc/stickersfaciles/LibraryPersistenceTest.kt
+- app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/1.json
+- docs/PHASE_2_VALIDATION.md
+
+### Archivos modificados
+
+- AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/ROADMAP.md y docs/PROGRESS.md.
+- build.gradle.kts, app/build.gradle.kts y gradle/libs.versions.toml.
+- MainActivity.kt, StickersFacilesApplication.kt y navigation/StickersFacilesApp.kt.
+- core/ui/ScreenPreviews.kt, feature/library/LibraryScreen.kt y feature/packs/PacksScreen.kt.
+- app/src/main/res/values/strings.xml.
+- app/src/androidTest/java/com/dmc/stickersfaciles/FoundationsUiTest.kt.
+
+### Limitaciones y riesgos pendientes
+
+- Los selectores/proveedores SAF, codecs, orientación, accesibilidad y reproducción deben validarse en API 29 y versiones recientes en Fase 6. Compilar SQL y suites no prueba su comportamiento Android.
+- ImageDecoder y el recorrido estructural validan contenido básico; no se inspecciona perceptualmente cada fotograma. Retardos muy pequeños pueden ser ajustados por el reproductor.
+- El snapshot carga todos los metadatos, aunque los bitmaps se cargan de forma diferida. Medir bibliotecas grandes antes de añadir paginación; la LRU no representa toda la memoria nativa del decoder.
+- El progreso informa archivos completados; una llamada bloqueada del proveedor puede demorar la cancelación. El proceso no garantiza retomar automáticamente un lote tras muerte de la app: se conserva lo confirmado y se reconcilia el resto.
+- recovery no se purga ni dispone todavía de una pantalla propia de revisión; evitar crecimiento indefinido al concretar la política segura de Fase 7.
+- Los errores del lote señalan posiciones y orientación general sobre formato/acceso/espacio, sin diagnóstico exhaustivo por proveedor.
+- No se garantiza atomicidad disco/DB frente a fallos físicos. Los registros faltantes se conservan para recuperación.
+- Persisten advertencias heredadas de DataStore/Unsafe con JBR 25; sin fallos. Sin validación release ni ensayos de respaldo del sistema.
+- Licencia del código propio pendiente antes de distribuir.
+
+### Fase 6 y siguiente fase
+
+Recorridos de Fase 1 y Fase 2 acumulados en PHASE_2_VALIDATION.md: temas y navegación, SAF/formato real y lotes, duplicados, errores/cancelación/espacio/interrupción, estados persistidos, reproducción, etiquetas, paquetes, rotación, fuente grande, TalkBack y memoria. Ejecutar entonces LibraryPersistenceTest y FoundationsUiTest con evidencia de dispositivo/Android/fecha.
+
+Para Fase 3 se recomienda revisar el adaptador externo, mantener paquetes locales independientes de perfiles de exportación y aprobar expresamente POC-01/POC-03 antes de implementarlas. No se inicia Fase 3. Se espera autorización expresa del usuario.
+
+## Registro histórico de Fase 1
+
+El registro siguiente describe el cierre anterior; las decisiones de autorización y validación vigentes son las indicadas arriba.
 
 ## Git y punto de partida
 
@@ -131,6 +241,6 @@ Suite disponible para ejecución manual:
 - No se ha reevaluado ni implementado la API sonora de WhatsApp: conserva el bloqueo documentado en Fase 0.
 - Licencia del código propio pendiente antes de distribución pública.
 
-## Próximo paso propuesto
+## Próximo paso propuesto al cierre histórico de Fase 1
 
 Realizar las comprobaciones manuales y revisar Fase 1. Tras aprobación expresa del usuario, se podrá iniciar Fase 2 (biblioteca y persistencia). No se avanzó a esa fase.

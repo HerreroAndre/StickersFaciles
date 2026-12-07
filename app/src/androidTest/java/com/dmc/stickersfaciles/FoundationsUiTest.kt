@@ -59,14 +59,13 @@ class FoundationsUiTest {
         compose.onNodeWithText(text(R.string.no_linked_folders)).assertIsDisplayed()
     }
 
-    @Test fun libraryActionsOpenCreateAndImportSections() {
+    @Test fun libraryKeepsCreateNavigationAndExposesManualImport() {
         compose.setContent { App() }
         compose.onNodeWithText(text(R.string.create_sticker)).performClick()
         compose.onNodeWithTag("nav_create").assertIsSelected()
         compose.onNodeWithTag("nav_library").performClick()
-        compose.onNodeWithText(text(R.string.go_to_import)).performClick()
-        compose.onNodeWithTag("nav_whatsapp").assertIsSelected()
-        compose.onNodeWithText(text(R.string.select_files_pending)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.import_files)).assertIsDisplayed()
+        // El selector SAF y sus proveedores se comprobarán manualmente en Fase 6.
     }
 
     @Test fun destinationAndFilterSurviveSavedStateRestoration() {

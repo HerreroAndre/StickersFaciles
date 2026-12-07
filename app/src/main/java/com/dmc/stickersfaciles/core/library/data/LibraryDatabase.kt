@@ -1,0 +1,64 @@
+package com.dmc.stickersfaciles.core.library.data
+
+import androidx.room.*
+
+@Entity(indices = [Index(value = ["hash"], unique = true), Index(value = ["path"], unique = true)])
+data class MediaAsset(@PrimaryKey val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null)
+
+@Entity(foreignKeys = [
+    ForeignKey(entity = MediaAsset::class, parentColumns = ["id"], childColumns = ["visualId"], onDelete = ForeignKey.RESTRICT),
+    ForeignKey(entity = MediaAsset::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.RESTRICT)
+], indices = [Index("visualId"), Index("audioId")])
+data class StickerEntity(@PrimaryKey val id: String, val name: String, val type: String, val visualId: String, val favorite: Boolean, val created: Long, val modified: Long, val audioId: String? = null, val audioOffsetMs: Long = 0)
+
+@Entity data class PackEntity(@PrimaryKey val id: String, val name: String, val created: Long, val modified: Long)
+@Entity(indices = [Index(value = ["normalized"], unique = true)])
+data class TagEntity(@PrimaryKey val id: String, val name: String, val normalized: String)
+
+@Entity(primaryKeys = ["packId", "stickerId"], foreignKeys = [
+    ForeignKey(entity = PackEntity::class, parentColumns = ["id"], childColumns = ["packId"], onDelete = ForeignKey.CASCADE),
+    ForeignKey(entity = StickerEntity::class, parentColumns = ["id"], childColumns = ["stickerId"], onDelete = ForeignKey.CASCADE)
+], indices = [Index("stickerId"), Index(value = ["packId", "position"])])
+data class PackSticker(@ColumnInfo val packId: String, val stickerId: String, val position: Int)
+
+@Entity(primaryKeys = ["stickerId", "tagId"], foreignKeys = [
+    ForeignKey(entity = StickerEntity::class, parentColumns = ["id"], childColumns = ["stickerId"], onDelete = ForeignKey.CASCADE),
+    ForeignKey(entity = TagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE)
+], indices = [Index("tagId")])
+data class StickerTag(val stickerId: String, val tagId: String)
+
+data class StickerWithAsset(@Embedded val sticker: StickerEntity, @Relation(parentColumn = "visualId", entityColumn = "id") val asset: MediaAsset)
+data class LibrarySnapshot(
+    val stickers: List<StickerWithAsset>, val packs: List<PackEntity>, val tags: List<TagEntity>,
+    val memberships: List<PackSticker>, val labels: List<StickerTag>
+)
+
+@Dao
+abstract class LibraryDao {
+    @Transaction @Query("SELECT * FROM StickerEntity ORDER BY created DESC, id")
+    abstract suspend fun stickers(): List<StickerWithAsset>
+    @Query("SELECT * FROM PackEntity ORDER BY name COLLATE NOCASE, id") abstract suspend fun packs(): List<PackEntity>
+    @Query("SELECT * FROM TagEntity ORDER BY normalized") abstract suspend fun tags(): List<TagEntity>
+    @Query("SELECT * FROM PackSticker ORDER BY position, stickerId") abstract suspend fun memberships(): List<PackSticker>
+    @Query("SELECT * FROM StickerTag") abstract suspend fun labels(): List<StickerTag>
+    @Transaction open suspend fun snapshot() = LibrarySnapshot(stickers(), packs(), tags(), memberships(), labels())
+    @Query("SELECT * FROM MediaAsset WHERE hash = :hash") abstract suspend fun assetByHash(hash: String): MediaAsset?
+    @Query("SELECT * FROM MediaAsset") abstract suspend fun assets(): List<MediaAsset>
+    @Insert abstract suspend fun insertAsset(asset: MediaAsset)
+    @Insert abstract suspend fun insertSticker(sticker: StickerEntity)
+    @Query("UPDATE StickerEntity SET name = :name, modified = :time WHERE id = :id") abstract suspend fun rename(id: String, name: String, time: Long)
+    @Query("UPDATE StickerEntity SET favorite = :value, modified = :time WHERE id IN (:ids)") abstract suspend fun favorite(ids: Set<String>, value: Boolean, time: Long)
+    @Upsert abstract suspend fun savePack(pack: PackEntity)
+    @Upsert abstract suspend fun saveTag(tag: TagEntity)
+    @Query("DELETE FROM PackEntity WHERE id = :id") abstract suspend fun deletePack(id: String)
+    @Query("DELETE FROM TagEntity WHERE id = :id") abstract suspend fun deleteTag(id: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addLabel(label: StickerTag)
+    @Query("DELETE FROM StickerTag WHERE stickerId = :id AND tagId = :tag") abstract suspend fun removeLabel(id: String, tag: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addMember(member: PackSticker)
+    @Query("DELETE FROM PackSticker WHERE stickerId = :id AND packId = :pack") abstract suspend fun removeMember(id: String, pack: String)
+    @Query("UPDATE PackSticker SET position = :position WHERE packId = :pack AND stickerId = :id") abstract suspend fun position(pack: String, id: String, position: Int)
+    @Query("UPDATE PackEntity SET modified = :time WHERE id = :id") abstract suspend fun touchPack(id: String, time: Long)
+}
+
+@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class], version = 1, exportSchema = true)
+abstract class LibraryDatabase : RoomDatabase() { abstract fun libraryDao(): LibraryDao }

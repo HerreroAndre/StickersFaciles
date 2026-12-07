@@ -29,6 +29,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val factory = remember { viewModelFactory { initializer { SettingsViewModel(repository) } } }
             val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
+            val libraryFactory = remember {
+                viewModelFactory { initializer {
+                    com.dmc.stickersfaciles.feature.library.LibraryViewModel(
+                        (application as StickersFacilesApplication).libraryRepository
+                    )
+                } }
+            }
+            val libraryViewModel: com.dmc.stickersfaciles.feature.library.LibraryViewModel = viewModel(factory = libraryFactory)
             val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
             val darkTheme = state.preferences.theme.isDark(isSystemInDarkTheme())
             SideEffect {
@@ -40,6 +48,7 @@ class MainActivity : ComponentActivity() {
             StickersFacilesTheme(darkTheme = darkTheme, dynamicColor = state.preferences.dynamicColors) {
                 StickersFacilesApp(
                     settings = state,
+                    libraryViewModel = libraryViewModel,
                     dynamicColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     versionName = versionName,
                     onThemeChange = settingsViewModel::setTheme,

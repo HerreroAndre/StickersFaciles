@@ -62,6 +62,7 @@ fun StickersFacilesApp(
     onDynamicColorsChange: (Boolean) -> Unit,
     onRetryPreferences: () -> Unit,
     onDismissError: () -> Unit,
+    libraryViewModel: com.dmc.stickersfaciles.feature.library.LibraryViewModel? = null,
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -134,10 +135,10 @@ fun StickersFacilesApp(
                 LibraryScreen(
                     padding,
                     onCreate = { navController.navigateMain(MainDestination.CREATE) },
-                    onImport = { navController.navigateMain(MainDestination.WHATSAPP) },
+                    vm = libraryViewModel,
                 )
             }
-            composable(MainDestination.PACKS.route) { PacksScreen(padding) }
+            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding) }
             composable(MainDestination.WHATSAPP.route) { WhatsAppScreen(padding) }
             composable(SETTINGS_ROUTE) {

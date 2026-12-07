@@ -1,0 +1,115 @@
+package com.dmc.stickersfaciles.core.library.data
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.room.withTransaction
+import com.dmc.stickersfaciles.core.library.*
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class RoomLibraryRepository(
+    private val database: LibraryDatabase,
+    private val store: PrivateMediaStore,
+    private val resolver: ContentResolver,
+) : LibraryRepository {
+    private val dao = database.libraryDao()
+    private val mediaLock = Mutex()
+    override val library: Flow<Library> = database.invalidationTracker.createFlow(
+        "StickerEntity", "MediaAsset", "PackEntity", "TagEntity", "PackSticker", "StickerTag"
+    ).map {
+        val s = dao.snapshot()
+        Library(s.stickers.map {
+            val a = it.asset
+            val v = it.sticker
+            Sticker(v.id, v.name, StickerType.valueOf(v.type), Asset(a.id, a.hash, a.path, a.mime, a.bytes, a.width, a.height, a.animated, a.durationMs), v.favorite, v.created, v.modified)
+        }, s.packs.map { Pack(it.id, it.name, it.created, it.modified) },
+            s.tags.map { Tag(it.id, it.name) }, s.memberships.map { Membership(it.packId, it.stickerId, it.position) },
+            s.labels.map { Label(it.stickerId, it.tagId) })
+    }.flowOn(Dispatchers.IO)
+
+    override fun file(path: String) = store.file(path)
+    override suspend fun reconcile(): Int = withContext(Dispatchers.IO) {
+        mediaLock.withLock { store.reconcile(dao.assets().map { it.path }.toSet()) }
+    }
+    override suspend fun import(source: String): Boolean = withContext(Dispatchers.IO) {
+        mediaLock.withLock {
+            val staged = store.temporary()
+            try {
+                val uri = Uri.parse(source)
+                val hash = requireNotNull(resolver.openInputStream(uri)).use { store.stage(it, staged) }
+                val existing = dao.assetByHash(hash)
+                if (existing != null) {
+                    if (!store.file(existing.path).isFile) {
+                        inspectMedia(staged)
+                        store.publish(staged, hash)
+                    }
+                    return@withLock false
+                }
+                val info = inspectMedia(staged)
+                val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+                val now = System.currentTimeMillis()
+                val asset = MediaAsset(UUID.randomUUID().toString(), hash, "originals/$hash", info.mime, staged.length(), info.width, info.height, info.animated, info.durationMs)
+                // Si el proceso muere después de publish, reconcile conserva el huérfano en recovery.
+                store.publish(staged, hash)
+                database.withTransaction {
+                    check(store.file(asset.path).isFile)
+                    dao.insertAsset(asset)
+                    dao.insertSticker(StickerEntity(UUID.randomUUID().toString(), stickerName(displayName, hash),
+                        if (info.animated) "ANIMATED" else "STATIC", asset.id, false, now, now))
+                }
+                true
+            } finally {
+                // Solo temporales de esta importación; nunca originales o medios referenciados.
+                staged.delete()
+            }
+        }
+    }
+    override suspend fun renameSticker(id: String, name: String) {
+        require(name.isNotBlank())
+        dao.rename(id, name.trim().take(120), System.currentTimeMillis())
+    }
+    override suspend fun favorite(ids: Set<String>, value: Boolean) = dao.favorite(ids, value, System.currentTimeMillis())
+    override suspend fun saveTag(id: String?, name: String) {
+        require(name.isNotBlank())
+        val display = name.trim().replace(Regex("\\s+"), " ").take(120)
+        dao.saveTag(TagEntity(id ?: UUID.randomUUID().toString(), display, normalize(display)))
+    }
+    override suspend fun deleteTag(id: String) = dao.deleteTag(id)
+    override suspend fun label(ids: Set<String>, tagId: String, assigned: Boolean) {
+        database.withTransaction { ids.forEach { if (assigned) dao.addLabel(StickerTag(it, tagId)) else dao.removeLabel(it, tagId) } }
+    }
+    override suspend fun savePack(id: String?, name: String) {
+        require(name.isNotBlank())
+        database.withTransaction {
+            val old = dao.packs().firstOrNull { it.id == id }
+            val now = System.currentTimeMillis()
+            dao.savePack(PackEntity(id ?: UUID.randomUUID().toString(), name.trim().take(120), old?.created ?: now, now))
+        }
+    }
+    override suspend fun deletePack(id: String) = dao.deletePack(id)
+    override suspend fun membership(ids: Set<String>, packId: String, assigned: Boolean) {
+        database.withTransaction {
+            var next = (dao.memberships().filter { it.packId == packId }.maxOfOrNull { it.position } ?: -1) + 1
+            ids.forEach { if (assigned) dao.addMember(PackSticker(packId, it, next++)) else dao.removeMember(it, packId) }
+            dao.touchPack(packId, System.currentTimeMillis())
+        }
+    }
+    override suspend fun move(packId: String, stickerId: String, offset: Int) {
+        database.withTransaction {
+            val members = dao.memberships().filter { it.packId == packId }.toMutableList()
+            val index = members.indexOfFirst { it.stickerId == stickerId }
+            if (index < 0) return@withTransaction
+            val target = (index + offset).coerceIn(0, members.lastIndex)
+            members.add(target, members.removeAt(index))
+            members.forEachIndexed { position, member -> dao.position(packId, member.stickerId, position) }
+            dao.touchPack(packId, System.currentTimeMillis())
+        }
+    }
+}

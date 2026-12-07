@@ -2,7 +2,7 @@
 
 ## Alcance y autorizaciones
 
-- Trabajar exclusivamente en la fase autorizada. La Fase 0 fue aprobada. La autorización vigente cubre exclusivamente la Fase 1: fundamentos técnicos y visuales. No iniciar Fase 2 ni ejecutar las POC de integración con WhatsApp.
+- Trabajar exclusivamente en la fase autorizada. Las Fases 0 y 1 fueron revisadas documentalmente. La autorización vigente cubre exclusivamente la Fase 2: administrador local de stickers. No iniciar Fase 3 ni ejecutar las POC de integración con WhatsApp.
 - No avanzar a otra fase ni ejecutar sus pruebas de concepto sin aprobación expresa del usuario.
 - Antes de modificar código, leer README.md, docs/PROGRESS.md y los documentos de requisitos, arquitectura e investigación relevantes.
 - No modificar archivos ajenos al alcance. Preservar cambios y buffers del usuario.
@@ -26,7 +26,7 @@
 
 - Usar las herramientas MCP de Android Studio para leer, buscar y editar archivos, respetando sus controles de concurrencia.
 - Ejecutar las pruebas relevantes y la compilación que corresponda. Evitar compilaciones y pruebas repetitivas si no hubo cambios que las justifiquen.
-- No iniciar emuladores automáticamente. En Fase 1 las pruebas instrumentadas quedan disponibles para ejecución manual; compilarlas no equivale a ejecutarlas.
+- No iniciar emuladores automáticamente. Por decisión expresa del usuario, las pruebas generales manuales, visuales e instrumentadas quedan aplazadas hasta Fase 6. Compilar las pruebas instrumentadas no equivale a ejecutarlas.
 - Mantener JUnit4 y pruebas deterministas de Coroutines para la lógica; verificar DataStore con archivos temporales y usar inyección por constructor. No añadir frameworks de pruebas o DI sin necesidad real.
 - Actualizar docs/PROGRESS.md después de cada tarea con resultados reales, decisiones, pendientes y bloqueos.
 - Al finalizar, informar archivos creados/modificados, verificaciones y problemas pendientes. Detenerse en el límite de fase.

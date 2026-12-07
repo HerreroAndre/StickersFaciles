@@ -1,6 +1,78 @@
-# Arquitectura propuesta
+# Arquitectura
 
-Estado: fundamentos de Fase 1 implementados (2026-12-05). El modelo multimedia y de biblioteca que se describe más adelante sigue siendo una propuesta para fases futuras.
+Estado: Fases 1 y 2 implementadas (2026-12-06). Verificación JVM y compilación realizadas; validación general de dispositivo aplazada hasta Fase 6 por decisión del usuario. Las entidades expresamente marcadas como futuras no están implementadas.
+
+## Implementación de Fase 2
+
+### Capas y composición
+
+- core/library contiene modelos inmutables, normalización, filtros y LibraryRepository, sin dependencia de Android en la lógica.
+- core/library/data implementa Room, almacenamiento privado, importación de URI y decodificación/cachés locales. Un repositorio coordina medios y relaciones compartidas entre Biblioteca y Paquetes, evitando repositorios duplicados por pantalla.
+- LibraryViewModel recibe LibraryRepository por constructor, expone StateFlow para lectura, errores y progreso, y conserva el lote durante cambios de configuración. La selección y los filtros de la UI usan rememberSaveable.
+- StickersFacilesApplication compone una instancia de Room y el repositorio; MainActivity crea los ViewModels con factories de Lifecycle. Se conserva la composición de preferencias de Fase 1.
+- Biblioteca y Paquetes recogen estados con collectAsStateWithLifecycle; los Composables no acceden a DAOs. Consultas Room y operaciones de archivos/decodificación se ejecutan fuera del hilo principal.
+- LazyVerticalGrid usa celdas adaptables de 128 dp y una cabecera desplazable; búsqueda y relaciones se combinan con conjuntos para evitar búsquedas anidadas por sticker.
+- No se agregaron módulos, frameworks de DI, clases vacías ni dependencias de editores/WhatsApp.
+
+### Modelo Room v1 definitivo
+
+| Tabla | Campos y restricciones |
+| --- | --- |
+| MediaAsset | id UUID; hash SHA-256 y path relativo únicos; MIME detectado, bytes, width/height, animated y durationMs nullable. |
+| StickerEntity | id UUID independiente del medio; name, type estable STATIC/ANIMATED/SOUND, visualId obligatorio, favorite, created/modified; audioId nullable y audioOffsetMs reservados para una futura composición local. |
+| PackEntity | id UUID, name, created/modified. |
+| PackSticker | PK compuesta packId/stickerId, position; índices para stickerId y packId/position. |
+| TagEntity | id UUID, name visible y normalized único. Sin color porque no aporta una función necesaria ahora. |
+| StickerTag | PK compuesta stickerId/tagId e índice tagId. |
+
+Las referencias visual/audio usan FK RESTRICT; eliminar un paquete o etiqueta solo hace CASCADE sobre su tabla de relaciones, nunca sobre StickerEntity o MediaAsset. Índices en todas las FK y restricciones únicas para hash, ruta, relación y etiqueta normalizada. Posiciones ordenadas por position e ID; los movimientos renumeran la lista en una transacción. Las altas de relaciones, movimientos, guardado de paquetes y alta medio/sticker usan transacciones. El snapshot observado también es transaccional.
+
+La identidad lógica admite que dos stickers futuros compartan un MediaAsset; la importación manual omite contenidos ya existentes en lugar de crear otra identidad lógica. El esquema reserva audio y desfase sin implementar sonido, sincronización externa ni formatos de WhatsApp.
+
+Room exporta app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/1.json. No se utiliza fallbackToDestructiveMigration. Un cambio de esquema futuro requiere incrementar versión, migración explícita y pruebas; aún no existe una versión anterior de biblioteca que migrar.
+
+### Almacenamiento e importación
+
+Base de datos library.db y directorio media en noBackupFilesDir. Subdirectorios originals, thumbnails, derived, temporary y recovery; derived está reservado como ubicación, sin implementar conversiones. Las rutas generadas son relativas y sus segmentos se validan léxicamente; solo el almacenamiento privado controlado por la app las resuelve. No se crean enlaces simbólicos ni se aceptan rutas externas como ubicaciones propias.
+
+1. OpenMultipleDocuments permite uno o varios documentos; no se persiste acceso externo después de copiar ni se pide almacenamiento amplio.
+2. Copia a temporary con buffer de 64 KiB, SHA-256 simultáneo, comprobaciones de cancelación y sincronización del descriptor.
+3. Se comprueba el hash único. Un duplicado no crea medio ni sticker; si faltaba su archivo privado, la reimportación del mismo hash lo repara.
+4. ImageDecoder valida MIME real, dimensiones, clasificación y decodificación reducida, rechazando imagen parcial. GIF/WebP tienen además recorrido estructural acotado del contenedor y lectura de tiempos sin cargar todos sus bytes. La validación no equivale a inspeccionar perceptualmente cada fotograma.
+5. Nombre del proveedor sin extensión, recortado a 120 caracteres; si falta, se genera Sticker más los primeros ocho caracteres del hash.
+6. Publicación como originals/hash por movimiento atómico cuando el sistema de archivos lo soporta, con alternativa de movimiento en el mismo volumen.
+7. Solo después se confirma la transacción MediaAsset/Sticker. Un mutex por repositorio serializa importaciones y reconciliación.
+8. Error de un archivo permite seguir el lote; la UI informa cantidades y posiciones fallidas. Cancelar conserva transacciones ya completadas y elimina el temporal activo. Una lectura de proveedor bloqueada depende del retorno de su llamada de plataforma; no se promete cancelación instantánea de ese proveedor.
+
+Al iniciar/reintentar y terminar un lote se reconcilian archivos: temporales interrumpidos y originales sin referencia se mueven a recovery, sin purga. Un original huérfano encontrado durante publicación puede reutilizarse tras verificar su hash. Los registros con archivo faltante se conservan y se informa su cantidad; no se elimina información para ocultar el problema. Los originales nunca se borran al quitar relaciones. Una caída entre publicación y transacción puede dejar un huérfano, resuelto conservadoramente en el siguiente arranque. No hay atomicidad conjunta disco/DB ni garantía de durabilidad frente a fallos físicos de almacenamiento.
+
+### Visualización, tiempos y límites
+
+LocalImageLoader concentra acceso a archivos y cachés. Miniaturas PNG de primer fotograma, máximo 256 px, generadas de forma diferida; caché LRU de 16 MiB. Se regeneran si faltan o están corruptas. La reproducción usa ImageDecoder/AnimatedImageDrawable con tamaño objetivo máximo de 1024 px, únicamente después de pulsar en detalle. MediaPreview detiene la animación al salir y al abandonar STARTED; ImageView libera el drawable en onRelease. No hay reproducción automática en cuadrícula.
+
+durationMs almacena la suma de retardos codificados de GIF/WebP animados; null significa no aplicable o desconocido, nunca duración cero inventada. El reproductor de plataforma puede ajustar retardos muy pequeños. La compatibilidad y calidad de archivos concretos y su costo en memoria requieren la validación aplazada en dispositivos.
+
+Los metadatos se observan como snapshot de biblioteca completa; los bitmaps se cargan de forma diferida y acotada. No se impone un máximo de stickers, pero para colecciones muy grandes deberá medirse el costo del snapshot y de las filas de chips antes de introducir paginación.
+
+### Organización y alcance
+
+Etiquetas equivalentes: Unicode NFKC, trim, colapso de espacios y minúsculas Locale.ROOT; se conservan acentos y un nombre visible de hasta 120 caracteres. La restricción única aplica la misma política al crear y renombrar. Eliminar una etiqueta no elimina stickers.
+
+La UI permite seleccionar por pulsación prolongada, favoritos individuales/múltiples y asignación/quita de etiquetas y paquetes. Paquetes locales sin límite artificial ni restricciones de exportación: contenido de tipos combinados y muchos a muchos. Reordenamiento explícito Subir/Bajar. La eliminación de paquetes pide confirmación; la de stickers queda pendiente hasta la papelera de 30 días de Fase 7.
+
+### Dependencias y fuentes de Fase 2
+
+Consultadas el 2026-12-06; la compilación verificó compatibilidad con la cadena existente, sin cambiar versiones directas previas.
+
+| Incorporación | Versión/licencia | Justificación |
+| --- | --- | --- |
+| Room runtime, ktx, compiler y testing | 2.8.5, AndroidX Apache-2.0 | Persistencia relacional, Flow, transacciones, generación y suite de integración. |
+| KSP | 2.3.15, Apache-2.0 | Procesamiento Room compatible con Kotlin incorporado en AGP; herramienta de build, sin motor multimedia en runtime. |
+| ImageDecoder / AnimatedImageDrawable | Plataforma Android, desde API 28 | Compatible con minSdk 29, GIF/WebP animado y primer fotograma, sin Coil/Glide/Media3 ni binarios adicionales. |
+
+Fuentes: [Room](https://developer.android.com/jetpack/androidx/releases/room), [KSP y AGP](https://developer.android.com/build/migrate-to-ksp), [releases KSP](https://github.com/google/ksp/releases), [licencia KSP](https://github.com/google/ksp/blob/main/LICENSE), [licencia AndroidX](https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt), [ImageDecoder](https://developer.android.com/reference/android/graphics/ImageDecoder), [GIF89a](https://www.w3.org/Graphics/GIF/spec-gif89a.txt), [WebP RIFF](https://developers.google.com/speed/webp/docs/riff_container).
+
+Ver evidencia real y recorridos pendientes en PHASE_2_VALIDATION.md. No se repitió investigación de WhatsApp ni se ejecutaron POC.
 
 ## Implementación de Fase 1
 
@@ -61,12 +133,14 @@ Bajo com.dmc.stickersfaciles, crear cada área al implementar su responsabilidad
 
 Usar presentation, domain y data dentro de una funcionalidad únicamente cuando tenga contenido suficiente. No duplicar repositorios ni entidades de negocio por pantalla. Evitar dependencias circulares: los contratos compartidos estables pueden vivir en core; sus implementaciones se conectan en di.
 
-## Modelo conceptual de datos (Fase 2)
+## Modelo conceptual original y extensiones futuras
 
 - MediaAsset: identificador, SHA-256 único, ruta privada relativa, MIME detectado, tamaño y propiedades técnicas. Un archivo por contenido.
 - Sticker: identidad lógica, nombre generado si corresponde, tipo, favorito, fechas y referencia visual. El tipo sonoro podrá tener referencia de audio y desfase, sin inventar un formato WhatsApp.
 - Pack y PackSticker: relación muchos a muchos, orden y unicidad por par. Borrar Pack no hace cascada sobre Sticker/MediaAsset.
 - Tag y StickerTag: etiquetas compartidas y relaciones únicas.
+Las seis tablas de biblioteca anteriores ya se implementaron según el modelo definitivo de Fase 2. Las siguientes entidades siguen sin implementarse:
+
 - Draft: receta versionada, medios originales, estado y checkpoint. Recuperable tras muerte del proceso.
 - Trash: marca temporal de eliminación; preservar relaciones necesarias para restauración. Purga tras 30 días, diferida hasta una ejecución disponible.
 - AuthorizedSource/ImportCandidate: URI de árbol concedida, documentos conocidos y candidatos pendientes; no almacenar rutas privadas de terceros.

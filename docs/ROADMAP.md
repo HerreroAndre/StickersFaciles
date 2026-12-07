@@ -1,6 +1,6 @@
 # Hoja de ruta por fases
 
-Cada fase es independiente, se revisa y requiere aprobación expresa antes de iniciar la siguiente. La Fase 0 fue revisada y aprobada; la Fase 1 está implementada para revisión, con comprobaciones en dispositivo pendientes. Solo la Fase 1 está autorizada actualmente. La Fase 2 y la ejecución de POC siguen sin autorización; las POC están definidas, no implementadas.
+Cada fase requiere aprobación expresa antes de iniciar la siguiente. Fases 0 y 1 revisadas documentalmente; Fase 2 autorizada e implementada el 2026-12-06, con build y 30 pruebas JVM correctas. La validación general manual, visual e instrumentada de las fases se acumula hasta Fase 6 por decisión del usuario; no se presenta como ejecutada. Fase 3 y las POC no están autorizadas ni se iniciaron.
 
 | Fase | Objetivo y alcance | Dependencias | Criterios de aceptación |
 | --- | --- | --- | --- |
@@ -12,6 +12,14 @@ Cada fase es independiente, se revisa y requiere aprobación expresa antes de in
 | 5 — Editor animado | POC-02 primero; GIF/video a WebP animado, recorte temporal, vista previa y optimización. | Fase 4, codificador y extracción de frames validados antes de comprometer pipeline. | Salidas válidas en ambos clientes, sin mezcla en paquetes; límites de duración/tamaño y memoria comprobados en fixtures y dispositivo. |
 | 6 — Editor sonoro | POC-04 antes de prometer transporte; importar/grabar/extraer/editar audio y sincronizar composiciones locales. | Fase 5 para imagen animada; audio local independiente del soporte externo. | Sonido local y recuperación probados; exportación sonora solo si aparece contrato oficial y supera POC. Si no aparece, fase puede aprobarse como editor local con integración externa explícitamente pendiente. |
 | 7 — Finalización, respaldos, papelera, optimización y documentación | ZIP completo, restauración combinada, papelera de 30 días, robustez, accesibilidad, rendimiento y preparación de portafolio. | Modelo estable de fases anteriores; resolver licencia propia. | Restauración idempotente con metadatos/relaciones, purga segura sin borrar medios referenciados, errores de espacio y ZIP manejados, documentación fiel y revisión de privacidad. |
+
+## Cierre de Fase 2 y validación acumulada
+
+Implementados Room v1 con esquema exportado, medios privados y SHA-256, importación SAF individual/múltiple cancelable, biblioteca y detalle, favoritos, etiquetas y paquetes muchos a muchos con reordenamiento. Eliminación de paquetes conserva biblioteca; la eliminación de stickers se mantiene pendiente hasta la papelera de Fase 7. ImageDecoder evita un motor multimedia adicional. Estado y límites en ARCHITECTURE.md.
+
+Compiladas aplicación y suite instrumentada; ejecutadas 30 pruebas JVM, sin fallos. La suite de Room y los recorridos SAF/animación/accesibilidad/API 30 se ejecutarán en Fase 6 por decisión expresa del usuario, junto con las pruebas generales pendientes de Fase 1. Plan en PHASE_2_VALIDATION.md.
+
+Antes de Fase 3: revisión y autorización expresa del usuario, aprobación específica de las POC correspondientes y preservación de la separación entre paquetes locales y perfiles externos. No tratar la compilación de Fase 2 como evidencia de compatibilidad con WhatsApp.
 
 ## Puertas de decisión
 

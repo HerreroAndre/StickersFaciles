@@ -27,7 +27,7 @@ private fun PreviewSurface(content: @Composable () -> Unit) {
 
 @AppearancePreviews
 @Composable
-fun LibraryPreview() = PreviewSurface { LibraryScreen(PaddingValues(), {}, {}) }
+fun LibraryPreview() = PreviewSurface { LibraryScreen(PaddingValues(), {}) }
 
 @AppearancePreviews
 @Composable
