@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
             val app = application as StickersFacilesApplication
             val integrationFactory = remember {
                 viewModelFactory { initializer {
-                    com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel(app.syncRepository) { app.sourceNotifications.flush() }
+                    com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel(app.syncRepository, com.dmc.stickersfaciles.feature.whatsapp.data.AndroidSourceLinkAccess(app, app.sourceDocuments)) { app.sourceNotifications.flush() }
                 } }
             }
             val integration: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel = viewModel(factory = integrationFactory)

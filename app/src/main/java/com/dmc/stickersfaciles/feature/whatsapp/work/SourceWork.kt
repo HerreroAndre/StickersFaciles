@@ -6,9 +6,24 @@ import com.dmc.stickersfaciles.StickersFacilesApplication
 import com.dmc.stickersfaciles.feature.whatsapp.domain.*
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 class WorkSyncJobs(private val context: Context) : SyncJobs {
     private val manager get() = WorkManager.getInstance(context)
+    override fun observe(ids: List<String>): kotlinx.coroutines.flow.Flow<Map<String, ScanState>> {
+        if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyMap())
+        return kotlinx.coroutines.flow.combine(ids.map { id ->
+            manager.getWorkInfosForUniqueWorkFlow(scanName(id)).map { infos ->
+                id to when {
+                    infos.any { it.state == WorkInfo.State.RUNNING } -> ScanState.RUNNING
+                    infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED } -> ScanState.QUEUED
+                    infos.any { it.state == WorkInfo.State.FAILED } -> ScanState.FAILED
+                    infos.any { it.state == WorkInfo.State.CANCELLED } -> ScanState.INTERRUPTED
+                    else -> ScanState.IDLE
+                }
+            }
+        }) { it.toMap() }
+    }
     override suspend fun periodic(source: Source, options: SyncOptions) = withContext(Dispatchers.IO) {
         if (!shouldSchedule(source)) manager.cancelUniqueWork(periodicName(source.id)).result.get()
         else {
@@ -58,7 +73,13 @@ class SourceScanWorker(context: Context, params: WorkerParameters, private val a
         val automatic = inputData.getBoolean("automatic", false)
         val force = inputData.getBoolean("force", false)
         return try {
+            val client = app.syncRepository.dao.source(id)?.model()?.client
+            com.dmc.stickersfaciles.feature.whatsapp.data.SourceDiagnostics.record(applicationContext, LinkStage.SCAN_STARTED, client)
             val result = app.sourceScanner.batch(id, automatic, force)
+            if (result == BatchResult.RETRY || result == BatchResult.STOP &&
+                app.syncRepository.dao.source(id)?.access in listOf("REVOKED", "ERROR")) {
+                com.dmc.stickersfaciles.feature.whatsapp.data.SourceDiagnostics.record(applicationContext, LinkStage.ERROR, client)
+            }
             app.sourceNotifications.flush()
             when (result) {
                 BatchResult.MORE -> {

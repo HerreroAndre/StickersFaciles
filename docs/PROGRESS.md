@@ -1,6 +1,48 @@
 # Progreso del proyecto
 
-Actualizado: 2026-12-07 (America/Buenos_Aires).
+Actualizado: 2026-12-08 (America/Buenos_Aires).
+
+## Fase 3E — P0/P1/P2 implementadas y verificadas automáticamente; prueba puntual pendiente
+
+Auditoría revisada y aprobada. Autorización expresa para diagnóstico, vinculación SAF guiada, recuperación y selección puntual; alcance de AGENTS.md actualizado. Rama feature/phase-3 comprobada. Los cambios documentales anteriores estaban en staging y se preservan.
+
+Implementados resolución por cliente/volumen y candidatas modernas/heredadas, reutilización de fuente/concesiones, navegación por ancestro autorizado sin escaneo global y sugerencia oficial de ubicación inicial. Fuente anterior conservada hasta comprobar raíz/carpeta/enumeración; revincular la misma mantiene identidad y candidatos. Acceso temporal diferenciado del persistido y concesiones compartidas protegidas.
+
+Pantalla WhatsApp con guía breve, estados independientes, reintentos reales y seguimiento de WorkInfo. Importación de documentos múltiples cerca de la candidata mediante el LibraryViewModel existente; sin fuente automática ni escritura sobre originales. Diagnóstico debug acotado con etapas/origen/cliente/flags, sin URI o datos personales. Laboratorio conservado con trazas comparables.
+
+Nuevos SourceLinking.kt, AndroidSourceLinkAccess.kt, SourceDiagnostics.kt y SourcePickers.kt; nuevos recursos source_link_strings.xml, SourceLinkingTest JVM y SourceAccessContractTest instrumentada. SyncPersistenceTest ampliada. Adaptados ViewModel/pantalla/SAF/repositorio/trabajo, composición/navegación y protección de concesiones debug; manifest solo con queries específico del proveedor externo. Inventario completo en [PHASE_3E_VALIDATION.md](PHASE_3E_VALIDATION.md).
+
+Room v4, esquemas, DAO, exportación, snapshots, proveedor definitivo, dependencias y permisos de almacenamiento intactos. Sin eliminaciones ni nuevos source sets. MediaStore, recepción compartida y limpieza no implementados.
+
+Secuencia final completa correcta por Gradle MCP de Android Studio: :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain. Resultado posterior a todos los ajustes: **Build finished successfully; 97 passed, 0 skipped, 0 failed** (84 previas + 13 SourceLinkingTest). Ocho casos Android nuevos (5 SourceAccessContractTest + 3 SyncPersistenceTest), más los anteriores, **compilados, no ejecutados**. Debug, release/Lint vital y aislamiento correctos. El primer intento de terminal no devolvió resultado ni sesión activa; no se presenta como build comprobado. Las secuencias posteriores por IDE fueron correctas y se repitieron solo tras ajustes de código/pruebas. Git confirma sin diferencias en esquemas/DB/DAO de fuentes, exportación, build.gradle y catálogo. git diff --check final: código 0, sin salida; nuevos archivos revisados sin espacios finales. Estado Git conserva el staging anterior y muestra solo archivos del alcance, sin eliminaciones. Ejecutar JVM y compilar instrumentadas no equivale a validar el selector en el dispositivo. No se declara resuelto el fallo original. Sin emuladores, instalaciones, exportaciones reales, pruebas generales/instrumentadas, commits/merge/push ni Fase 4.
+
+Pendiente: realizar la prueba puntual del usuario con datos del dispositivo/versiones; los resultados automáticos ya están cerrados. El procedimiento exacto queda en PHASE_3E_VALIDATION.md.
+
+## Registro histórico de auditoría 3E — Investigación entregada antes de autorizar implementación
+
+El usuario informa revisión documental de Fase 3D, compilación correcta y 84 pruebas unitarias aprobadas. Autoriza exclusivamente investigar el fallo de selección SAF, auditar la integración y organización y proponer una vinculación sencilla. Se actualiza solo el párrafo de alcance de AGENTS.md con su autorización expresa; las demás restricciones se conservan.
+
+Rama comprobada: feature/phase-3, HEAD a81c645, árbol inicialmente limpio. Leídos README y los once documentos/instrucciones obligatorios. Inspeccionados laboratorio 3A y producción 3B, manifiestos, exportación 3C/3D, source sets, recursos, dependencias y pruebas relevantes. Fuentes oficiales Android/WhatsApp, ficha/sitio de Sticker.ly y proyectos públicos contrastados con enlaces y fecha en [PHASE_3E_AUDIT.md](PHASE_3E_AUDIT.md).
+
+### Resultados reales
+
+- El usuario precisó que «Usar esta carpeta» dejaba el selector estancado y debía salir manualmente, sin guardarse la selección. Es comportamiento comunicado, no observado directamente por el agente. Dispositivo, Android, cliente/versiones y comparación actual con laboratorio aún desconocidos.
+- No hay bloqueo explícito de Android/media en nuestro código ni prohibición general de esa carpeta en las restricciones SAF documentadas. Ambos selectores usan el mismo intent/flags y carecen de URI inicial. Producción normaliza URI y exige MIME de directorio; son diferencias a comprobar después del callback, no causas confirmadas del estancamiento.
+- Se recomienda priorizar diagnóstico de retorno del selector y SAF guiado por cliente, reutilizando concesiones reales. EXTRA_INITIAL_URI facilita navegación, sin autorizar acceso ni garantizar ubicación. MediaStore es complemento condicionado por indexación/.nomedia y permisos, no reemplazo universal.
+- Sticker.ly documenta creación/catálogo/exportación; no se acreditaron detección automática de recibidos, acceso a favoritos internos ni su implementación propietaria. Se verificó código público de WM Keyboard para SAF orientado y de lolocomotive para paquetes de intercambio/administración propia, sin copiar código.
+- Exportación propia mantiene el contrato oficial de proveedor/intent/versionado; no se justifica modificarla por este incidente ni escribir en carpetas de WhatsApp.
+- Auditoría de los siete source sets: separación justificada mientras se conserve el laboratorio. Candidatos a limpieza futura: pruebas de plantilla, recurso obsoleto sync_export_pending, colores XML sin referencias halladas e import sobrante; dependencias candidatas requieren revisar el grafo antes de retirarlas. No se eliminó nada.
+- Informe creado con clasificación de evidencia, matriz API 29/30–32/33/34+, bocetos UX, procedimiento puntual y plan priorizado por archivos/permisos/impactos. La estrategia SAF inicial no necesita migración Room; MediaStore persistente requeriría diseño/autorización aparte.
+
+### Archivos y verificación
+
+Creado: docs/PHASE_3E_AUDIT.md. Modificados: AGENTS.md (solo alcance) y docs/PROGRESS.md. Sin cambios funcionales, Room, proveedor, permisos, dependencias ni versiones.
+
+Revisión documental realizada. git diff --check: código 0, sin salida; git status confirma únicamente AGENTS.md y PROGRESS.md modificados y PHASE_3E_AUDIT.md nuevo. El informe tiene veinte apartados solicitados, bloques de bocetos equilibrados y ninguna línea con espacios finales. No se recompila ni reejecutan pruebas para estos cambios documentales: las 84 JVM y el build son evidencia previa de 3D, no una nueva ejecución de 3E. No se iniciaron emuladores, instalaciones, escaneos/exportaciones reales, pruebas generales/manuales/visuales/instrumentadas ni POC. Sin commits, merges o push.
+
+Pendiente: datos del dispositivo y verificación de la etapa exacta del fallo, revisión del informe y autorización expresa para implementar correcciones. El procedimiento de diagnóstico queda preparado, no ejecutado. Se detiene el trabajo en este límite; Fase 4 no autorizada.
+
+El registro siguiente conserva el cierre histórico de 3D.
 
 ## Fase 3D — Implementada y verificada automáticamente; Fase 3 cerrada en implementación
 

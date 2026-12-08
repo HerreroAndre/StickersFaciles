@@ -169,7 +169,7 @@ fun StickersFacilesApp(
             composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport, localPackRequest) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding) }
             composable(MainDestination.WHATSAPP.route) {
-                WhatsAppScreen(padding, integrationViewModel,
+                WhatsAppScreen(padding, integrationViewModel, libraryVm = libraryViewModel,
                     onReview = { id -> navController.navigate(if (id == null) "candidates" else "candidates?source=$id") { launchSingleTop = true } },
                     onManualImport = { navController.navigateMain(MainDestination.LIBRARY) },
                     exportVm = exportViewModel, onExport = { openExport(emptyList(), "", null) },

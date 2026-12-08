@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 3D implementada y verificada automáticamente; Fase 3 cerrada en implementación.** Fase 3C revisada documentalmente y aprobada. La autorización cubre exclusivamente 3D; no se inicia Fase 4. Las pruebas puntuales de 3A fueron satisfactorias según el usuario, sin desglose de dispositivo/versiones. Las pruebas generales manuales, visuales e instrumentadas permanecen aplazadas hasta Fase 6.
+**Estado: Fase 3E P0/P1/P2 implementada; verificación automática correcta (97 pruebas JVM) y validación puntual del usuario pendiente.** Auditoría 3E revisada y aprobada. La corrección del estancamiento de «Usar esta carpeta» aún no se declara comprobada en dispositivo. Se conservan Fases 3A–3D, Room v4 y exportación; no se inicia Fase 4. Pruebas generales manuales, visuales e instrumentadas aplazadas a Fase 6.
 
 ## Funcionalidades implementadas
 
@@ -21,7 +21,11 @@ Los editores, stickers sonoros funcionales, ZIP y papelera siguen pendientes. El
 
 ## Fuentes de WhatsApp y WhatsApp Business
 
-Desde WhatsApp puedes vincular carpetas independientes mediante SAF, comprobar su acceso, escanear, revisar/importar/ignorar candidatos y desvincular conservando Biblioteca. Se mantienen instrucciones y alternativa manual cuando el selector no expone una carpeta.
+Desde WhatsApp puedes pulsar Vincular WhatsApp o Vincular WhatsApp Business. Se comprueban fuentes y concesiones previas; si falta autorización, una explicación breve precede al selector oficial con la ubicación candidata sugerida. La sugerencia no concede acceso ni garantiza que Android abra allí. Se contemplan ubicaciones modernas/heredadas y volúmenes compatibles; un ancestro autorizado solo permite buscar la carpeta concreta de stickers.
+
+La fuente anterior se conserva hasta validar la lectura y enumeración del reemplazo. Hay estados por cliente, reintentos de la operación fallida y espera/ejecución reales de WorkManager. El acceso temporal permite importar ahora, sin prometer detección periódica. Importar stickers manualmente abre documentos múltiples con sugerencia por cliente y reutiliza el importador de Biblioteca, sin crear una fuente permanente. Selección, importación, ignorado, avisos y desvinculación conservan sus garantías previas.
+
+Diagnóstico debug sin URI ni datos personales y procedimiento físico breve en [PHASE_3E_VALIDATION.md](docs/PHASE_3E_VALIDATION.md). El laboratorio conserva el selector anterior para comparar. MediaStore, recepción de archivos compartidos y limpieza general siguen sin implementar.
 
 Ajustes permite activar detección por cliente, intervalo de 15/30/60/180/360 minutos, revisión al abrir y avisos. Intervalo inicial: 30 minutos; automático y avisos desactivados hasta elegirlos. Android puede retrasar las revisiones por batería, Doze y restricciones; no es detección en tiempo real. La detección nunca importa sin selección.
 

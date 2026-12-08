@@ -29,12 +29,14 @@ fun classifyContent(hash: String, old: Candidate?, decision: String?, inLibrary:
     else -> CandidateState.PENDING
 }
 interface SyncJobs {
+    fun observe(ids: List<String>): Flow<Map<String, ScanState>> = kotlinx.coroutines.flow.flowOf(emptyMap())
     suspend fun periodic(source: Source, options: SyncOptions)
     suspend fun request(id: String, automatic: Boolean, force: Boolean = false)
     suspend fun cancel(id: String)
     suspend fun stopScan(id: String)
 }
 interface SyncRepository {
+    val scans: Flow<Map<String, ScanState>> get() = kotlinx.coroutines.flow.flowOf(emptyMap())
     val snapshot: Flow<SyncSnapshot>
     suspend fun link(client: SourceClient, uri: String, flags: Int)
     suspend fun unlink(id: String)

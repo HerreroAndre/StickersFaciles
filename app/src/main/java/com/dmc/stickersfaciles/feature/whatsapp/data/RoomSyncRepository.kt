@@ -16,6 +16,9 @@ class RoomSyncRepository(
     val scanner: SourceScanner, private val jobs: SyncJobs, private val library: LibraryRepository,
     private val additionalGrantOwner: (String) -> Boolean = { false }
 ) : SyncRepository {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val scans: Flow<Map<String, ScanState>> get() = snapshot.map { it.sources.map(Source::id) }
+        .distinctUntilChanged().flatMapLatest { jobs.observe(it) }
     val dao get() = database.syncDao()
     override val snapshot: Flow<SyncSnapshot> = database.invalidationTracker.createFlow("AuthorizedSource", "ImportCandidate", "SyncOptions")
         .map { dao.snapshot().let { s -> SyncSnapshot(s.sources.map { it.model() }, s.candidates.map { it.model() }, s.options.model()) } }.flowOn(Dispatchers.IO)
@@ -46,26 +49,37 @@ class RoomSyncRepository(
     override suspend fun link(client: SourceClient, uri: String, flags: Int) = withContext(Dispatchers.IO) {
         require(flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         val tree = normalizedTree(uri)
+        val grant = grantTree(uri)
         val resolver = context.contentResolver
-        val previousGrant = resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission }
+        val previousGrant = resolver.persistedUriPermissions.any { it.uri == grant && it.isReadPermission }
         try {
             if (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
-                try { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
+                try { resolver.takePersistableUriPermission(grant, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
             }
-            val folder = documents.access(tree.toString())
-            val old = dao.sources().firstOrNull { it.client == client.name }
-            old?.let { jobs.cancel(it.id) }
             scanner.gate.withLock {
-                val source = SourceRow(UUID.randomUUID().toString(), client.name, tree.toString(), folder.name,
+                // Validate the replacement before cancelling work or deleting the old source/candidates.
+                val folder = documents.access(tree.toString())
+                documents.page(tree.toString(), null, 1)
+                SourceDiagnostics.record(context, if (folder.persisted) LinkStage.PERSISTED else LinkStage.TEMPORARY, client)
+                val old = dao.sources().firstOrNull { it.client == client.name }
+                val source = if (old?.uri == tree.toString()) old.copy(name = folder.name,
+                    access = if (folder.persisted) "READY" else "TEMPORARY", persisted = folder.persisted,
+                    automatic = folder.persisted && old.automatic)
+                else SourceRow(UUID.randomUUID().toString(), client.name, tree.toString(), folder.name,
                     if (folder.persisted) "READY" else "TEMPORARY", folder.persisted, folder.persisted && old?.automatic == true,
                     System.currentTimeMillis(), null, null, null)
-                database.withTransaction { old?.let { dao.deleteSource(it.id) }; dao.source(source); settle() }
-                old?.let { jobs.cancel(it.id); releaseIfUnused(it.uri) }
+                database.withTransaction {
+                    if (old != null && old.id != source.id) dao.deleteSource(old.id)
+                    dao.source(source); settle()
+                }
+                SourceDiagnostics.record(context, LinkStage.SOURCE_SAVED, client)
+                if (old != null && old.id != source.id) { jobs.cancel(old.id); releaseIfUnused(old.uri) }
                 jobs.periodic(source.model(), (dao.options() ?: OptionsRow()).model())
                 jobs.request(source.id, false)
+                SourceDiagnostics.record(context, LinkStage.SCAN_QUEUED, client)
             }
         } catch (e: Exception) {
-            if (!previousGrant) releaseIfUnused(tree.toString())
+            if (!previousGrant) withContext(NonCancellable) { releaseIfUnused(tree.toString()) }
             throw e
         }
     }
@@ -79,8 +93,9 @@ class RoomSyncRepository(
         }
     }
     private suspend fun releaseIfUnused(uri: String) {
-        if (dao.sources().any { it.uri == uri } || additionalGrantOwner(uri)) return
-        try { context.contentResolver.releasePersistableUriPermission(normalizedTree(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
+        val grant = grantTree(uri)
+        if (dao.sources().any { grantTree(it.uri) == grant } || additionalGrantOwner(grant.toString())) return
+        try { context.contentResolver.releasePersistableUriPermission(grant, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
     }
     override suspend fun automatic(id: String, enabled: Boolean) = withContext(Dispatchers.IO) {
         scanner.gate.withLock {

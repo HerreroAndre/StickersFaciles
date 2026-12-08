@@ -1,0 +1,32 @@
+<resources>
+    <string name="link_intro">Vincula cada aplicación para revisar sus stickers. Tú eliges cuáles importar.</string>
+    <string name="link_consumer">Vincular WhatsApp</string>
+    <string name="link_business">Vincular WhatsApp Business</string>
+    <string name="link_explanation">Para encontrar tus stickers, necesitamos que autorices el acceso a su carpeta. Intentaremos abrirla automáticamente. Solo tendrás que confirmar el acceso.</string>
+    <string name="link_continue">Continuar</string>
+    <string name="link_locating">Buscando ubicación…</string>
+    <string name="link_checking">Comprobando acceso…</string>
+    <string name="link_waiting">Esperando autorización de Android</string>
+    <string name="link_queued">Escaneo en espera</string>
+    <string name="link_scanning">Escaneando stickers…</string>
+    <string name="link_linked">Vinculado · acceso conservado por Android</string>
+    <string name="link_not_linked">Sin vincular</string>
+    <string name="link_cancelled">La selección o la comprobación se canceló. Revisa el estado de tu fuente.</string>
+    <string name="link_client_missing">La aplicación no está instalada o no está disponible en este perfil. Puedes importar archivos.</string>
+    <string name="link_folder_missing">No encontramos la carpeta de stickers dentro del acceso elegido. Prueba otra ubicación o importa archivos.</string>
+    <string name="link_invalid">Android no devolvió una carpeta válida. Concede acceso de nuevo o importa archivos.</string>
+    <string name="link_denied">No se concedió lectura. Puedes volver a autorizar el acceso.</string>
+    <string name="link_picker_unavailable">No se pudo abrir el selector de Android. Reintenta o utiliza la importación de Biblioteca.</string>
+    <string name="link_grant">Conceder acceso</string>
+    <string name="link_import_files">Importar stickers manualmente</string>
+    <string name="link_help">Ayuda con el acceso</string>
+    <string name="link_help_text">Si aparece la carpeta de stickers, pulsa «Usar esta carpeta» y confirma. Android puede abrir otra ubicación. Si el botón no responde, vuelve con Atrás y prueba otra ubicación o selecciona archivos. Elegir archivos no activa la detección automática.</string>
+    <string name="link_choose_folder">Elegir otra carpeta</string>
+    <string name="link_other_location">Probar otra ubicación sugerida</string>
+    <string name="link_review">Revisar stickers</string>
+    <string name="link_interrupted">El escaneo se interrumpió. Puedes reintentarlo sin perder lo ya revisado.</string>
+    <string name="link_scan_failed">El escaneo no pudo completarse. Comprueba el acceso y reintenta.</string>
+    <string name="link_no_compatible">No se encontraron archivos compatibles. Puedes elegir otra carpeta o importar archivos.</string>
+    <string name="link_no_new">No hay stickers nuevos para importar. Revisa también los duplicados, ignorados y errores.</string>
+    <string name="link_import_error">No se pudieron importar algunos archivos. Comprueba el acceso y el espacio. Si vienen de una fuente vinculada, vuelve a escanearla y revisa los pendientes.</string>
+</resources>

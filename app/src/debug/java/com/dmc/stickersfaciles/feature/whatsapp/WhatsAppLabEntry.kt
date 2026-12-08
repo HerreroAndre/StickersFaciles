@@ -12,7 +12,7 @@ import com.dmc.stickersfaciles.feature.whatsapp.lab.WhatsAppLabActivity
 /** Evitar que producción libere una concesión todavía usada por el laboratorio. Solo IO. */
 fun experimentalUsesTree(context: android.content.Context, uri: String): Boolean {
     val config = android.util.AtomicFile(java.io.File(context.noBackupFilesDir, "whatsapp-poc-folders.properties"))
-    return try { config.openRead().use { input -> java.util.Properties().apply { load(input) }.values.any { it == uri } } }
+    return try { config.openRead().use { input -> java.util.Properties().apply { load(input) }.values.any { runCatching { com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(it.toString()) == com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(uri) }.getOrDefault(false) } } }
     catch (_: java.io.FileNotFoundException) { false }
 }
 

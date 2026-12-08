@@ -13,7 +13,7 @@
     <string name="sync_pending">%1$d stickers pendientes</string>
     <string name="sync_partial">Hay un escaneo parcial recuperable. La siguiente revisión continuará.</string>
     <string name="sync_access_ready">Lectura persistida disponible</string>
-    <string name="sync_access_temporary">Solo lectura temporal. Selecciona de nuevo y concede persistencia para revisiones automáticas.</string>
+    <string name="sync_access_temporary">Acceso temporal. Puedes importar ahora; no se garantizan revisiones posteriores. Android no conservó este permiso.</string>
     <string name="sync_access_revoked">Acceso revocado. Vuelve a seleccionar la carpeta para recuperarlo.</string>
     <string name="sync_access_error">Proveedor temporalmente inaccesible; se podrá reintentar.</string>
     <string name="sync_access_unknown">Acceso pendiente de comprobar</string>

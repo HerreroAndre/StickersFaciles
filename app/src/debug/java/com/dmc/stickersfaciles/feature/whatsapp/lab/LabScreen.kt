@@ -30,6 +30,11 @@ fun LabScreen(vm: LabViewModel, library: LibraryViewModel, onBack: () -> Unit) {
     var folderRequest by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
     var pickerError by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun trace(client: LabClient, stage: com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage, flags: Int? = null) {
+        com.dmc.stickersfaciles.feature.whatsapp.data.SourceDiagnostics.record(context, stage,
+            com.dmc.stickersfaciles.feature.whatsapp.domain.SourceClient.valueOf(client.name), flags, experimental = true)
+    }
     val client = LabClient.valueOf(clientName)
     val folder = state.folders[client] ?: FolderAccess()
     val report = state.reports[client] ?: ScanReport()
@@ -40,6 +45,15 @@ fun LabScreen(vm: LabViewModel, library: LibraryViewModel, onBack: () -> Unit) {
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val requested = folderRequest?.let(LabClient::valueOf)
         folderRequest = null
+        if (requested != null) {
+            trace(requested, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.RESULT_RECEIVED)
+            trace(requested, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.FLAGS_RECEIVED, result.data?.flags ?: 0)
+            trace(requested, when {
+                result.resultCode != Activity.RESULT_OK -> com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.CANCELLED
+                result.data?.data != null -> com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.URI_RECEIVED
+                else -> com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.ERROR
+            })
+        }
         if (result.resultCode == Activity.RESULT_OK && requested != null) {
             val uri = result.data?.data
             if (uri == null) pickerError = true
@@ -110,6 +124,7 @@ fun LabScreen(vm: LabViewModel, library: LibraryViewModel, onBack: () -> Unit) {
                 }))
                 OutlinedButton(enabled = enabled, onClick = {
                     folderRequest = client.name
+                    trace(client, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.SELECTOR_OPEN)
                     pickerError = false
                     try { tree.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)) }
                     catch (_: Exception) { folderRequest = null; pickerError = true }

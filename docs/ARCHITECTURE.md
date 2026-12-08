@@ -1,5 +1,21 @@
 # Arquitectura
 
+## Fase 3E — Acceso guiado y diagnóstico (2026-12-08)
+
+Auditoría aprobada; implementados P0/P1/P2 y secuencia automática completa correcta, con 97 pruebas JVM aprobadas, debug/release/Lint/aislamiento comprobados e instrumentadas solo compiladas. Pendiente comprobar el incidente del selector en el dispositivo del usuario. No se inicia Fase 4; pruebas generales/instrumentadas siguen aplazadas a Fase 6.
+
+ClientSourceLocations contiene candidatas y relaciones acotadas de ancestros, sin interpretar una ruta como autorización. AndroidSourceLinkAccess consulta disponibilidad del cliente y volúmenes, reutiliza lectura real de fuentes/concesiones y propone URI inicial solo para el proveedor externo estándar. Otros proveedores conservan IDs opacos y requieren selección explícita; no se construyen rutas arbitrarias para ellos.
+
+SafDocuments distingue árbol concedido y directorio efectivo mediante URI tree/document. El campo uri existente conserva ambos cuando es necesario: no cambia Room v4 ni sus esquemas. Acceso, paginación y archivos usan DocumentsContract; no se convierte a File. Se conserva validación de esquema/árbol, ausencia de query/fragment, MIME de directorio, lectura de raíz y enumeración. RoomSyncRepository valida antes de reemplazar y conserva identidad/candidatos/checkpoint cuando se reutiliza la misma fuente. La liberación compara el árbol compartido con otras fuentes y laboratorio.
+
+SourceLinkAccess es un contrato por constructor para probar el flujo sin Android. IntegrationViewModel mantiene estados por cliente y reintentos; WorkSyncJobs observa WorkInfo por cadena única y expone espera/ejecución/interrupción/fallo sin agregar columnas. SourcePickers centraliza intents oficiales y extracción múltiple; WhatsAppScreen comparte el LibraryViewModel de la actividad para la importación puntual.
+
+SourceDiagnostics solo emite en app depurable valores cerrados de origen/cliente/etapa y flags numéricos. No recibe URI, nombres ni excepciones como texto. Producción y laboratorio permiten comparar la entrega de resultado sin unificar sus escáneres ni cambiar el proveedor de exportación.
+
+Sin dependencias, permisos de almacenamiento, migraciones, source sets nuevos, MediaStore, recepción de archivos compartidos ni limpieza. Manifest solo añade visibilidad específica de com.android.externalstorage.documents. Exportación/snapshots y proveedor definitivo permanecen intactos.
+
+Ver [PHASE_3E_VALIDATION.md](PHASE_3E_VALIDATION.md) para inventario, evidencia y prueba puntual pendiente. Las secciones siguientes conservan el registro de fases anteriores.
+
 Estado: Fases anteriores conservadas; Fase 3C revisada y aprobada documentalmente. Fase 3D implementada (2026-12-07), con la secuencia solicitada correcta, Lint/aislamiento release y 84 pruebas JVM aprobadas. APK instrumentado compilado, sin ejecución. Pruebas generales de dispositivo aplazadas a Fase 6; el informe satisfactorio de 3A no valida el proveedor definitivo. No se inicia Fase 4.
 
 ## Fase 3D — Administración y proveedor multiversión

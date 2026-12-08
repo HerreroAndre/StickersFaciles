@@ -14,6 +14,10 @@ data class FolderAccess(val uri: String? = null, val name: String? = null, val r
 
 class TreeSourceAccess(private val context: Context) {
     private val resolver get() = context.contentResolver
+    private fun trace(client: LabClient, stage: com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage) {
+        com.dmc.stickersfaciles.feature.whatsapp.data.SourceDiagnostics.record(context, stage,
+            com.dmc.stickersfaciles.feature.whatsapp.domain.SourceClient.valueOf(client.name), experimental = true)
+    }
     private val config get() = AtomicFile(File(context.noBackupFilesDir, "whatsapp-poc-folders.properties"))
     private val lock = Any()
     private fun read(): Properties = synchronized(lock) {
@@ -34,12 +38,19 @@ class TreeSourceAccess(private val context: Context) {
             val name = resolver.query(document, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
                 check(it.moveToFirst()); it.getString(0)
             } ?: error("No folder")
+            trace(client, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.ROOT_READ)
+            trace(client, if (persisted) com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.PERSISTED
+                else com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.TEMPORARY)
             FolderAccess(value, name, true, persisted)
-        } catch (_: Exception) { FolderAccess(value, readable = false, persisted = persisted) }
+        } catch (_: Exception) {
+            trace(client, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.ERROR)
+            FolderAccess(value, readable = false, persisted = persisted)
+        }
     }
     suspend fun link(client: LabClient, uri: Uri, flags: Int): FolderAccess = withContext(Dispatchers.IO) {
         require(uri.scheme == "content" && DocumentsContract.isTreeUri(uri))
         require(flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        trace(client, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.URI_VALIDATED)
         val alreadyPersisted = resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
         if (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
             try { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -48,7 +59,7 @@ class TreeSourceAccess(private val context: Context) {
         val values = read()
         val old = values.getProperty(client.name)
         values.setProperty(client.name, uri.toString())
-        try { save(values) }
+        try { save(values); trace(client, com.dmc.stickersfaciles.feature.whatsapp.domain.LinkStage.SOURCE_SAVED) }
         catch (e: Exception) {
             if (!alreadyPersisted) release(uri)
             throw e
@@ -65,7 +76,7 @@ class TreeSourceAccess(private val context: Context) {
     }
     private suspend fun release(uri: Uri) {
         val app = context.applicationContext as com.dmc.stickersfaciles.StickersFacilesApplication
-        if (app.database.syncDao().sources().any { it.uri == uri.toString() }) return
+        if (app.database.syncDao().sources().any { com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(it.uri) == com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(uri.toString()) }) return
         try { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         catch (_: SecurityException) {}
     }

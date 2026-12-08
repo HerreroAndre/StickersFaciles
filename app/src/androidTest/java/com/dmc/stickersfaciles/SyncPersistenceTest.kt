@@ -36,15 +36,20 @@ class SyncPersistenceTest {
         var blocked: String? = null
         var revoked = false
         var unavailable = false
+        var enumerationUnavailable = false
+        var persisted = true
         var changing: String? = null
         var unsupported: String? = null
         var hashPrefix = "hash"
         override suspend fun access(tree: String): FolderInfo {
             if (revoked) throw SecurityException()
             if (unavailable) throw java.io.IOException()
-            return FolderInfo("Autorizada", true)
+            return FolderInfo("Autorizada", persisted)
         }
-        override suspend fun page(tree: String, after: String?, limit: Int) = selectDocumentPage(rows.asSequence(), after, limit)
+        override suspend fun page(tree: String, after: String?, limit: Int): DocumentPage {
+            if (enumerationUnavailable) throw java.io.IOException()
+            return selectDocumentPage(rows.asSequence(), after, limit)
+        }
         override suspend fun inspect(document: DocumentInfo): DocumentInspection {
             if (document.id == blocked) awaitCancellation()
             if (document.id == changing) throw ChangingDocument()
@@ -173,6 +178,40 @@ class SyncPersistenceTest {
         assertTrue(File(files, "media/" + sticker.asset.path).exists())
         assertTrue(png.exists())
     }
+    @Test fun failedReplacementPreservesPreviousSourceCandidatesAndScheduledWork() = runBlocking {
+        source()
+        scanner.batch("source", false, true)
+        jobs.periodic(db.syncDao().source("source")!!.model(), SyncOptions())
+        val previous = db.syncDao().source("source")
+        val candidates = db.syncDao().candidates()
+        documents.enumerationUnavailable = true
+        try { repo.link(SourceClient.CONSUMER, "content://fixture/tree/replacement", android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); fail() }
+        catch (_: java.io.IOException) {}
+        assertEquals(previous, db.syncDao().source("source"))
+        assertEquals(candidates, db.syncDao().candidates())
+        assertEquals(setOf(periodicName("source")), jobs.periodic)
+    }
+    @Test fun temporaryLinkAllowsManualScanButNotAutomaticScheduling() = runBlocking {
+        documents.persisted = false
+        repo.link(SourceClient.CONSUMER, "content://fixture/tree/root", android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val linked = db.syncDao().sources().single()
+        assertEquals("TEMPORARY", linked.access)
+        assertFalse(linked.persisted)
+        assertFalse(linked.automatic)
+        assertTrue(jobs.periodic.isEmpty())
+        assertEquals(setOf(scanName(linked.id)), jobs.scans)
+        assertEquals(BatchResult.MORE, scanner.batch(linked.id, false, true))
+    }
+    @Test fun relinkingSameTreeKeepsIdentityAndCandidates() = runBlocking {
+        source()
+        scanner.batch("source", false, true)
+        val candidates = db.syncDao().candidates()
+        repo.link(SourceClient.CONSUMER, "content://fixture/tree/root", android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertEquals("source", db.syncDao().sources().single().id)
+        assertEquals(candidates, db.syncDao().candidates())
+        assertEquals(setOf(scanName("source")), jobs.scans)
+    }
+
     @Test fun metadataDoesNotClaimAHashAndTreeNormalizationRejectsNonTreePaths() {
         listOf("file:///private", "content://fixture/not-a-tree", "content://fixture/tree/root?x=1").forEach {
             try { normalizedTree(it); fail() } catch (_: IllegalArgumentException) {}
