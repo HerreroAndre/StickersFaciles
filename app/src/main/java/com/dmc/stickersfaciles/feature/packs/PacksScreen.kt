@@ -14,10 +14,10 @@ import com.dmc.stickersfaciles.core.library.*
 import com.dmc.stickersfaciles.feature.library.*
 
 @Composable
-fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }) {
+fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }, initialPackId: String? = null) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val library = state.library
-    var activeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeId by rememberSaveable(initialPackId) { mutableStateOf(initialPackId) }
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Pack?>(null) }
     var deleting by remember { mutableStateOf<Pack?>(null) }

@@ -2,7 +2,13 @@
 
 Consulta: 2026-12-03/04, America/Buenos_Aires; cierre documental: 2026-12-04. Hubo acceso a Internet. Las fuentes se consultaron en sus ramas publicadas actuales; son mutables. No se ejecutó ninguna POC, no se vinculó WhatsApp ni se validó una integración en dispositivos.
 
-## Decisión de implementación 3C (2026-12-07)
+## Decisión de administración 3D (2026-12-07)
+
+Revisión puntual del README Android, WhitelistCheck y AddStickerPackActivity de WhatsApp/stickers main. Se mantiene ID externo y se anuncia una versión de datos superior; la consulta solo confirma pertenencia, sin versión cargada. avoid_cache no ofrece invalidación garantizada y no se identificó borrado remoto en el contrato revisado.
+
+La implementación sustituye la restricción de un snapshot por identidad de 3C por puntero transaccional y nombres inmutables por versión, conservando todos los recursos publicados. No promete atomicidad global entre llamadas ni refresco inmediato. Retiro local y acceso histórico autorizado se distinguen de eliminación remota. Fuentes, límites y prueba real pendiente en [PHASE_3D_VALIDATION.md](PHASE_3D_VALIDATION.md).
+
+## Decisión de implementación 3C (2026-12-07, registro histórico)
 
 Revisión puntual del contrato estático de WhatsApp/stickers main sin cambios sustanciales frente a 3A; enlaces exactos y fecha en [PHASE_3C_VALIDATION.md](PHASE_3C_VALIDATION.md). Se conserva el perfil conservador de diez publicados, separado de preparados y biblioteca.
 

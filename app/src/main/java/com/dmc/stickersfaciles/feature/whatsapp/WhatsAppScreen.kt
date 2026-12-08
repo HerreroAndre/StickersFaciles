@@ -17,7 +17,7 @@ import com.dmc.stickersfaciles.core.ui.ScreenContent
 import com.dmc.stickersfaciles.feature.whatsapp.domain.*
 
 @Composable
-fun WhatsAppScreen(padding: PaddingValues, vm: IntegrationViewModel? = null, onReview: (String?) -> Unit = {}, onManualImport: () -> Unit = {}, exportVm: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null, onExport: () -> Unit = {}) {
+fun WhatsAppScreen(padding: PaddingValues, vm: IntegrationViewModel? = null, onReview: (String?) -> Unit = {}, onManualImport: () -> Unit = {}, exportVm: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null, onExport: () -> Unit = {}, onManage: () -> Unit = {}) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: IntegrationUiState(loading = false)
     var requested by rememberSaveable { mutableStateOf<String?>(null) }
     var pickerError by rememberSaveable { mutableStateOf(false) }
@@ -66,7 +66,7 @@ fun WhatsAppScreen(padding: PaddingValues, vm: IntegrationViewModel? = null, onR
         Text(stringResource(R.string.sync_folder_help))
         OutlinedButton(onClick = onManualImport) { Text(stringResource(R.string.sync_manual)) }
         Text(stringResource(R.string.sync_delay))
-        com.dmc.stickersfaciles.feature.whatsapp.export.OwnExports(exportVm, onExport)
+        com.dmc.stickersfaciles.feature.whatsapp.export.OwnExports(exportVm, onExport, onManage)
     }
     if (unlink != null) AlertDialog(onDismissRequest = { unlink = null }, title = { Text(stringResource(R.string.sync_unlink)) },
         text = { Text(stringResource(R.string.sync_unlink_notice)) },

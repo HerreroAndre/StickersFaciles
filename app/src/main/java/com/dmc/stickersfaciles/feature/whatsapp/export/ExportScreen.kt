@@ -44,7 +44,7 @@ fun ExportLauncher(vm: ExportViewModel?) {
 }
 
 @Composable
-fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: ExportViewModel?, initial: List<String>, initialName: String, sourcePack: String?) {
+fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: ExportViewModel?, initial: List<String>, initialName: String, sourcePack: String?, onAddTo: (String, List<String>) -> Unit = { _, _ -> }) {
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: Library()
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: ExportUiState()
     var selection by rememberSaveable { mutableStateOf(initial) }
@@ -85,7 +85,15 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                     Row { Checkbox(exclusionsConfirmed, { exclusionsConfirmed = it }); Text(stringResource(R.string.export_confirm_exclusion)) }
                 }
                 if (compatible.size < 3) Text(stringResource(R.string.export_insufficient))
-                Text(stringResource(R.string.export_existing_pending))
+                Text(stringResource(R.string.manage_add_existing))
+                state.bundles.forEach { b ->
+                    val base = b.current?.stickers ?: b.stickers
+                    val additions = compatible.filter { s -> base.none { it.sourceStickerId == s.id || it.sourceHash == s.asset.hash } }
+                    TextButton(enabled = compatible.isNotEmpty() && !state.busy, onClick = { onAddTo(b.pack.id, compatible.map { it.id }) }) {
+                        Text(stringResource(R.string.manage_destination, b.name, base.size, maxOf(0, 30-base.size)))
+                    }
+                    if (base.size + additions.size > 30) Text(stringResource(R.string.manage_overflow))
+                }
                 Button(enabled = compatible.size >= 3 && (excluded.isEmpty() || exclusionsConfirmed) && !state.busy, onClick = { step = 2 }) { Text(stringResource(R.string.export_configure)) }
             }
             items(library.stickers, key = { it.id }) { s ->
@@ -145,13 +153,14 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
 private inline fun <T> List<T>.allIndexed(predicate: (Int, T) -> Boolean) = withIndex().all { predicate(it.index, it.value) }
 
 @Composable
-fun OwnExports(vm: ExportViewModel?, onOpen: () -> Unit) {
+fun OwnExports(vm: ExportViewModel?, onOpen: () -> Unit, onManage: () -> Unit = {}) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: ExportUiState()
     Text(stringResource(R.string.export_own), style = MaterialTheme.typography.titleLarge)
-    Text(stringResource(R.string.export_existing_pending))
+    TextButton(onClick = onManage, enabled = vm != null) { Text(stringResource(R.string.manage_title)) }
     TextButton(onClick = onOpen, enabled = vm != null) { Text(stringResource(R.string.export_new)) }
     if (state.issue != null) Text(stringResource(issueLabel(state.issue), state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
-    state.bundles.forEach { ExportCard(it, vm, state.busy) }
+    val used = state.bundles.count { it.pack.publishedSnapshot != null && it.pack.retiredAt == null }
+    Text(stringResource(R.string.manage_slots, used, ExportProfile.MAX_PUBLISHED - used))
 }
 @Composable
 fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyExpanded: Boolean = false) {
@@ -159,8 +168,8 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
     var confirm by rememberSaveable(b.pack.id) { mutableStateOf<String?>(null) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(b.pack.name, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.export_card, b.stickers.size, b.pack.publisher))
+            Text(b.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.export_card, b.stickers.size, b.publisher))
             Text(stringResource(when(b.snapshot.state) { "PUBLISHED" -> R.string.export_published; "BROKEN" -> R.string.export_broken; else -> R.string.export_prepared }))
             Row {
                 ExportImage(vm?.repository?.files?.resource(b.snapshot, b.snapshot.icon), Modifier.size(64.dp))
@@ -194,7 +203,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
     }
     if (confirm != null) AlertDialog(onDismissRequest = { confirm = null }, title = { Text(stringResource(R.string.export_confirm)) },
         text = { Text(stringResource(R.string.export_publish_notice)) }, confirmButton = { TextButton(onClick = {
-            val client = ExportClient.valueOf(requireNotNull(confirm)); confirm = null; vm?.send(b.pack.id, client)
+            val client = ExportClient.valueOf(requireNotNull(confirm)); confirm = null; vm?.send(b.pack.id, client, b.snapshot.id)
         }) { Text(stringResource(R.string.export_confirm)) } }, dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } })
 }
 @Composable
@@ -226,5 +235,7 @@ fun issueLabel(value: ExportIssue) = when(value) {
     ExportIssue.COMPRESSION, ExportIssue.SIZE -> R.string.export_error_compression
     ExportIssue.PUBLICATION_LIMIT -> R.string.export_error_limit
     ExportIssue.SPACE, ExportIssue.STORAGE -> R.string.export_error_storage
+    ExportIssue.CONFLICT -> R.string.manage_conflict
+    ExportIssue.DUPLICATE -> R.string.manage_duplicate
     else -> R.string.export_error_integrity
 }

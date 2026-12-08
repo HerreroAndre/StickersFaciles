@@ -2,7 +2,76 @@
 
 Actualizado: 2026-12-07 (America/Buenos_Aires).
 
-## Fase 3C — Implementada y verificada automáticamente; dispositivo pendiente de Fase 6
+## Fase 3D — Implementada y verificada automáticamente; Fase 3 cerrada en implementación
+
+Fase 3C revisada documentalmente y aprobada. Autorización exclusiva de 3D, incluida actualización de alcance de AGENTS.md. Rama feature/phase-3 y árbol limpio comprobados antes de editar. El aviso de actualización externa de 3.json no introdujo diferencias Git; se conservó el esquema v3 y su identidad. La autorización desactualizada de los documentos se informó y corrigió antes de implementar.
+
+### Funcionalidad
+
+- Administrador de exportaciones con búsqueda, filtros, resumen de preparados/publicados/cambios/retirados/dañados y plazas locales.
+- Detalle e historial de snapshots, metadatos congelados, generación/publicación/integridad y consulta del origen local.
+- Incorporación individual/múltiple y desde Paquetes a destinos existentes; selección, eliminación de relaciones exportadas, orden, emojis, nombre/editor e icono.
+- Preparación independiente, revisión y confirmación; identidad estable, versión superior, copia segura/reutilización de derivados y pipeline estático único de 3C.
+- Comparación conservadora por IDs/hashes y baseline del origen, distinguiendo paquete completo/subconjunto/parte/selección manual; no sincronización automática.
+- Restauración histórica como versión superior, revalidación, reconstrucción desde originales disponibles y retiro si no se puede recuperar.
+- Retiro local confirmado después de consultar estados, liberación de plaza, conservación histórica y republicación validada.
+- Observaciones Consumer/Business independientes, intento/versiones locales separados de consulta; reintentos oficiales aun si figura agregado. La versión realmente cargada permanece desconocida.
+
+### Modelo y garantías
+
+Room v4: MIGRATION_3_4 explícita, cadena completa y esquemas v1/v2/v3 preservados; v4 generado. Solo se amplían tablas de exportación. ExportSnapshot congela metadatos y conserva exposición/integridad; ExportPack mantiene identidad/puntero/retiro/modificación. ExportSticker distingue hash del original derivado y baseline observado del origen. ExportObservation conserva versión local intentada y término del intento, sin inventar versión externa.
+
+Los v3 migrados congelan sus nombres/editor y conservan identidad/observaciones. Fecha de publicación histórica desconocida representada como 0; fingerprints e intención de origen desconocidos quedan null/SUBSET. UNKNOWN no se expone hasta revalidación en el administrador.
+
+El proveedor usa puntero vigente por llamada y nombres inmutables por snapshot. Sirve historia publicada VALID, incluso retirada del catálogo, con permisos y hash exacto. No sirve privados ni originales. No ofrece transacción global entre metadata/lista/archivos; ese límite y la caché requieren prueba real. No depende de sesiones por UID.
+
+Preparación/publicación/reconciliación se coordinan por mutex y transacciones; comprobación optimista e índice único ante editores concurrentes. Se conserva toda versión referenciada, sin purga. Retirar no elimina remotamente. Perfil conservador de diez identidades activas; actualizar una activa no consume otra plaza. Integridad dañada no libera plazas silenciosamente.
+
+No se agregan dependencias ni se cambian versiones, permisos, mínimos, módulo o tecnologías. Biblioteca, importación, WorkManager, preferencias y laboratorio debug se mantienen. El verificador release conserva sus controles.
+
+### Verificación real
+
+Comprobaciones intermedias correctas para la secuencia solicitada por MCP Gradle del IDE:
+:app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain.
+
+Último resultado antes de la revisión final de punteros: **Build finished successfully; 84 passed, 0 skipped, 0 failed**. Son 68 anteriores + 16 ExportManagementTest. Trece casos nuevos instrumentados (2 ExportManagementMigrationTest + 11 ExportVersioningTest), más todas las suites previas, **compilados, no ejecutados**. Release/Lint vital y aislamiento correctos. git diff --check código 0, sin salida.
+
+Una revisión automática rechazó ampliar el catálogo a integridad UNKNOWN por debilitar la frontera de datos validados. No se insistió ni se eludió: se mantuvo VALID tanto en catálogo como en históricos. Revalidación tras migración es un requisito real, documentado para el usuario.
+
+**Comprobación final posterior a todos los ajustes correcta:** Build finished successfully; **84 passed, 0 skipped, 0 failed**, para la secuencia completa solicitada. Incluye debug, APK instrumentado compilado, release/Lint vital y verifyReleasePocIsolation. Esquema v4 válido, 14 tablas e identidad e7ecfc80c703a2e7d00c5717a8748b68. No se ejecutaron las suites instrumentadas. Revisión final git diff --check correcta; esquemas v1/v2/v3 y verificador release sin modificaciones.
+
+### Inventario de Fase 3D
+
+Creados (8):
+- app/src/main/java/com/dmc/stickersfaciles/feature/whatsapp/export/domain/ExportManagement.kt.
+- app/src/main/java/com/dmc/stickersfaciles/feature/whatsapp/export/ExportManagerScreen.kt.
+- app/src/main/res/values/export_management_strings.xml.
+- app/schemas/com.dmc.stickersfaciles.core.library.data.LibraryDatabase/4.json.
+- app/src/test/java/com/dmc/stickersfaciles/feature/whatsapp/ExportManagementTest.kt.
+- app/src/androidTest/java/com/dmc/stickersfaciles/ExportManagementMigrationTest.kt y ExportVersioningTest.kt.
+- docs/PHASE_3D_VALIDATION.md.
+
+Modificados (18):
+- AGENTS.md, README.md.
+- docs/PROGRESS.md, ARCHITECTURE.md, ROADMAP.md y TECHNICAL_RESEARCH.md (decisión multiversión relevante).
+- app/src/main/java/com/dmc/stickersfaciles/StickersFacilesApplication.kt y core/library/data/LibraryDatabase.kt.
+- Bajo el mismo directorio Java: feature/whatsapp/export/data/ExportTables.kt, ExportRepository.kt y ProductionStickerProvider.kt; export/domain/ExportProfile.kt; export/ExportViewModel.kt y ExportScreen.kt.
+- feature/whatsapp/WhatsAppScreen.kt, feature/packs/PacksScreen.kt y navigation/StickersFacilesApp.kt.
+- app/src/main/res/values/export_strings.xml.
+
+No se modificaron conversor, ExportFiles, ExportClients, importador, sincronización, esquema v3 ni laboratorio; se reutilizan sus contratos.
+
+### Cierre, pendientes y control de fase
+
+Informe completo, matriz de evidencia y 17 recorridos adicionales en [PHASE_3D_VALIDATION.md](PHASE_3D_VALIDATION.md). Permanecen vigentes todos los recorridos de 2/3B/3C y los datos desconocidos de la validación puntual 3A.
+
+Implementación de toda Fase 3: 3A laboratorio/POC (informe satisfactorio del usuario), 3B importación/detección/WorkManager, 3C exportación estática/proveedor, 3D administración/versiones/historia/retiro/recuperación. Las compilaciones y reglas JVM no certifican aceptación ni actualización real de producción.
+
+Pendientes de Fase 6: ejecución instrumentada, migración instalada, calidad, permisos IPC, latencia/memoria, caché/refresco/alta/envío por ambos clientes y regresión general. Fase 7 deberá definir cualquier purga segura; no se implementa eliminación destructiva anticipada.
+
+Sin emuladores, instalaciones, pruebas generales manuales/visuales/instrumentadas, exportaciones/actualizaciones reales, POC nuevas, cuentas ni servidores. Sin commits/merge/push. Fase 3D implementada; detenerse y esperar revisión/autorización de Fase 4.
+
+## Registro histórico de Fase 3C — Implementada y verificada automáticamente; dispositivo pendiente de Fase 6
 
 Autorización expresa tras aprobación documental de 3B, incluida actualización exclusiva del alcance desactualizado de AGENTS.md. Rama feature/phase-3 comprobada, árbol inicialmente limpio. Las discrepancias documentales de autorización se informaron antes de editar. Se conserva el informe satisfactorio del usuario sobre 3A sin inferir dispositivo/versiones.
 

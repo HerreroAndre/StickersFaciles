@@ -30,6 +30,9 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         }
     }
     private fun bundle(id: String) = published().firstOrNull { it.pack.externalId == id } ?: throw FileNotFoundException("Published pack unavailable")
+    private fun historical(id: String, filename: String) = runBlocking(Dispatchers.IO) {
+        database.exportDao().historical(id, filename) ?: throw FileNotFoundException("Published resource unavailable")
+    }
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
         require(selection == null && selectionArgs == null && sortOrder == null)
         val path = route(uri)
@@ -42,7 +45,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val bundles = published().filter { path.size == 1 || it.pack.externalId == path[1] }
         for (b in bundles) {
             if (metadata) {
-                val row = listOf(b.pack.externalId, b.pack.name, b.pack.publisher, b.snapshot.icon,
+                val row = listOf(b.pack.externalId, b.name, b.publisher, b.snapshot.icon,
                     "", "", "", "", "", "", b.snapshot.version.toString(), 0, 0)
                 cursor.addRow(chosen.map { row[columns.indexOf(it)] })
             } else for (s in b.stickers) {
@@ -61,7 +64,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
             }
             "stickers" -> { bundle(path[1]); "vnd.android.cursor.dir/vnd.${ExportProfile.AUTHORITY}.stickers" }
             else -> {
-                val b = bundle(path[1])
+                val b = historical(path[1], path[2])
                 require(path[2] == b.snapshot.icon || b.stickers.any { it.filename == path[2] })
                 if (path[2] == b.snapshot.icon) "image/png" else "image/webp"
             }
@@ -71,7 +74,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         require(mode == "r")
         val path = route(uri)
         require(path[0] == "stickers_asset")
-        val b = bundle(path[1])
+        val b = historical(path[1], path[2])
         val name = path[2]
         val s = b.stickers.firstOrNull { it.filename == name }
         val bytes = if (name == b.snapshot.icon) b.snapshot.iconBytes else s?.bytes ?: throw FileNotFoundException("Unregistered resource")

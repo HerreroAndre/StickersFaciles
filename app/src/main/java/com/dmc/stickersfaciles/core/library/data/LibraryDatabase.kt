@@ -62,7 +62,7 @@ abstract class LibraryDao {
     @Query("UPDATE PackEntity SET modified = :time WHERE id = :id") abstract suspend fun touchPack(id: String, time: Long)
 }
 
-@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 3, exportSchema = true)
+@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 4, exportSchema = true)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun syncDao(): SyncDao

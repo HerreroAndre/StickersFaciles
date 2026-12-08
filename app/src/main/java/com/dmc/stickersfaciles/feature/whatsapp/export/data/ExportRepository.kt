@@ -12,6 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 data class ExportRequest(val stickers: List<Sticker>, val name: String, val publisher: String, val emojis: Map<String, String>, val iconStickerIds: List<String>, val sourcePackId: String?)
+data class ExportEditItem(val libraryId: String? = null, val snapshotId: String? = null, val position: Int? = null, val emojis: String = "😀")
+data class ExportEdit(val items: List<ExportEditItem>, val name: String, val publisher: String, val iconIndex: Int = 0, val adoptSource: Boolean = false, val iconSnapshotId: String? = null)
 data class ExportProgress(val completed: Int = 0, val total: Int = 0, val position: Int? = null)
 
 class ExportRepository(private val db: LibraryDatabase, private val library: LibraryRepository, val files: ExportFiles,
@@ -23,17 +25,22 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
     private var initialized = false
     private suspend fun initializeLocked() {
         if (initialized) return
-        val bundles = dao.bundles()
-        files.reconcile(bundles.map { it.snapshot.id }.toSet())
+        val snapshots = dao.allSnapshots()
+        files.reconcile(snapshots.map { it.id }.toSet())
         // Missing/corrupt resources stay recorded, but fail closed for external access.
-        for (bundle in bundles) {
-            if (!integrity(bundle)) dao.state(bundle.snapshot.id, "BROKEN")
+        for (snapshot in snapshots) {
+            val pack = dao.pack(snapshot.packId) ?: continue
+            val b = ExportBundle(pack, snapshot, dao.stickers(snapshot.id))
+            val valid = integrity(b)
+            dao.integrity(snapshot.id, if (!valid) "BROKEN" else if (snapshot.publishedAt != null) "PUBLISHED" else "PREPARED", if (valid) "VALID" else "BROKEN")
         }
         initialized = true
     }
-    suspend fun bundle(id: String) = withContext(Dispatchers.IO) { dao.bundles().firstOrNull { it.pack.id == id } }
+    suspend fun bundle(id: String) = withContext(Dispatchers.IO) { dao.bundle(id) }
     suspend fun initialize() = withContext(Dispatchers.IO) { mutex.withLock { initializeLocked() } }
     suspend fun integrity(b: ExportBundle): Boolean = try {
+        ExportProfile.metadata(b.pack.externalId, b.name, b.publisher, b.stickers.size).isEmpty() &&
+            b.stickers.map { it.position } == b.stickers.indices.toList() && b.stickers.map { it.filename }.distinct().size == b.stickers.size &&
         files.intact(b.snapshot, b.snapshot.icon, b.snapshot.iconBytes, b.snapshot.iconHash) &&
             b.stickers.all { files.intact(b.snapshot, it.filename, it.bytes, it.hash) }
     } catch (e: CancellationException) { throw e }
@@ -41,7 +48,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
 
     suspend fun validate(b: ExportBundle): List<Pair<Int?, ExportIssue>> = withContext(Dispatchers.IO) {
         buildList {
-            ExportProfile.metadata(b.pack.externalId, b.pack.name, b.pack.publisher, b.stickers.size).forEach { add(null to it) }
+            ExportProfile.metadata(b.pack.externalId, b.name, b.publisher, b.stickers.size).forEach { add(null to it) }
             if (!ExportProfile.filename(b.snapshot.icon)) add(null to ExportIssue.FILENAME)
             if (!files.intact(b.snapshot, b.snapshot.icon, b.snapshot.iconBytes, b.snapshot.iconHash)) add(null to ExportIssue.INTEGRITY)
             else ExportProfile.assess(converter.facts(files.resource(b.snapshot, b.snapshot.icon), true), true).issues.forEach { add(null to it) }
@@ -66,6 +73,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                 if (!ExportProfile.emojis(ExportProfile.parseEmojis(request.emojis[sticker.id].orEmpty()))) throw ExportFailure(ExportIssue.EMOJI, index + 1)
             }
             val parts = ExportProfile.split(request.stickers)
+            val origin = library.library.first()
             val prepared = mutableListOf<ExportBundle>()
             val temporary = mutableListOf<File>()
             val total = request.stickers.size + parts.size
@@ -91,7 +99,8 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                             if (!source.isFile || files.hash(source) != sticker.asset.hash) throw ExportFailure(ExportIssue.INTEGRITY)
                             val target = File(staged, fileName)
                             val quality = converter.convert(source, target)
-                            rows += ExportSticker(snapshotId, index, sticker.id, fileName, files.hash(target), target.length(), 512, 512, emoji, sticker.name.take(125), quality)
+                            rows += ExportSticker(snapshotId, index, sticker.id, fileName, files.hash(target), target.length(), 512, 512, emoji, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
+                                origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.asset.hash)
                         } catch (e: ExportFailure) { throw ExportFailure(e.issue, request.stickers.indexOf(sticker)+1) }
                         completed++
                         progress(ExportProgress(completed, total))
@@ -100,7 +109,10 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                     val iconName = "s_${snapshotId}_icon.png"
                     val icon = File(staged, iconName)
                     converter.convert(File(staged, rows[stickers.indexOf(iconSticker)].filename), icon, true)
-                    val snapshot = ExportSnapshot(snapshotId, id, 1, iconName, files.hash(icon), icon.length(), System.currentTimeMillis(), "PREPARED")
+                    val originIds = origin.memberships.filter { it.packId == request.sourcePackId }.sortedBy { it.position }.map { it.stickerId }
+                    val mode = if (request.sourcePackId != null && originIds == stickers.map { it.id }) "FULL" else "SUBSET"
+                    val snapshot = ExportSnapshot(snapshotId, id, 1, iconName, files.hash(icon), icon.length(), System.currentTimeMillis(), "PREPARED",
+                        name, request.publisher, integrity = "VALID", sourceMode = mode, originName = origin.packs.firstOrNull { it.id == request.sourcePackId }?.name)
                     files.move(staged, snapshotId)
                     val bundle = ExportBundle(pack, snapshot, rows)
                     val errors = validate(bundle)
@@ -126,24 +138,159 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             }
         }
     }
-    suspend fun publish(id: String) = withContext(Dispatchers.IO) {
+
+    suspend fun prepareUpdate(id: String, expectedLatest: String, edit: ExportEdit, progress: (ExportProgress) -> Unit): String = withContext(Dispatchers.IO) {
         mutex.withLock {
             initializeLocked()
-            val bundle = dao.bundles().firstOrNull { it.pack.id == id } ?: throw ExportFailure(ExportIssue.INTEGRITY)
-            if (bundle.snapshot.state == "PUBLISHED") return@withLock
-            if (bundle.snapshot.state != "PREPARED") throw ExportFailure(ExportIssue.INTEGRITY)
-            val errors = validate(bundle)
+            val b = dao.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            if (b.snapshot.id != expectedLatest) throw ExportFailure(ExportIssue.CONFLICT)
+            ExportProfile.metadata(b.pack.externalId, edit.name, edit.publisher, edit.items.size).firstOrNull()?.let { throw ExportFailure(it) }
+            if (edit.iconIndex !in edit.items.indices) throw ExportFailure(ExportIssue.METADATA)
+            val libraryNow = library.library.first()
+            val sid = UUID.randomUUID().toString().replace("-", "")
+            val version = ExportManagement.nextVersion(b.history.map { it.snapshot.version })
+            val staged = files.temporary()
+            val rows = mutableListOf<ExportSticker>()
+            try {
+                progress(ExportProgress(0, edit.items.size + 1))
+                for ((index, item) in edit.items.withIndex()) {
+                    currentCoroutineContext().ensureActive()
+                    if (!ExportProfile.emojis(ExportProfile.parseEmojis(item.emojis))) throw ExportFailure(ExportIssue.EMOJI, index + 1)
+                    val name = "s_${sid}_${index.toString().padStart(3,'0')}.webp"
+                    val target = File(staged, name)
+                    val row = if (item.libraryId != null) {
+                        val sticker = libraryNow.stickers.firstOrNull { it.id == item.libraryId } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
+                        if (sticker.type != StickerType.STATIC || sticker.asset.animated) throw ExportFailure(ExportIssue.TYPE, index + 1)
+                        val source = library.file(sticker.asset.path)
+                        if (!source.isFile || files.hash(source) != sticker.asset.hash) throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
+                        // Reuse the validated derivative only if the original content fingerprint is unchanged.
+                        val previous = b.history.asSequence().flatMap { v -> v.stickers.map { v.snapshot to it }.asSequence() }
+                            .firstOrNull { (_, s) -> s.sourceHash == sticker.asset.hash && s.sourceStickerId == sticker.id }
+                        val quality = if (previous != null && files.intact(previous.first, previous.second.filename, previous.second.bytes, previous.second.hash) &&
+                            ExportProfile.assess(converter.facts(files.resource(previous.first, previous.second.filename))).compatibility == Compatibility.VALID) {
+                            files.copy(files.resource(previous.first, previous.second.filename), target); previous.second.quality
+                        } else converter.convert(source, target)
+                        ExportSticker(sid, index, sticker.id, name, files.hash(target), target.length(), 512, 512, item.emojis, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
+                                libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == sticker.id }?.position, sticker.asset.hash)
+                    } else {
+                        val previous = b.history.firstOrNull { it.snapshot.id == item.snapshotId } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
+                        val s = previous.stickers.firstOrNull { it.position == item.position } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
+                        if (!files.intact(previous.snapshot, s.filename, s.bytes, s.hash)) throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
+                        files.copy(files.resource(previous.snapshot, s.filename), target)
+                        s.copy(snapshotId = sid, position = index, filename = name, emojis = item.emojis)
+                    }
+                    if (rows.any { (row.sourceStickerId != null && it.sourceStickerId == row.sourceStickerId) ||
+                        (row.sourceHash != null && it.sourceHash == row.sourceHash) || it.hash == row.hash })
+                        throw ExportFailure(ExportIssue.DUPLICATE, index + 1)
+                    val baseline = libraryNow.stickers.firstOrNull { it.id == row.sourceStickerId }
+                    rows += row.copy(sourceOrder = libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == row.sourceStickerId }?.position,
+                        sourceName = baseline?.name, baselineHash = baseline?.asset?.hash)
+                    progress(ExportProgress(index + 1, edit.items.size + 1, index + 1))
+                }
+                val iconName = "s_${sid}_icon.png"
+                val icon = File(staged, iconName)
+                if (edit.iconSnapshotId != null) {
+                    val oldIcon = b.history.firstOrNull { it.snapshot.id == edit.iconSnapshotId }?.snapshot ?: throw ExportFailure(ExportIssue.INTEGRITY)
+                    if (!files.intact(oldIcon, oldIcon.icon, oldIcon.iconBytes, oldIcon.iconHash)) throw ExportFailure(ExportIssue.INTEGRITY)
+                    files.copy(files.resource(oldIcon, oldIcon.icon), icon)
+                } else converter.convert(File(staged, rows[edit.iconIndex].filename), icon, true)
+                val local = libraryNow.packs.firstOrNull { it.id == b.pack.sourcePackId }
+                val members = libraryNow.memberships.filter { it.packId == b.pack.sourcePackId }.sortedBy { it.position }.map { it.stickerId }
+                val ids = rows.map { it.sourceStickerId }
+                val mode = if (local != null && members == ids && (edit.adoptSource || b.snapshot.sourceMode == "FULL")) "FULL" else "SUBSET"
+                val snapshot = ExportSnapshot(sid, id, version, iconName, files.hash(icon), icon.length(), System.currentTimeMillis(), "PREPARED",
+                    edit.name, edit.publisher, integrity = "VALID", sourceMode = mode, originName = local?.name)
+                files.move(staged, sid)
+                val candidate = ExportBundle(b.pack, snapshot, rows)
+                val errors = validate(candidate)
+                if (errors.isNotEmpty()) throw ExportFailure(errors.first().second, errors.first().first?.plus(1))
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) {
+                    db.withTransaction {
+                        // Optimistic conflict detection also protects callers using another repository instance.
+                        if (dao.snapshot(id)?.id != expectedLatest) throw ExportFailure(ExportIssue.CONFLICT)
+                        dao.insert(snapshot); dao.insert(rows); dao.touch(id, snapshot.generated)
+                    }
+                }
+                progress(ExportProgress(edit.items.size + 1, edit.items.size + 1))
+                sid
+            } catch (e: CancellationException) { throw e }
+            catch (e: ExportFailure) { throw e }
+            catch (_: java.io.IOException) { throw ExportFailure(ExportIssue.STORAGE) }
+            finally { if (staged.exists()) staged.deleteRecursively(); initialized = false }
+        }
+    }
+    suspend fun restore(id: String, snapshotId: String, progress: (ExportProgress) -> Unit): String {
+        val b = bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
+        val version = b.history.firstOrNull { it.snapshot.id == snapshotId } ?: throw ExportFailure(ExportIssue.INTEGRITY)
+        val old = ExportBundle(b.pack, version.snapshot, version.stickers)
+        if (validate(old).isNotEmpty()) throw ExportFailure(ExportIssue.INTEGRITY)
+        return prepareUpdate(id, b.snapshot.id, ExportEdit(version.stickers.map { ExportEditItem(snapshotId = snapshotId, position = it.position, emojis = it.emojis) },
+            old.name, old.publisher, iconSnapshotId = snapshotId), progress)
+    }
+    suspend fun publish(id: String, snapshotId: String? = null) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            initializeLocked()
+            val b = dao.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            val version = b.history.firstOrNull { it.snapshot.id == (snapshotId ?: b.snapshot.id) } ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            val candidate = ExportBundle(b.pack, version.snapshot, version.stickers)
+            if (b.pack.publishedSnapshot != version.snapshot.id && version.snapshot.publishedAt != null) throw ExportFailure(ExportIssue.CONFLICT)
+            val currentVersion = b.current?.snapshot?.version ?: 0
+            if (b.pack.publishedSnapshot != version.snapshot.id && version.snapshot.version <= currentVersion) throw ExportFailure(ExportIssue.CONFLICT)
+            val errors = validate(candidate)
             if (errors.isNotEmpty()) throw ExportFailure(errors.first().second, errors.first().first?.plus(1))
             db.withTransaction {
-                if (dao.packs().count { it.publishedSnapshot != null } >= ExportProfile.MAX_PUBLISHED) throw ExportFailure(ExportIssue.PUBLICATION_LIMIT)
-                dao.state(bundle.snapshot.id, "PUBLISHED")
-                dao.publish(id, bundle.snapshot.id)
+                val active = dao.packs().count { it.publishedSnapshot != null && it.retiredAt == null }
+                val alreadyActive = b.pack.publishedSnapshot != null && b.pack.retiredAt == null
+                if (!ExportManagement.canPublish(active, alreadyActive)) throw ExportFailure(ExportIssue.PUBLICATION_LIMIT)
+                dao.markPublished(version.snapshot.id, version.snapshot.publishedAt ?: System.currentTimeMillis())
+                dao.publishVersion(id, version.snapshot.id, candidate.name, candidate.publisher, System.currentTimeMillis())
             }
         }
     }
-    suspend fun observe(id: String, client: ExportClient, state: OwnPackState, result: AttemptResult, attempt: Boolean = false, clientVersion: String? = null) {
-        val old = dao.observations(id).firstOrNull { it.client == client.name }
-        val now = System.currentTimeMillis()
-        dao.observation(ExportObservation(id, client.name, if (attempt) now else old?.lastAttempt, now, result.name, state.name, clientVersion))
+    suspend fun retire(id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (dao.pack(id) == null) throw ExportFailure(ExportIssue.INTEGRITY)
+            db.withTransaction { dao.retire(id, System.currentTimeMillis()) }
+        }
+    }
+    suspend fun revalidate(id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val b = dao.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            for (v in b.history) {
+                val valid = validate(ExportBundle(b.pack, v.snapshot, v.stickers)).isEmpty()
+                dao.integrity(v.snapshot.id, if (!valid) "BROKEN" else if (v.snapshot.publishedAt != null) "PUBLISHED" else "PREPARED", if (valid) "VALID" else "BROKEN")
+            }
+            files.reconcile(dao.allSnapshots().map { it.id }.toSet())
+        }
+    }
+    suspend fun differences(id: String): OriginDifference = withContext(Dispatchers.IO) {
+        val b = bundle(id) ?: return@withContext OriginDifference(originMissing = true)
+        val version = b.current ?: ExportVersion(b.snapshot, b.stickers)
+        val lib = library.library.first()
+        val local = lib.packs.firstOrNull { it.id == b.pack.sourcePackId }
+        val baseline = version.stickers.mapNotNull { s -> s.sourceStickerId?.let { OriginItem(it, s.baselineHash, s.sourceName, sourceOrder = s.sourceOrder, trackedMember = s.sourceOrder != null) } }
+        val actual = lib.stickers.map { s ->
+            val file = library.file(s.asset.path)
+            val available = file.isFile
+            val hash = if (available && s.id in baseline.map { it.id }) try { files.hash(file) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } else s.asset.hash
+            OriginItem(s.id, hash, s.name, s.type == StickerType.STATIC && !s.asset.animated, available && hash != null)
+        }
+        val members = if (local == null) null else lib.memberships.filter { it.packId == local.id }.sortedBy { it.position }.mapNotNull { m -> actual.firstOrNull { it.id == m.stickerId } }
+        ExportManagement.differences(baseline, members, version.snapshot.sourceMode, version.snapshot.originName, local?.name, actual)
+    }
+    suspend fun observe(id: String, client: ExportClient, state: OwnPackState, result: AttemptResult, attempt: Boolean = false,
+        clientVersion: String? = null, attemptedVersion: Int? = null) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            db.withTransaction {
+                val old = dao.observations(id).firstOrNull { it.client == client.name }
+                val now = System.currentTimeMillis()
+                val querying = result == AttemptResult.QUERIED
+                dao.observation(ExportObservation(id, client.name, if (attempt) now else old?.lastAttempt, now,
+                    if (querying) old?.result ?: result.name else result.name, state.name, clientVersion,
+                    if (attempt) attemptedVersion else old?.attemptedVersion,
+                    if (attempt) null else if (!querying) now else old?.attemptFinished))
+            }
+        }
     }
 }

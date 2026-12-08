@@ -1,8 +1,28 @@
 # Arquitectura
 
-Estado: Fases 1/2/3A/3B conservadas; 3B revisada y aprobada documentalmente. Fase 3C autorizada e implementada (2026-12-07), con la secuencia solicitada correcta y 68 pruebas JVM aprobadas. APK instrumentado compilado, sin ejecución. Pruebas generales de dispositivo aplazadas a Fase 6; el informe satisfactorio de 3A no valida el proveedor definitivo. No se inicia 3D.
+Estado: Fases anteriores conservadas; Fase 3C revisada y aprobada documentalmente. Fase 3D implementada (2026-12-07), con la secuencia solicitada correcta, Lint/aislamiento release y 84 pruebas JVM aprobadas. APK instrumentado compilado, sin ejecución. Pruebas generales de dispositivo aplazadas a Fase 6; el informe satisfactorio de 3A no valida el proveedor definitivo. No se inicia Fase 4.
 
-## Fase 3C — Exportación estática independiente
+## Fase 3D — Administración y proveedor multiversión
+
+Fase 3C aprobada documentalmente; 3D autorizada e implementada. Se mantienen las restricciones de dispositivo y control de fases. No se inicia Fase 4.
+
+Room v4 amplía las cuatro tablas de exportación sin alterar biblioteca/sincronización. MIGRATION_3_4 congela metadatos v3, conserva identidad y puntero e introduce modificación/retiro, integridad, publicación histórica y correlación de intentos. La fecha antigua de publicación desconocida se representa como 0 y se muestra explícitamente. Esquemas v1/v2/v3 preservados; v4 exportado, sin migración destructiva.
+
+ExportPack contiene identidad y estado local/puntero; ExportSnapshot congela nombre/editor, icono, recursos y versión. publishedAt identifica exposición previa; integrity es independiente. ExportObservation separa versión local intentada y resultado de la fecha/estado externo. La versión realmente cargada no se almacena porque el contrato no permite conocerla.
+
+ExportManagement concentra políticas puras de número superior, plazas, antigüedad y diferencias conservadoras. sourceHash identifica el original de un derivado; baselineHash/sourceName/sourceOrder registran el origen aceptado independientemente del contenido u orden exportados. FULL sigue explícitamente al origen; SUBSET no interpreta elementos ajenos como adiciones pendientes. Los v3 sin baseline permanecen desconocidos, sin inferencias retrospectivas.
+
+ExportRepository usa el pipeline existente, prepara copias/derivados con nombres nuevos y valida antes de confirmar. Mutex de la instancia de aplicación, comprobación optimista de edición e índice único de versión evitan sobrescrituras. Publicación cambia puntero y estado juntos. Restauración histórica crea versión superior. La reconciliación conserva todas las versiones referenciadas, no solo la última; no hay purga ni atomicidad conjunta disco/Room.
+
+ProductionStickerProvider consulta el puntero activo en transacción para cada llamada. Los archivos se resuelven por identidad e ID de snapshot del nombre, solo si fueron publicados y son VALID. Se conservan lecturas históricas tras actualizaciones/retiro, bajo el mismo permiso y validación de bytes. No hay sesiones por UID ni garantía de atomicidad global entre llamadas. Metadatos y lista pueden corresponder a versiones distintas si el puntero cambia entre ellas; una URI registrada nunca cambia de bytes.
+
+Se mantiene la frontera estricta VALID: los migrados UNKNOWN necesitan revalidación del administrador antes de servirse. No se relajaron permisos/rutas/proyecciones/escritura ni aislamiento debug/release. El retiro saca el paquete del catálogo y libera plaza local, conservando recursos; no borra remotamente. Republicación valida integridad/plaza y conserva identidad.
+
+ExportManagerScreen implementa búsqueda/filtros/resumen, detalle/historial, revisión de selección y confirmaciones. ExportViewModel expone StateFlow y operaciones cancelables; al volver/reabrir se consulta por cliente, sin convertir agregado/retorno en actualización probada. Las entradas de 3C permiten destino existente con propuesta revisable. Biblioteca, Paquetes, Ajustes, importación y WorkManager se conservan; sin dependencias nuevas.
+
+Evidencia, migraciones, invariantes, archivos y cierre completo en [PHASE_3D_VALIDATION.md](PHASE_3D_VALIDATION.md). Las secciones siguientes son el registro histórico de las fases anteriores; la limitación de un único snapshot de 3C se reemplaza por esta estrategia multiversión.
+
+## Fase 3C — Exportación estática independiente (registro histórico)
 
 ExportProfile concentra reglas puras, evaluación válido/conversión/intervención/no compatible/corrupto y división ordenada 3–30. ExportRepository coordina biblioteca por su contrato, conversión, validación de recursos, archivos y Room. StaticExportConverter procesa con APIs nativas fuera del hilo principal, acota decodificación, aplica orientación EXIF y lienzo proporcional transparente. Copia WebP compatible o intenta lossless/API30 y calidades 100→70 en siete pasos, sin modificar originales.
 

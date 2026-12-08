@@ -78,6 +78,9 @@ fun StickersFacilesApp(
     val navController = rememberNavController()
     var exportSelection by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
     var exportName by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var managerPack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var managerIncoming by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
+    var localPackRequest by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var exportSource by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val openExport: (List<String>, String, String?) -> Unit = { ids, name, source ->
         if (exportViewModel?.state?.value?.busy != true) {
@@ -90,7 +93,7 @@ fun StickersFacilesApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
     val isCandidates = route == "candidates?source={source}"
-    val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export"
+    val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
     }
@@ -102,7 +105,8 @@ fun StickersFacilesApp(
             TopAppBar(
                 title = {
                     Text(stringResource(
-                        if (route == "export") R.string.export_action
+                        if (route == "exportManager") R.string.manage_title
+                        else if (route == "export") R.string.export_action
                         else if (isCandidates) R.string.sync_candidates
                         else if (isSettings) R.string.settings_title
                         else if (current == MainDestination.LIBRARY) R.string.app_name
@@ -162,13 +166,14 @@ fun StickersFacilesApp(
                     onExport = openExport,
                 )
             }
-            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport) }
+            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport, localPackRequest) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding) }
             composable(MainDestination.WHATSAPP.route) {
                 WhatsAppScreen(padding, integrationViewModel,
                     onReview = { id -> navController.navigate(if (id == null) "candidates" else "candidates?source=$id") { launchSingleTop = true } },
                     onManualImport = { navController.navigateMain(MainDestination.LIBRARY) },
-                    exportVm = exportViewModel, onExport = { openExport(emptyList(), "", null) })
+                    exportVm = exportViewModel, onExport = { openExport(emptyList(), "", null) },
+                    onManage = { managerPack = null; managerIncoming = emptyList(); navController.navigate("exportManager") })
             }
             composable("candidates?source={source}", arguments = listOf(androidx.navigation.navArgument("source") {
                 type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
@@ -176,7 +181,12 @@ fun StickersFacilesApp(
                 com.dmc.stickersfaciles.feature.whatsapp.CandidatesScreen(padding, integrationViewModel, candidateImages, entry.arguments?.getString("source"))
             }
             composable("export") {
-                com.dmc.stickersfaciles.feature.whatsapp.export.ExportScreen(padding, libraryViewModel, exportViewModel, exportSelection, exportName, exportSource)
+                com.dmc.stickersfaciles.feature.whatsapp.export.ExportScreen(padding, libraryViewModel, exportViewModel, exportSelection, exportName, exportSource,
+                    onAddTo = { id, ids -> managerPack = id; managerIncoming = ids; navController.navigate("exportManager") })
+            }
+            composable("exportManager") {
+                com.dmc.stickersfaciles.feature.whatsapp.export.ExportManagerScreen(padding, exportViewModel, libraryViewModel, managerPack, managerIncoming,
+                    onLocal = { id -> localPackRequest = id; navController.navigateMain(MainDestination.PACKS) })
             }
             composable(SETTINGS_ROUTE) {
                 SettingsScreen(padding, settings, dynamicColorsSupported, versionName,

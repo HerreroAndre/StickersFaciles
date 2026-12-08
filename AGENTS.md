@@ -2,7 +2,7 @@
 
 ## Alcance y autorizaciones
 
-- Trabajar exclusivamente en la fase autorizada. Las Fases 0, 1, 2 y 3B fueron revisadas documentalmente y aprobadas. Las pruebas puntuales de Fase 3A fueron satisfactorias según informe del usuario. La autorización vigente cubre exclusivamente Fase 3C: exportación estática definitiva con snapshots independientes, proveedor de producción y ambos clientes. No iniciar Fase 3D ni fases posteriores ni ejecutar otras POC sin aprobación expresa. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas hasta Fase 6; no realizar exportaciones reales automáticamente.
+- Trabajar exclusivamente en la fase autorizada. Las Fases 0, 1, 2, 3B y 3C fueron revisadas documentalmente y aprobadas. Las pruebas puntuales de Fase 3A fueron satisfactorias según informe del usuario. La Fase 3D quedó implementada y verificada automáticamente, pendiente de revisión documental y de las pruebas generales aplazadas. La autorización vigente sigue limitada exclusivamente a Fase 3D: administración de integraciones, actualizaciones versionadas, historial, recuperación, retiro local y republicación conservadora. No iniciar Fase 4 ni fases posteriores ni ejecutar otras POC sin aprobación expresa. Las pruebas generales manuales, visuales e instrumentadas siguen aplazadas hasta Fase 6; no realizar exportaciones reales automáticamente.
 - No avanzar a otra fase ni ejecutar sus pruebas de concepto sin aprobación expresa del usuario.
 - Antes de modificar código, leer README.md, docs/PROGRESS.md y los documentos de requisitos, arquitectura e investigación relevantes.
 - No modificar archivos ajenos al alcance. Preservar cambios y buffers del usuario.
