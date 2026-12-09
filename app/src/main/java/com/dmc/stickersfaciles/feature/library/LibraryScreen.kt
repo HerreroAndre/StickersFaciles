@@ -19,7 +19,7 @@ import com.dmc.stickersfaciles.R
 import com.dmc.stickersfaciles.core.library.*
 
 @Composable
-fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }) {
+fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }, onEdit: ((String) -> Unit)? = null) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val progress = vm?.progress?.collectAsStateWithLifecycle()?.value ?: ImportProgress()
     var query by rememberSaveable { mutableStateOf("") }
@@ -93,7 +93,7 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
     }
     if (tags) TagsDialog(library, vm) { tags = false }
     if (organize) OrganizeDialog(selected.toSet(), library, vm) { organize = false }
-    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm, onExport = { onExport(listOf(it.id), it.name, null) }) { detail = null } }
+    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm, onExport = { onExport(listOf(it.id), it.name, null) }, onEdit = onEdit?.let { edit -> { edit(it.id) } }) { detail = null } }
 }
 
 @Composable

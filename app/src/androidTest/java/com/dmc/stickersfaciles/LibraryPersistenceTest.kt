@@ -118,6 +118,35 @@ class LibraryPersistenceTest {
         assertEquals(sticker.id, repo.library.first().stickers.single().id)
         assertEquals(0, repo.reconcile())
     }
+    @Test fun editedCopiesShareIdenticalBytesButPreserveLogicalOriginalAndMetadata() = runBlocking {
+        val source = png()
+        val before = source.readBytes()
+        repo.import(Uri.fromFile(source).toString())
+        val original = repo.library.first().stickers.single()
+        repo.savePack(null, "Ediciones"); repo.saveTag(null, "Creado")
+        val library = repo.library.first()
+        val pack = library.packs.single().id; val tag = library.tags.single().id
+        val id = java.util.UUID.randomUUID().toString()
+        assertEquals(id, repo.saveEdited(source, id, "Copia editada", true, setOf(tag), setOf(pack)))
+        repo.saveEdited(source, id, "Copia editada", true, setOf(tag), setOf(pack))
+        val saved = repo.library.first()
+        assertEquals(2, saved.stickers.size); assertEquals(1, database.libraryDao().assets().size)
+        assertEquals(original, saved.stickers.first { it.id == original.id })
+        assertTrue(saved.stickers.first { it.id == id }.favorite)
+        assertEquals(setOf(id), saved.memberships.map { it.stickerId }.toSet())
+        assertEquals(setOf(id), saved.labels.map { it.stickerId }.toSet())
+        assertArrayEquals(before, repo.file(original.asset.path).readBytes())
+    }
+    @Test fun missingSaveMetadataRollsBackNewLogicalEntity() = runBlocking {
+        val source = png(); repo.import(Uri.fromFile(source).toString())
+        val original = repo.library.first().stickers.single()
+        try {
+            repo.saveEdited(source, java.util.UUID.randomUUID().toString(), "Copia", false, setOf("missing-tag"), emptySet())
+            fail()
+        } catch (_: IllegalArgumentException) {}
+        assertEquals(listOf(original), repo.library.first().stickers)
+        assertTrue(repo.file(original.asset.path).isFile)
+    }
     @Test fun decoderRejectsSpoofedContentAndClassifiesAnimatedGif() {
         val png = png("spoof.gif")
         assertFalse(inspectMedia(png).animated)

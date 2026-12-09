@@ -2,6 +2,24 @@
 
 Actualizado: 2026-12-08 (America/Buenos_Aires).
 
+## Fase 4 — Editor estático manual implementado; segmentación automática pendiente
+
+Autorizada expresamente después de la revisión documental de 3E. Rama feature/phase-4 comprobada antes de editar; árbol inicialmente limpio. AGENTS.md actualizado solo en alcance/progreso. Se preservó el contenido reciente del IDE. No se modificó la importación/vinculación WhatsApp ni se da por resuelto el incidente SAF pendiente.
+
+Editor no destructivo en feature/editor: entrada por documento oficial o copia desde Biblioteca, recorte libre/proporcional con controles y esquinas, giro/volteo/tamaño, fondo original o máscaras vectoriales de borrado/restauración, texto/fuentes locales/contornos, emojis Unicode, borde por alfa, capas, historial de 40 recetas y lienzo con zoom/pan. Borradores binarios v1 con checksum, original privado íntegro, publicación atómica y respaldo recuperable; debounce 500 ms y guardado al salir. No se guardan bitmaps por gesto. Descartes apartados sin purga ni afectación de medios compartidos.
+
+Guardar genera PNG transparente local de hasta 4.194.304 píxeles y lo incorpora mediante saveEdited, nueva identidad lógica y deduplicación física SHA-256. Favorito/etiquetas/paquetes en la transacción existente; original y snapshots conservados. Guardar y exportar abre el flujo 3C/3D sin modificar sus reglas de 3–30 ni publicar automáticamente.
+
+Room continúa v4, sin migración ni tablas duplicadas. Sin nuevas dependencias, permisos, versiones o source sets. No se eliminan pruebas ni laboratorio. ML Kit Subject exige descarga previa, Selfie no cubre sujetos generales; U²-Net/IS-Net con runtime local son candidatas sin artefacto/licencia de pesos/conversión/calidad validados. No se adoptó modelo ni se ejecutó segmentación. **Criterio automático incumplido; no se declara Fase 4 cerrada íntegramente.**
+
+Secuencia final MCP completa correcta: :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation --console=plain. **116 passed, 0 skipped, 0 failed** (97 previas + 19 nuevas JVM). Debug/release/aislamiento correctos, 10 casos instrumentados nuevos y anteriores solo compilados, no ejecutados. Fallos intermedios de redondeo de recorte y receptor Compose corregidos antes del resultado final.
+
+Se ejecutó adicionalmente :app:lintDebug: **1 error y 98 advertencias**, NewApi en StaticExportConverter.kt:105 (código previo intacto; guarda mediante continue no inferida por Lint). Sin errores del editor en ese informe. No se suprime ni desactiva Lint y no se modifica exportación fuera de alcance. Lint vital/release conserva su configuración y pasa en la secuencia solicitada.
+
+Inventario, decisiones, límites, corpus propuesto para modelo, pruebas acumuladas y criterios en [PHASE_4_VALIDATION.md](PHASE_4_VALIDATION.md). Sin pruebas generales, emuladores, instalaciones, modelos, exportaciones reales ni commits/merges/push. Fase 5/POC-02 no iniciadas. Pendientes: revisión del editor, decisión sobre segmentación offline, corrección específica de Lint y validaciones Fase 6/SAF 3E.
+
+Por solicitud expresa, .gitignore ignora *.md, incluido el informe nuevo local. Los 14 Markdown ya versionados siguen en el índice según la última consulta: ambos intentos MCP de git rm --cached (pathspec y lista exacta) expiraron a los 300 s, sin resultado confirmado ni cambios en Git. El informe local nuevo fue verificado mediante excepción temporal de indexación, retirada después; mientras está ignorado, el lector MCP no lo devuelve. No se presenta la retirada como realizada. La regla sola no excluye archivos ya seguidos; queda pendiente comprobar/realizar esa retirada conservando los archivos locales. No se crea ningún commit ni se reescribe el historial remoto.
+
 ## Fase 3E — P0/P1/P2 implementadas y verificadas automáticamente; prueba puntual pendiente
 
 Auditoría revisada y aprobada. Autorización expresa para diagnóstico, vinculación SAF guiada, recuperación y selección puntual; alcance de AGENTS.md actualizado. Rama feature/phase-3 comprobada. Los cambios documentales anteriores estaban en staging y se preservan.

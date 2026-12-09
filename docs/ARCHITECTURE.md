@@ -1,5 +1,19 @@
 # Arquitectura
 
+## Fase 4 — Editor estático no destructivo (2026-12-08)
+
+Estado vigente: editor manual implementado y secuencia completa correcta con 116 JVM; segmentación automática pendiente, fase sin cierre íntegro. Lint debug completo detecta un NewApi previo del conversor de exportación, conservado fuera de alcance. Fase 5 no autorizada. El texto posterior registra fases anteriores; el incidente SAF de 3E sigue pendiente de dispositivo.
+
+EditorProject/EditRecipe usan coordenadas normalizadas del original orientado y operaciones persistibles: recorte, giro/volteo/tamaño, trazos de alfa, texto/emojis y borde. EditGeometry convierte origen ↔ salida/viewport; el zoom no altera el documento. El orden global transforma imagen, máscaras y capas coherentemente. EditHistory limita a 40 recetas de sesión sin Bitmaps y agrupa gestos al soltarlos; el historial no se restaura, sí el último estado persistido.
+
+EditorRenderer comparte pipeline nativo entre preview de lado máximo 768 y PNG final de hasta 4096 por eje/4.194.304 píxeles. ImageDecoder SOFTWARE/sRGB y decodificación acotada; máscara ALPHA_8 reconstruida de trazos, Canvas/StaticLayout para fuentes del sistema, filtro máximo separable para borde sobre alfa. Restaurar recupera el original. IO y renderizado fuera de main, cancelación cooperativa y errores conservan borrador.
+
+DraftFiles es la única fuente de verdad de borradores: noBackupFilesDir/editor/UUID con copia original inmutable/hash, state.bin versionado/checksummed y previous.bin. Temporales fsync y publicación por rename atómico, fallback conocido, límites/validación estricta y detección de original faltante o alterado. Descarte mueve solo su directorio a discarded, sin purga ni tocar medios compartidos. EditorViewModel expone Flow, SavedStateHandle con ID, debounce 500 ms y flush al salir. Room v4 y sus migraciones/esquemas permanecen intactos; no hay estado de borrador duplicado en DataStore ni migración v5.
+
+EditorRepository orquesta el PNG y LibraryRepository.saveEdited; RoomLibraryRepository reutiliza SHA-256/PrivateMediaStore, pero crea identidad lógica nueva y aplica favorito/etiquetas/paquetes transaccionalmente. Reintento identificado por receta, resultado y metadatos; no reemplaza original ni snapshots. Las pantallas no acceden a DAO. Activity/Application mantienen inyección por constructor. La navegación entrega al exportador existente la nueva entidad, sin segundo conversor/proveedor.
+
+Sin nuevas dependencias o permisos. Eliminación automática no implementada por falta de modelo empaquetado/licenciado y validado offline; interfaz indica pendiente. Fuentes, decisiones de licencia, memoria, garantías de recuperación, inventario y pruebas ejecutadas/compiladas en [PHASE_4_VALIDATION.md](PHASE_4_VALIDATION.md).
+
 ## Fase 3E — Acceso guiado y diagnóstico (2026-12-08)
 
 Auditoría aprobada; implementados P0/P1/P2 y secuencia automática completa correcta, con 97 pruebas JVM aprobadas, debug/release/Lint/aislamiento comprobados e instrumentadas solo compiladas. Pendiente comprobar el incidente del selector en el dispositivo del usuario. No se inicia Fase 4; pruebas generales/instrumentadas siguen aplazadas a Fase 6.
@@ -275,7 +289,7 @@ Usar presentation, domain y data dentro de una funcionalidad únicamente cuando 
 - Tag y StickerTag: etiquetas compartidas y relaciones únicas.
 Las seis tablas de biblioteca anteriores ya se implementaron según el modelo definitivo de Fase 2. Las siguientes entidades siguen sin implementarse:
 
-- Draft: receta versionada, medios originales, estado y checkpoint. Recuperable tras muerte del proceso.
+- Draft se implementó en Fase 4 mediante DraftFiles y receta versionada en archivos privados, sin tabla Room; ver sección vigente inicial.
 - Trash: marca temporal de eliminación; preservar relaciones necesarias para restauración. Purga tras 30 días, diferida hasta una ejecución disponible.
 - AuthorizedSource/ImportCandidate: URI de árbol concedida, documentos conocidos y candidatos pendientes; no almacenar rutas privadas de terceros.
 - ExportSnapshot: identidad estable de paquete externo, versión, cliente, lista inmutable de derivados y último resultado observado. El estado externo puede ser desconocido.

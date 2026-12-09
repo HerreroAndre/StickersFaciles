@@ -28,3 +28,6 @@ secrets.properties
 # Datos personales y respaldos de trabajo (no fixtures de pruebas)
 /local-media/
 /local-backups/
+
+# Documentación local (los Markdown ya versionados requieren dejar de seguirlos en el índice)
+*.md

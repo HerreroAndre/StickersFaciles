@@ -69,6 +69,7 @@ fun StickersFacilesApp(
     notificationsAllowed: () -> Boolean = { false },
     candidateRequest: Int = 0,
     exportViewModel: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null,
+    editorViewModel: com.dmc.stickersfaciles.feature.editor.EditorViewModel? = null,
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -93,7 +94,7 @@ fun StickersFacilesApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
     val isCandidates = route == "candidates?source={source}"
-    val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager"
+    val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
     }
@@ -102,7 +103,7 @@ fun StickersFacilesApp(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
+            if (route != "editor") TopAppBar(
                 title = {
                     Text(stringResource(
                         if (route == "exportManager") R.string.manage_title
@@ -164,10 +165,17 @@ fun StickersFacilesApp(
                     onCreate = { navController.navigateMain(MainDestination.CREATE) },
                     vm = libraryViewModel,
                     onExport = openExport,
+                    onEdit = { id -> editorViewModel?.create(sticker = id); navController.navigate("editor") },
                 )
             }
             composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport, localPackRequest) }
-            composable(MainDestination.CREATE.route) { CreateScreen(padding) }
+            composable(MainDestination.CREATE.route) { CreateScreen(padding, editorViewModel, libraryViewModel) { navController.navigate("editor") } }
+            composable("editor") {
+                com.dmc.stickersfaciles.feature.editor.EditorScreen(padding, editorViewModel, libraryViewModel,
+                    onClose = { navController.popBackStack() },
+                    onLibrary = { navController.popBackStack(); navController.navigateMain(MainDestination.LIBRARY) },
+                    onExport = { ids, name, source -> navController.popBackStack(); openExport(ids, name, source) })
+            }
             composable(MainDestination.WHATSAPP.route) {
                 WhatsAppScreen(padding, integrationViewModel, libraryVm = libraryViewModel,
                     onReview = { id -> navController.navigate(if (id == null) "candidates" else "candidates?source=$id") { launchSingleTop = true } },

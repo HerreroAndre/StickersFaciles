@@ -72,6 +72,33 @@ class RoomLibraryRepository(
             }
         }
     }
+    override suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = withContext(Dispatchers.IO) {
+        mediaLock.withLock {
+            require(id.matches(Regex("[a-f0-9-]{36}")))
+            if (dao.stickers().any { it.sticker.id == id }) return@withLock id // Retry of the same draft revision.
+            val staged = store.temporary()
+            try {
+                val hash = file.inputStream().use { store.stage(it, staged) }
+                val info = inspectMedia(staged)
+                require(!info.animated && info.mime in listOf("image/png", "image/jpeg", "image/webp"))
+                val existing = dao.assetByHash(hash)
+                val path = store.publish(staged, hash)
+                val asset = existing ?: MediaAsset(UUID.randomUUID().toString(), hash, path, info.mime, file.length(), info.width, info.height, false)
+                val now = System.currentTimeMillis()
+                database.withTransaction {
+                    require(tags.all { tag -> dao.tags().any { it.id == tag } } && packs.all { pack -> dao.packs().any { it.id == pack } })
+                    if (existing == null) dao.insertAsset(asset)
+                    dao.insertSticker(StickerEntity(id, name.trim().take(120).ifBlank { stickerName(null, hash) }, "STATIC", asset.id, favorite, now, now))
+                    tags.forEach { dao.addLabel(StickerTag(id, it)) }
+                    packs.forEach { pack ->
+                        val next = (dao.memberships().filter { it.packId == pack }.maxOfOrNull { it.position } ?: -1) + 1
+                        dao.addMember(PackSticker(pack, id, next)); dao.touchPack(pack, now)
+                    }
+                }
+                id
+            } finally { staged.delete() }
+        }
+    }
     override suspend fun renameSticker(id: String, name: String) {
         require(name.isNotBlank())
         dao.rename(id, name.trim().take(120), System.currentTimeMillis())

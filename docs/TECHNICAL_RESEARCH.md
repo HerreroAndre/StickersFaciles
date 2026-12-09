@@ -1,5 +1,15 @@
 # Investigación técnica — Fase 0
 
+## Actualización Fase 4 — Segmentación local (2026-12-08)
+
+Se investigaron las [opciones oficiales de Subject Segmentation](https://developers.google.com/ml-kit/vision/subject-segmentation/android), [Selfie Segmentation](https://developers.google.com/ml-kit/vision/selfie-segmentation/android), [U²-Net](https://github.com/xuebinqin/U-2-Net), [IS-Net/DIS](https://github.com/xuebinqin/DIS), [LiteRT Android](https://developers.google.com/edge/litert/android) y la [licencia RMBG-2.0](https://huggingface.co/briaai/RMBG-2.0). Consulta documental: 2026-12-08.
+
+No se adopta SDK ni modelo. Subject requiere obtener un modelo mediante Play services y no cumple la garantía de primer uso offline; Selfie está enfocada en personas. U²-Net/IS-Net siguen como candidatas para comprobar artefacto/pesos y su redistribución, conversión móvil y calidad/recursos; la licencia del código no acredita automáticamente cada peso/dataset. LiteRT es runtime, no resuelve esa selección. RMBG-2.0 añade restricciones comerciales.
+
+El editor manual ya tiene máscaras vectoriales y renderer nativo, sin fingir segmentación. No hay evidencia de inferencia real, tamaño añadido por ML ni mediciones de calidad/rendimiento. Evaluación comparada, licencias, enlaces y corpus propio/sintético propuesto en [PHASE_4_VALIDATION.md](PHASE_4_VALIDATION.md#7-eliminación-automática-evaluación-y-decisión-pendiente). La adopción exige una decisión expresa; Fase 4 no se declara cerrada íntegramente.
+
+Las secciones siguientes conservan la investigación de fases anteriores.
+
 Consulta: 2026-12-03/04, America/Buenos_Aires; cierre documental: 2026-12-04. Hubo acceso a Internet. Las fuentes se consultaron en sus ramas publicadas actuales; son mutables. No se ejecutó ninguna POC, no se vinculó WhatsApp ni se validó una integración en dispositivos.
 
 ## Decisión de administración 3D (2026-12-07)

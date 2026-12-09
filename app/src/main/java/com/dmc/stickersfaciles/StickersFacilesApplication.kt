@@ -22,6 +22,11 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
     val libraryRepository: LibraryRepository by lazy {
         RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver)
     }
+    val editorRepository by lazy {
+        com.dmc.stickersfaciles.feature.editor.EditorRepository(
+            com.dmc.stickersfaciles.feature.editor.DraftFiles(File(noBackupFilesDir, "editor")),
+            contentResolver, libraryRepository, File(cacheDir, "editor-output"))
+    }
     val exportRepository by lazy {
         com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportRepository(database, libraryRepository,
             com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportFiles(File(noBackupFilesDir, "exports")))

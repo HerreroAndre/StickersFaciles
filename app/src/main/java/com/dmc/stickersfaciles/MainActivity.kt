@@ -63,6 +63,12 @@ class MainActivity : ComponentActivity() {
                 } }
             }
             val integration: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel = viewModel(factory = integrationFactory)
+            val editorFactory = remember {
+                viewModelFactory { initializer {
+                    com.dmc.stickersfaciles.feature.editor.EditorViewModel(app.editorRepository, createSavedStateHandle())
+                } }
+            }
+            val editorVm: com.dmc.stickersfaciles.feature.editor.EditorViewModel = viewModel(factory = editorFactory)
             val exportFactory = remember {
                 viewModelFactory { initializer {
                     com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel(app.exportRepository, app.exportClients,
@@ -83,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 StickersFacilesApp(
                     settings = state,
                     libraryViewModel = libraryViewModel,
+                    editorViewModel = editorVm,
                     integrationViewModel = integration,
                     exportViewModel = exportVm,
                     candidateImages = images,

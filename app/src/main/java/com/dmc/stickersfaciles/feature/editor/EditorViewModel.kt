@@ -1,0 +1,118 @@
+package com.dmc.stickersfaciles.feature.editor
+
+import android.graphics.Bitmap
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class EditorUiState(val drafts: List<DraftEntry> = emptyList(), val project: EditorProject? = null,
+    val preview: Bitmap? = null, val busy: Boolean = false, val savingDraft: Boolean = false, val error: Boolean = false,
+    val recovered: Boolean = false, val rendering: Boolean = false, val canUndo: Boolean = false, val canRedo: Boolean = false, val savedId: String? = null)
+class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    private val _state = MutableStateFlow(EditorUiState())
+    val state = _state.asStateFlow()
+    private var history: EditHistory? = null
+    private var persist: Job? = null
+    private var rendering: Job? = null
+    private var cropPreview = false
+    private var work: Job? = null
+    private val disk = Mutex()
+    init { refresh(); saved.get<String>("draft")?.let(::open) }
+    fun refresh() { viewModelScope.launch { try {
+        val entries = withContext(Dispatchers.IO) { repository.drafts.list() }; _state.update { it.copy(drafts = entries) }
+    } catch (_: Exception) { _state.update { it.copy(error = true) } } } }
+    private fun operation(block: suspend () -> Unit) {
+        if (work?.isActive == true) return
+        work = viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = false, savedId = null) }
+            try { block() } catch (e: CancellationException) { throw e }
+            catch (_: OutOfMemoryError) { _state.update { it.copy(error = true) } }
+            catch (_: Exception) { _state.update { it.copy(error = true) } }
+            finally { _state.update { it.copy(busy = false) } }
+        }
+    }
+    fun create(uri: String? = null, sticker: String? = null) = operation { activate(repository.create(uri, sticker)) }
+    fun open(id: String) = operation {
+        val (project, backup) = withContext(Dispatchers.IO) { repository.drafts.load(id) }
+        activate(project); _state.update { it.copy(recovered = backup) }
+    }
+    private fun activate(project: EditorProject) {
+        cropPreview = false
+        saved["draft"] = project.id
+        history = EditHistory(project.recipe)
+        _state.update { it.copy(project = project, canUndo = false, canRedo = false, recovered = false, error = false) }
+        render(project)
+    }
+    fun change(recipe: EditRecipe) {
+        if (state.value.busy) return
+        try { history?.commit(recipe); changed() } catch (_: IllegalArgumentException) { _state.update { it.copy(error = true) } }
+    }
+    fun undo() { if (!state.value.busy) { history?.undo(); changed() } }
+    fun redo() { if (!state.value.busy) { history?.redo(); changed() } }
+    private fun changed() {
+        val p = state.value.project ?: return
+        val next = p.copy(recipe = history?.current ?: p.recipe, revision = p.revision + 1, modified = System.currentTimeMillis())
+        _state.update { it.copy(project = next, canUndo = history?.canUndo == true, canRedo = history?.canRedo == true, savedId = null) }
+        render(next)
+        persist?.cancel()
+        persist = viewModelScope.launch { delay(500); flush() }
+    }
+    fun rename(name: String) {
+        val p = state.value.project ?: return
+        _state.update { it.copy(project = p.copy(name = name.take(120))) }; changed()
+    }
+    fun showCrop(enabled: Boolean) { cropPreview = enabled; state.value.project?.let(::render) }
+    private fun render(project: EditorProject) {
+        rendering?.cancel()
+        _state.update { it.copy(rendering = true) }
+        rendering = viewModelScope.launch {
+            try {
+                val bitmap = repository.preview(if (cropPreview) project.copy(recipe = project.recipe.copy(crop = EditCrop())) else project)
+                // Compose still owns the last displayed frame; allow GC to reclaim old previews.
+                _state.update { it.copy(preview = bitmap, rendering = false) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: OutOfMemoryError) { _state.update { it.copy(error = true, rendering = false) } }
+            catch (_: Exception) { _state.update { it.copy(error = true, rendering = false) } }
+        }
+    }
+    suspend fun flush(): Boolean {
+        val p = state.value.project ?: return true
+        _state.update { it.copy(savingDraft = true) }
+        return try {
+            disk.withLock { withContext(Dispatchers.IO) { repository.drafts.save(p) } }
+            _state.update { it.copy(savingDraft = false) }; true
+        } catch (e: CancellationException) { _state.update { it.copy(savingDraft = false) }; throw e }
+        catch (_: Exception) { _state.update { it.copy(savingDraft = false, error = true) }; false }
+    }
+    fun retry() { viewModelScope.launch { if (flush()) state.value.project?.let(::render) }; refresh() }
+    fun close(onClosed: () -> Unit) {
+        if (state.value.busy) return
+        persist?.cancel()
+        viewModelScope.launch { if (flush()) {
+            rendering?.cancel(); saved["draft"] = null
+            _state.update { it.copy(project = null, preview = null) }; refresh(); onClosed()
+        } }
+    }
+    fun discard(id: String) = operation {
+        withContext(Dispatchers.IO) { disk.withLock { repository.drafts.discard(id) } }; refresh()
+    }
+    fun renameDraft(id: String, name: String) = operation {
+        withContext(Dispatchers.IO) { disk.withLock {
+            val p = repository.drafts.load(id).first
+            repository.drafts.save(p.copy(name = name.take(120), revision = p.revision + 1, modified = System.currentTimeMillis()))
+        } }; refresh()
+    }
+    fun save(name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>, onSaved: (String) -> Unit) = operation {
+        persist?.cancel(); rendering?.cancel()
+        val old = state.value.project ?: return@operation
+        val p = if (old.name == name) old else old.copy(name = name.take(120), revision = old.revision + 1, modified = System.currentTimeMillis())
+        _state.update { it.copy(project = p) }
+        val id = disk.withLock { repository.save(p, name, favorite, tags, packs) }
+        _state.update { it.copy(savedId = id, busy = false) }; onSaved(id)
+    }
+    fun cancel() { work?.cancel() }
+}

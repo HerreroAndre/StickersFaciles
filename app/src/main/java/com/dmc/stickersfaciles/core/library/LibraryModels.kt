@@ -37,6 +37,7 @@ interface LibraryRepository {
     val library: Flow<Library>
     suspend fun import(source: String): Boolean
     suspend fun importDetailed(source: String): ImportOutcome = ImportOutcome(import(source), null)
+    suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = throw UnsupportedOperationException()
     suspend fun reconcile(): Int
     suspend fun renameSticker(id: String, name: String)
     suspend fun favorite(ids: Set<String>, value: Boolean)

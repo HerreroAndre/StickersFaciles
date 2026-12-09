@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 3E P0/P1/P2 implementada; verificación automática correcta (97 pruebas JVM) y validación puntual del usuario pendiente.** Auditoría 3E revisada y aprobada. La corrección del estancamiento de «Usar esta carpeta» aún no se declara comprobada en dispositivo. Se conservan Fases 3A–3D, Room v4 y exportación; no se inicia Fase 4. Pruebas generales manuales, visuales e instrumentadas aplazadas a Fase 6.
+**Estado: Fase 4 autorizada; editor estático manual implementado y verificado automáticamente con 116 pruebas JVM aprobadas.** Eliminación automática pendiente de modelo general empaquetado y validación offline; la fase no se declara cerrada íntegramente. Fase 3E revisada documentalmente; «Usar esta carpeta» sigue pendiente de prueba puntual. Room v4, exportación y laboratorio conservados. Pruebas generales manuales, visuales e instrumentadas aplazadas a Fase 6; Fase 5 no iniciada.
 
 ## Funcionalidades implementadas
 
@@ -17,7 +17,17 @@ Aplicación Android personal y de portafolio para organizar una biblioteca local
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-Los editores, stickers sonoros funcionales, ZIP y papelera siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+La eliminación automática del editor estático, el editor animado, los stickers sonoros funcionales, ZIP y papelera siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+
+## Editor estático
+
+Desde Crear puedes seleccionar una imagen mediante el selector oficial, elegir un estático de Biblioteca o continuar un borrador. Editar como copia también está disponible en el detalle. Solo PNG/JPEG/WebP estáticos, validados por contenido.
+
+Incluye lienzo con transparencia/zoom/desplazamiento, recorte libre/1:1/original, giro/volteo/tamaño, máscara de borrado/restauración, texto/emojis locales, bordes por alfa, capas y deshacer/rehacer. Fondo original conservado por defecto. La eliminación automática se muestra pendiente; no hay modelo ni descarga encubierta.
+
+Borradores privados versionados, autoguardado y respaldo recuperable, sin modificar originales. Guardar crea un PNG en Biblioteca como entidad nueva, con nombre/favorito/etiquetas/paquetes; bytes idénticos se deduplican. Guardar y exportar abre el sistema existente y requiere completar un paquete válido, sin publicación automática.
+
+Detalles de arquitectura, límites y verificación en [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). No hay dependencias ni permisos nuevos y Room permanece v4. La secuencia solicitada de debug/JVM/instrumentadas compiladas/release pasa (116 JVM); Lint debug completo conserva un error previo NewApi de StaticExportConverter que requiere corrección específica fuera de este alcance.
 
 ## Fuentes de WhatsApp y WhatsApp Business
 
@@ -97,4 +107,4 @@ La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se aparta
 - [Fase 3D y cierre completo de Fase 3](docs/PHASE_3D_VALIDATION.md)
 - [Instrucciones para agentes](AGENTS.md)
 
-Fase 3C desarrollada en feature/phase-3, conservando las fases previas y el laboratorio solo debug. Sin commits, push, distribución ni vinculación de cuentas. La licencia del código propio sigue pendiente antes de distribuirlo. El informe de 3A no se extrapola al proveedor definitivo ni a la detección de 3B. 3D autorizada e implementada. No se inicia Fase 4 sin autorización expresa.
+Fase 3C desarrollada en feature/phase-3, conservando las fases previas y el laboratorio solo debug. Sin commits, push, distribución ni vinculación de cuentas. La licencia del código propio sigue pendiente antes de distribuirlo. El informe de 3A no se extrapola al proveedor definitivo ni a la detección de 3B. 3D autorizada e implementada. Fase 4 autorizada e implementada en su alcance manual; cierre íntegro pendiente de decisión sobre segmentación y validaciones documentadas. Fase 5 requiere autorización expresa.

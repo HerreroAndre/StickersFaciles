@@ -80,7 +80,7 @@ fun ConfirmDelete(name: String, notice: String, onDismiss: () -> Unit, onDelete:
 }
 
 @Composable
-fun StickerDialog(sticker: Sticker, library: Library, vm: LibraryViewModel?, onExport: (() -> Unit)? = null, onDismiss: () -> Unit) {
+fun StickerDialog(sticker: Sticker, library: Library, vm: LibraryViewModel?, onExport: (() -> Unit)? = null, onEdit: (() -> Unit)? = null, onDismiss: () -> Unit) {
     var playing by remember(sticker.id) { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var organize by remember { mutableStateOf(false) }
@@ -99,6 +99,7 @@ fun StickerDialog(sticker: Sticker, library: Library, vm: LibraryViewModel?, onE
             }
             TextButton(onClick = { rename = true }) { Text(stringResource(R.string.rename)) }
             TextButton(onClick = { organize = true; playing = false }) { Text(stringResource(R.string.organize)) }
+            if (onEdit != null && sticker.type == StickerType.STATIC) TextButton(onClick = { playing = false; onDismiss(); onEdit() }) { Text(stringResource(R.string.edit_edit)) }
             if (onExport != null) TextButton(onClick = { playing = false; onDismiss(); onExport() }) { Text(stringResource(R.string.export_action)) }
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } })
