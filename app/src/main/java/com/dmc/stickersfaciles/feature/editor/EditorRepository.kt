@@ -11,7 +11,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
 class EditorRepository(val drafts: DraftFiles, private val resolver: ContentResolver, private val library: LibraryRepository,
-    private val cache: File, private val renderer: EditorRenderer = EditorRenderer()) {
+    private val cache: File, private val renderer: EditorRenderer = EditorRenderer(drafts::readMask)) {
     suspend fun create(uri: String? = null, stickerId: String? = null): EditorProject = withContext(Dispatchers.IO) {
         val input = if (stickerId != null) {
             val sticker = library.library.first().stickers.first { it.id == stickerId }

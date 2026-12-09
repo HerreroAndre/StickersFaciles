@@ -29,7 +29,7 @@ fun staticEditorInput(file: File): com.dmc.stickersfaciles.core.library.data.Ins
 }
 
 /** Same native pipeline for preview and final PNG; no UI screenshot is used as output. */
-class EditorRenderer {
+class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = { _, _ -> error("Mask reader unavailable") }) {
     suspend fun render(original: File, project: EditorProject, preview: Boolean): Bitmap {
         project.validate()
         val r = project.recipe
@@ -51,10 +51,18 @@ class EditorRenderer {
             merged = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             val base = Canvas(merged)
             base.drawBitmap(source, 0f, 0f, null)
-            if (r.strokes.isNotEmpty()) {
+            if (r.mask != null || r.strokes.isNotEmpty()) {
                 val mask = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ALPHA_8)
                 try {
-                    val canvas = Canvas(mask); canvas.drawColor(Color.WHITE)
+                    val canvas = Canvas(mask)
+                    if (r.mask == null) canvas.drawColor(Color.WHITE) else {
+                        val stored = readMask(project.id, r.mask)
+                        val alpha = stored.pixels()
+                        val pixels = IntArray(alpha.size) { ((alpha[it].toInt() and 255) shl 24) or 0xffffff }
+                        val small = Bitmap.createBitmap(pixels, stored.width, stored.height, Bitmap.Config.ARGB_8888)
+                        try { canvas.drawBitmap(small, null, Rect(0, 0, source.width, source.height), Paint(Paint.FILTER_BITMAP_FLAG)) }
+                        finally { small.recycle() }
+                    }
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                     for (stroke in r.strokes) {
                         context.ensureActive()

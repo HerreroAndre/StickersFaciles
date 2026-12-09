@@ -1,8 +1,28 @@
 # Arquitectura
 
-## Fase 4 — Editor estático no destructivo (2026-12-08)
+## Fase 4B — Experimento Android debug (2026-12-09, estado actual)
 
-Estado vigente: editor manual implementado y secuencia completa correcta con 116 JVM; segmentación automática pendiente, fase sin cierre íntegro. Lint debug completo detecta un NewApi previo del conversor de exportación, conservado fuera de alcance. Fase 5 no autorizada. El texto posterior registra fases anteriores; el incidente SAF de 3E sigue pendiente de dispositivo.
+U2NetCpu y U2NetMath están solo en debug/feature/editor/experimental: modelo U2NETP verificado por SHA-256/FlatBuffer y runtime CPU LiteRT 2.1.0 empaquetados. Un executor serializa carga/warmup/inferencia/limpieza fuera de main. CompiledModel valida firma/tipos/dimensiones y usa nombres input.1/1959; no se confunde orden del grafo con firma. El original orientado/sRGB se normaliza RGB a 320×320 temporalmente, se obtiene alfa suave; no se limita el PNG final a esa resolución. Cancelación invalida generación y comprueba ID/revisión; una llamada nativa puede terminar, pero su resultado cancelado no se aplica.
+
+BackgroundExperimentViewModel recibe EditorViewModel/adaptador por constructor; controla procesamiento, error, preview y candidato provisional. EditorBackgroundExtras tiene implementaciones en variantes debug/release ya existentes: debug permite confirmar/procesar/comparar/aplicar/cancelar; release solo mantiene el aviso pendiente. Recursos, modelo, runtime e interfaz experimental excluidos del APK release y comprobados por verifyReleasePocIsolation. No se añade otro módulo/source set ni dependencias desde Composables al runtime de main.
+
+EditRecipe.mask referencia recurso inmutable de SoftMask por SHA/dimensiones. DraftFiles publica recurso primero, receta después, conserva respaldo válido y lee codec v1/v2; v1 se sigue escribiendo sin máscara. No hay Room v5/migración. Historial de 40 recetas comparte referencias, no bitmaps. Renderer común: original → máscara base → trazos restaurables → capas → transformaciones/recorte → borde. Restaurar recupera color/alfa originales; guardar no reinfiere. Release incluye este soporte genérico de archivos para recuperar borradores debug ya aplicados, pero nunca crea máscaras mediante ML.
+
+Inferencia real/calidad/offline físico/rendimiento pendientes del usuario; 132 JVM y build/Lint/aislamiento correctos no equivalen a validar el modelo. Diagnósticos debug por etiqueta StickerSegmentation sin datos personales; memoria como deltas aproximados, no picos. Detalle/licencias/límites/ABI y prueba física en [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md). WhatsApp y SAF 3E permanecen fuera del alcance. Los registros siguientes conservan el estado anterior.
+
+## Fase 4B — Evaluación aislada y corrección técnica (2026-12-08)
+
+Fase 4A manual aprobada documentalmente. 4B autorizada; corrección de Lint y verificación completa correctas con 116 JVM y Lint 0 errores/98 advertencias. La segmentación no se incorporó: candidatos/corpus verificados a nivel de archivos, pero falla inicialización nativa host antes de inferir. No hay máscara ni rendimiento/quality verificados; ver [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md).
+
+StaticExportConverter solo reorganiza selección API 30; no cambia perfil, recursos, proveedor, paquetes o snapshots. El editor y su codec v1/Room v4 permanecen intactos. No hay dependencia de inferencia en Composables ni en el APK, ni estado automático simulado.
+
+Las tareas opcionales prepareSegmentationEvaluation/evaluateSegmentationModel/reportPhase4BVerification y herramientas Java viven en tools/segmentation; generan candidatos y corpus bajo build. La configuración segmentationEvaluationRuntime resuelve únicamente ONNX Runtime Java 1.23.2 para host; nunca se conecta a classpaths de Android o pruebas. Se declara incompatibilidad puntual de estas tareas con configuration cache para capturar sus salidas; caché global y compilaciones normales conservadas. No son módulos ni source sets nuevos.
+
+La futura integración, condicionada al modelo validado, separará adaptador CPU/carga/preprocesamiento, inferencia y máscara suave base inmutable; el renderer existente compondrá esa base con trazos/restauración, capas y transformaciones sin reinferir. Se propone codec v2 compatible con v1 y referencias por hash, no implementado por anticipado. Detalle de cancelación/revisiones/confirmaciones y criterios pendientes en el informe.
+
+## Fase 4A — Editor estático no destructivo (registro aprobado, anterior a 4B)
+
+Registro de 4A: editor manual implementado y secuencia completa correcta con 116 JVM; segmentación automática pendiente. El NewApi detectado entonces se corrigió en 4B; prevalece el estado inicial de este documento. Fase 5 no autorizada. El texto posterior registra fases anteriores; el incidente SAF de 3E sigue pendiente de dispositivo.
 
 EditorProject/EditRecipe usan coordenadas normalizadas del original orientado y operaciones persistibles: recorte, giro/volteo/tamaño, trazos de alfa, texto/emojis y borde. EditGeometry convierte origen ↔ salida/viewport; el zoom no altera el documento. El orden global transforma imagen, máscaras y capas coherentemente. EditHistory limita a 40 recetas de sesión sin Bitmaps y agrupa gestos al soltarlos; el historial no se restaura, sí el último estado persistido.
 

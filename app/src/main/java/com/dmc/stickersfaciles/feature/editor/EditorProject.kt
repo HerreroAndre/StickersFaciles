@@ -17,9 +17,11 @@ data class EditLayer(
 data class EditRecipe(
     val crop: EditCrop = EditCrop(), val angle: Float = 0f, val flipX: Boolean = false, val flipY: Boolean = false,
     val width: Int = 1024, val height: Int = 1024, val strokes: List<MaskStroke> = emptyList(),
-    val layers: List<EditLayer> = emptyList(), val border: Float = 0f, val borderColor: Int = -1
+    val layers: List<EditLayer> = emptyList(), val border: Float = 0f, val borderColor: Int = -1,
+    val mask: EditMaskRef? = null
 ) {
     fun validate() {
+        mask?.validate()
         require(crop.valid() && angle.isFinite() && angle in -360f..360f)
         require(width in 16..4096 && height in 16..4096 && width.toLong() * height <= MAX_PIXELS)
         require(border.isFinite() && border in 0f..0.08f && layers.size <= 32 && strokes.size <= 512)

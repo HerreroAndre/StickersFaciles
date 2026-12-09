@@ -31,6 +31,27 @@ class DraftFiles(private val root: File) {
             return digest.digest().joinToString("") { "%02x".format(it) }
         } catch (e: Exception) { throw e } // Keep interrupted bytes for conservative recovery, never expose as a draft.
     }
+    @Synchronized fun saveMask(id: String, mask: SoftMask): EditMaskRef {
+        check(original(id).isFile)
+        val bytes = mask.encode()
+        val ref = EditMaskRef(SoftMask.hash(bytes), mask.width, mask.height)
+        val dir = File(directory(id), "masks").apply { check(isDirectory || mkdirs()) }
+        val target = File(dir, ref.hash + ".bin")
+        if (!target.exists()) {
+            val temp = File.createTempFile("mask-", ".part", dir)
+            FileOutputStream(temp).use { it.write(bytes); it.fd.sync() }
+            move(temp, target)
+        }
+        readMask(id, ref)
+        return ref
+    }
+    fun readMask(id: String, ref: EditMaskRef): SoftMask {
+        ref.validate()
+        val file = File(File(directory(id), "masks"), ref.hash + ".bin")
+        require(file.length() in 17..1_048_592)
+        val bytes = file.readBytes(); require(SoftMask.hash(bytes) == ref.hash)
+        return SoftMask.decode(bytes).also { require(it.width == ref.width && it.height == ref.height) }
+    }
     fun verify(project: EditorProject) {
         val file = original(project.id); require(file.isFile)
         val digest = MessageDigest.getInstance("SHA-256")
@@ -43,11 +64,12 @@ class DraftFiles(private val root: File) {
     @Synchronized fun save(project: EditorProject) {
         project.validate()
         val dir = directory(project.id); check(original(project.id).isFile)
+        project.recipe.mask?.let { readMask(project.id, it) }
         val bytes = DraftCodec.encode(project)
         val current = File(dir, "state.bin")
         val previous = File(dir, "previous.bin")
         // Only a verified previous recipe may become the fallback.
-        if (current.isFile && current.length() in 1..8_388_608 && runCatching { DraftCodec.decode(current.readBytes()).id == project.id }.getOrDefault(false)) {
+        if (current.isFile && current.length() in 1..8_388_608 && runCatching { val old = DraftCodec.decode(current.readBytes()); old.recipe.mask?.let { readMask(old.id, it) }; old.id == project.id }.getOrDefault(false)) {
             val backup = File(dir, "previous.part")
             FileOutputStream(backup).use { out -> current.inputStream().use { it.copyTo(out) }; out.fd.sync() }
             move(backup, previous)
@@ -63,6 +85,7 @@ class DraftFiles(private val root: File) {
             try {
                 require(file.length() in 1..8_388_608)
                 val p = DraftCodec.decode(file.readBytes()); require(p.id == id); verify(p)
+                p.recipe.mask?.let { readMask(id, it) }
                 return p to (index != 0)
             } catch (_: Exception) { /* Try only the known fallback, never guess a project from loose bytes. */ }
         }
@@ -85,7 +108,7 @@ class DraftFiles(private val root: File) {
     }
 }
 object DraftCodec {
-    private const val VERSION = 1
+    private const val VERSION = 2
     fun encode(project: EditorProject): ByteArray {
         project.validate()
         val bytes = ByteArrayOutputStream()
@@ -110,16 +133,21 @@ object DraftCodec {
                 o.writeFloat(l.outline); o.writeInt(l.outlineColor)
             }
         }
+        if (project.recipe.mask != null) DataOutputStream(bytes).use { o ->
+            val ref = project.recipe.mask
+            o.writeBoolean(true); o.writeUTF(ref.hash); o.writeInt(ref.width); o.writeInt(ref.height)
+        }
         val payload = bytes.toByteArray(); require(payload.size <= 8_000_000)
         return ByteArrayOutputStream().also { result -> DataOutputStream(result).use { out ->
-            out.writeInt(0x53464544); out.writeInt(VERSION); out.writeInt(payload.size); out.write(payload)
+            out.writeInt(0x53464544); out.writeInt(if (project.recipe.mask == null) 1 else VERSION); out.writeInt(payload.size); out.write(payload)
             out.write(MessageDigest.getInstance("SHA-256").digest(payload))
         } }.toByteArray()
     }
     fun decode(bytes: ByteArray): EditorProject {
         require(bytes.size <= 8_388_608)
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        require(input.readInt() == 0x53464544 && input.readInt() == VERSION)
+        require(input.readInt() == 0x53464544)
+        val version = input.readInt(); require(version in 1..VERSION)
         val size = input.readInt(); require(size in 1..8_000_000 && input.available() == size + 32)
         val payload = ByteArray(size).also(input::readFully)
         val digest = ByteArray(32).also(input::readFully)
@@ -144,8 +172,12 @@ object DraftCodec {
             EditLayer(lid, LayerKind.entries[kind], i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat(),
                 i.readInt(), i.readBoolean(), i.readInt(), i.readInt(), i.readFloat(), i.readInt())
         }
+        val mask = if (version == 2) {
+            require(i.available() > 0)
+            if (i.readBoolean()) EditMaskRef(i.readUTF(), i.readInt(), i.readInt()) else null
+        } else null
         require(i.available() == 0)
         return EditorProject(id, name, hash, sw, sh, mime, created, modified, revision,
-            EditRecipe(crop, angle, fx, fy, w, h, strokes, layers, border, color)).also { it.validate() }
+            EditRecipe(crop, angle, fx, fy, w, h, strokes, layers, border, color, mask)).also { it.validate() }
     }
 }

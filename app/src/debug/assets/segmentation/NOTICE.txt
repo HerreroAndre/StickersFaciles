@@ -1,0 +1,13 @@
+Experimental debug-only background segmentation
+U2NETP / U-2-Net, Xuebin Qin et al., https://github.com/xuebinqin/U-2-Net
+Code and trained models: Apache License 2.0, author clarification https://github.com/xuebinqin/U-2-Net/issues/208
+Converted TFLite artifact: https://huggingface.co/wasi-master/u2netp-tflite
+Publisher reports conversion via onnx2tf from abhimanyu666/u2nettflite.
+Artifact SHA-256: 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+Size: 4575464 bytes. No conversion was performed by Stickers Faciles.
+Upstream training dataset terms remain distinct from the Apache model license.
+Numerical parity and Android subject quality are pending physical validation.
+Apache License full text is packaged as LICENSE-U2NETP.txt beside the generated model.
+LiteRT 2.1.0, Google AI Edge, Apache License 2.0:
+https://github.com/google-ai-edge/LiteRT
+No images leave the device. No runtime download or account is used.

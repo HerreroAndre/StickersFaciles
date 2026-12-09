@@ -88,4 +88,5 @@
     <string name="edit_edit">Editar como copia</string>
     <string name="edit_static_ready">Crea desde PNG, JPEG o WebP estático; conserva el original y recupera tu borrador.</string>
     <string name="edit_fit">Ajustar vista</string>
+    <string name="edit_mask_reset_confirm">Se restablecerá el fondo original y se retirarán los retoques de la máscara. Podrás deshacer este cambio.</string>
 </resources>

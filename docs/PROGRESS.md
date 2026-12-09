@@ -1,6 +1,42 @@
 # Progreso del proyecto
 
-Actualizado: 2026-12-08 (America/Buenos_Aires).
+Actualizado: 2026-12-09 (America/Buenos_Aires).
+
+## Fase 4B — Experimento Android debug preparado para el usuario
+
+Autorización nueva: no insistir con ONNX/Windows; implementar U2NETP + LiteRT CPU únicamente debug para validación física del usuario. Rama feature/phase-4 comprobada; cambios previos de Lint conservados. No se modifica WhatsApp ni se resuelve el SAF 3E.
+
+Implementado: Fondo → Eliminar automáticamente · experimental, confirmación, carga/inferencia CPU fuera de main, indicador/cancelación, comparación original/resultado, Aplicar/Cancelar, máscara base suave, retoque con borrador/restaurador, deshacer/rehacer y persistencia no destructiva. El modelo solo se solicita explícitamente, nunca al guardar/recomponer. Cancelados y resultados de otro ID/revisión se descartan. El original y resolución local se conservan.
+
+Modelo TFLite U2NETP de wasi-master con Apache-2.0 declarado y aclaración de licencia de pesos del autor; hash fijado 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58, 4.575.464 bytes. Inspección FlatBuffer local: esquema 3, float32 NHWC 1×320×320×3, siete salidas 1×320×320×1, firma serving_default/salida fusionada 1959, sin custom/Flex. Paridad de conversión no reproducida. Procedencia/avisos/evidencia detallados en PHASE_4B_VALIDATION.md.
+
+LiteRT 2.1.0 CPU empaquetado mediante debugImplementation, sin Play services ni descarga instalada. 2.3.0 falló por metadatos Kotlin 2.4; 2.1.0 compila con Kotlin existente, sin ignorar checks ni actualizar otras dependencias. AAR beta, solo experimento. APK debug arm64-v8a/x86_64; 32 bits sin garantía. Release excluye modelo, runtime e interfaz experimental y conserva el lector/renderizador genérico de borradores.
+
+DraftFiles/codec v2 para máscara por SHA-256, lector v1 compatible, recursos atómicos/checksummed y respaldo validado. Recetas sin máscara siguen v1; no se garantiza que APK antiguos lean v2. Room v4, sin migración. Recursos cancelados pueden quedar privados sin referencia; no hay purgas.
+
+Verificación MCP completa correcta: debug/release, 132 JVM aprobadas (116 previas + 16), 0 fallidas/omitidas; instrumentadas compiladas sin ejecutar; aislamiento release ampliado correcto; Lint 0 errores/102 advertencias revisadas sin ocultarlas. Evidencias en tools/segmentation/debug-model-evidence.txt y android-experiment-final-verification.txt. APK debug 64.253.158 bytes (+24.573.218 frente al anterior), release 5.550.874 bytes sin ML; tamaños de archivo, no memoria.
+
+No se ejecutó inferencia Android ni se midió calidad/rendimiento real. Diagnóstico debug StickerSegmentation registra tiempos/etapas/formas y deltas de memoria de proceso sin URI/imágenes/nombres. Prueba puntual modo avión/persona/animal/objeto/ilustración, cancelación, retoques y recuperación preparada para el usuario. Corpus previo sigue sin inferirse ni empaquetarse. No se inicia emulador, instala app ni ejecutan pruebas manuales/visuales/instrumentadas. Sin cambios Windows, .gitignore, commits, merges o push.
+
+**4B no completa definitivamente:** pendiente validación física y aprobación del usuario, antes de adoptar el modelo en release. Fase 5 no iniciada. Informe y guía: [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md). Los apartados siguientes son registros históricos; sus afirmaciones de ausencia de modelo describen el APK anterior.
+
+## Fase 4B — Lint corregido; adopción de segmentación bloqueada por validación
+
+Fase 4A manual revisada y aprobada; 4B autorizada exclusivamente. Rama feature/phase-4 comprobada y árbol limpio al comenzar. Se actualizó AGENTS.md; no se inicia Fase 5 ni se modifica importación/vinculación WhatsApp. Incidente SAF 3E pendiente.
+
+StaticExportConverter protege las referencias WEBP_LOSSLESS/LOSSY dentro de SDK_INT >= 30, conservando API 29, orden/calidades, perfil, tamaños y originales. Nueva prueba instrumentada por SDK/formatos/icono compilada, sin ejecutarse.
+
+U2NETP fue la primera candidata. La aclaración del autor en U-2-Net #208 incluye los modelos publicados bajo la licencia del repositorio, con advertencia sobre datasets; no se confunde con MIT del conversor. Se verificaron localmente dos candidatos, solo en build: LiteRT 4.575.464 bytes SHA-256 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58; ONNX 4.574.861 bytes SHA-256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8. La equivalencia de conversión y los operadores/tensores funcionales siguen sin validar.
+
+Corpus piloto real: 16 casos derivados de cuatro fotografías independientes con créditos/licencias y hashes registrados; incluye persona, gato, objetos, poco contraste y alfa previo. No son 16 sujetos independientes ni certifican calidad general. El acceso GitLab a eagle devolvió 403; se sustituyó por camera con licencia/hash propios.
+
+Preparación por Gradle correcta. Instalación CLI LiteRT y lanzamiento Java por terminal MCP expiraron sin resultado confirmado; no se presentan como funcionales. Evaluador real CPU de ONNX Runtime Java 1.23.2 en configuración solo host (sin dependencias Android): dos intentos fallaron inicializando onnxruntime.dll antes de crear sesión. El acceso nativo explícito de Java 25 resolvió su advertencia, pero no el error. **No hubo ninguna inferencia completada, máscara obtenida ni métricas de calidad/latencia/memoria.**
+
+Secuencia obligatoria completa MCP correcta: :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation :app:lintDebug --console=plain. **116 passed, 0 skipped, 0 failed; Lint 0 errores y 98 advertencias.** Revisadas categorías restantes sin limpieza general ni actualizaciones arbitrarias. Debug/release/aislamiento correctos; instrumentadas solo compiladas. APK debug 39.679.940 bytes y release 5.533.966 bytes, sin modelos ni entradas de runtimes ML; no se conoce delta total frente a 4A.
+
+Sin modelo/runtime Android adoptado, sin UI simulada, cambios de máscaras, formato de borrador o migración. Editor manual, DraftFiles v1 y Room v4 intactos. Nuevas herramientas y evidencia en tools/segmentation; evaluación opcional fuera del pipeline por defecto, sin source sets nuevos. .gitignore sin cambios; corpus y pesos solo bajo build. Sin emuladores, instalaciones Android, pruebas físicas, exportaciones, commits/merges/push o cambios del sistema operativo.
+
+Informe completo: [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md). 4B **no completa**: falta verificar inferencia y conversión/licencia del artefacto final, calidad, integración de máscaras/historial/borradores y primera ejecución Android offline. Requiere decisión sobre resolver evaluación host o evaluación puntual física, sin avanzar a Fase 5.
 
 ## Fase 4 — Editor estático manual implementado; segmentación automática pendiente
 

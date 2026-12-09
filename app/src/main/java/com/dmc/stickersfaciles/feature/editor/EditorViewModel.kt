@@ -114,5 +114,18 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         val id = disk.withLock { repository.save(p, name, favorite, tags, packs) }
         _state.update { it.copy(savedId = id, busy = false) }; onSaved(id)
     }
+    fun originalForTool(id: String) = repository.drafts.original(id)
+    suspend fun maskPreview(project: EditorProject, mask: SoftMask): Pair<EditMaskRef, Bitmap> {
+        val ref = withContext(Dispatchers.IO) { repository.drafts.saveMask(project.id, mask) }
+        return ref to repository.preview(project.copy(recipe = project.recipe.copy(mask = ref, strokes = emptyList())))
+    }
+    suspend fun originalPreview(project: EditorProject) =
+        repository.preview(project.copy(recipe = project.recipe.copy(mask = null, strokes = emptyList())))
+    fun acceptMask(id: String, revision: Long, ref: EditMaskRef): Boolean {
+        val project = state.value.project ?: return false
+        if (state.value.busy || project.id != id || project.revision != revision) return false
+        change(project.recipe.copy(mask = ref, strokes = emptyList()))
+        return state.value.project?.recipe?.mask == ref
+    }
     fun cancel() { work?.cancel() }
 }

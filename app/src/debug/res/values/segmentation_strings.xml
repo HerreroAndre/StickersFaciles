@@ -1,0 +1,12 @@
+<resources>
+    <string name="seg_open">Eliminar automáticamente · experimental</string>
+    <string name="seg_title">Fondo automático · debug</string>
+    <string name="seg_confirm">Se sustituirá la máscara y sus retoques. Podrás deshacer el cambio después de aplicarlo. El original se conserva.</string>
+    <string name="seg_processing">Procesando en este dispositivo…</string>
+    <string name="seg_failed">No se pudo generar la máscara. Puedes reintentar o continuar con las herramientas manuales. Consulta Logcat: StickerSegmentation.</string>
+    <string name="seg_original">Comparar con fondo original</string>
+    <string name="seg_preview">Vista previa de la máscara automática</string>
+    <string name="seg_info">Modelo local U2NETP. Resultado experimental: revisa bordes y retoca antes de guardar.</string>
+    <string name="seg_start">Procesar imagen</string>
+    <string name="seg_diagnostics">Diagnóstico técnico</string>
+</resources>

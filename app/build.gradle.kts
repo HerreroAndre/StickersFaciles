@@ -1,4 +1,7 @@
 import java.util.zip.ZipFile
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.ksp)
@@ -38,6 +41,7 @@ android {
         compose = true
     }
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -57,7 +61,9 @@ tasks.register("verifyReleasePocIsolation") {
             "com/dmc/stickersfaciles/feature/whatsapp/lab/",
             "com.dmc.stickersfaciles.feature.whatsapp.lab.",
             ".poc.stickers", ".permission.POC_WRITE", "lab_",
-            "WhatsAppLabActivity", "PocStickerProvider"
+            "WhatsAppLabActivity", "PocStickerProvider",
+            "com/dmc/stickersfaciles/feature/editor/experimental/",
+            "com/google/ai/edge/litert/", "seg_open", "StickerSegmentation"
         )
         apks.forEach { apk ->
             val process = ProcessBuilder(aapt2File.get().executable.get().asFile.absolutePath, "dump", "xmltree", apk.absolutePath, "--file", "AndroidManifest.xml")
@@ -75,6 +81,11 @@ tasks.register("verifyReleasePocIsolation") {
             check(provider.lineSequence().any { it.contains(":grantUriPermissions(") && it.trim().endsWith("=false") }) { "Production provider must not grant URIs" }
             check(!manifest.contains("QUERY_ALL_PACKAGES"))
             ZipFile(apk).use { zip ->
+                check(zip.entries().asSequence().none {
+                    it.name.endsWith(".tflite") || it.name.endsWith(".onnx") ||
+                        it.name.contains("litert", true) || it.name.contains("tensorflowlite", true) ||
+                        it.name.startsWith("assets/segmentation/")
+                }) { "Segmentation model/runtime leaked into release" }
                 zip.entries().asSequence().filter {
                     it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
                 }.forEach { entry ->
@@ -91,7 +102,162 @@ tasks.register("verifyReleasePocIsolation") {
     }
 }
 
+// Explicit report: never resolves or executes the desktop ONNX evaluation.
+tasks.register("reportDebugSegmentationVerification") {
+    notCompatibleWithConfigurationCache("Explicit artifact evidence report.")
+    val generated = layout.buildDirectory.get().asFile
+    val evidence = rootProject.file("tools/segmentation/android-experiment-final-verification.txt")
+    doLast {
+        val lines = mutableListOf("runtime=LiteRT 2.1.0 bundled CPU debug-only", "android.inference=NOT_EXECUTED; physical validation pending")
+        for (variant in listOf("debug", "release")) {
+            val apks = generated.resolve("outputs/apk/" + variant).listFiles().orEmpty().filter { it.extension == "apk" }
+            check(apks.isNotEmpty())
+            apks.forEach { apk ->
+                lines += "APK " + variant + " bytes=" + apk.length()
+                ZipFile(apk).use { zip ->
+                    val model = zip.getEntry("assets/segmentation/u2netp.tflite")
+                    if (variant == "debug") {
+                        check(model != null)
+                        val bytes = zip.getInputStream(model).use { it.readBytes() }
+                        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+                        check(hash == "558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58")
+                        lines += "PACKAGED_MODEL bytes=" + model.size + " compressedBytes=" + model.compressedSize + " sha256=" + hash
+                    } else check(model == null)
+                    zip.entries().asSequence().filter {
+                        it.name.startsWith("lib/") && (it.name.contains("LiteRt", true) || it.name.contains("tensorflowlite", true))
+                    }.forEach { lines += "NATIVE " + variant + " " + it.name + " bytes=" + it.size + " compressedBytes=" + it.compressedSize }
+                }
+            }
+        }
+        val tests = generated.resolve("test-results/testDebugUnitTest").listFiles().orEmpty().filter { it.extension == "xml" }
+        fun total(attribute: String) = tests.sumOf { file ->
+            Regex(attribute + "=" + '"' + "([0-9]+)" + '"').find(file.readText())?.groupValues?.get(1)?.toInt() ?: 0
+        }
+        lines += "JVM tests=" + total("tests") + " failures=" + total("failures") + " errors=" + total("errors") + " skipped=" + total("skipped")
+        val lint = generated.resolve("intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt").readText()
+        lines += "LINT " + Regex("[0-9]+ errors?, [0-9]+ warnings?").findAll(lint).lastOrNull()?.value
+        lines += "EDITOR_OR_DEPENDENCY_WARNINGS"
+        lines += lint.lineSequence().filter { it.contains("Warning:") && (
+            it.contains("editor", true) || it.contains("segmentation", true) || it.contains("litert", true) ||
+                it.contains("build.gradle")) }.toList()
+        val text = lines.joinToString("\n") + "\n"
+        check(!evidence.exists() || evidence.readText() == text) { "Preserve previous evidence" }
+        evidence.writeText(text)
+        logger.lifecycle(text)
+    }
+}
+
+// Explicit evaluation only: generated candidates/corpus stay in build, never release assets.
+tasks.register<JavaExec>("prepareSegmentationEvaluation") {
+    notCompatibleWithConfigurationCache("Explicit host evaluation captures process output; never runs during app builds.")
+    group = "verification"
+    description = "Verify a candidate model hash and prepare the licensed Phase 4B corpus; no model adoption."
+    workingDir(rootProject.projectDir)
+    mainClass.set(rootProject.file("tools/segmentation/PrepareEvaluation.java").absolutePath)
+    val evaluationOutput = ByteArrayOutputStream()
+    standardOutput = evaluationOutput
+    errorOutput = evaluationOutput
+    isIgnoreExitValue = true
+    doLast {
+        val message = evaluationOutput.toString(Charsets.UTF_8)
+        val log = layout.buildDirectory.file("phase4b-evaluation/preparation.log").get().asFile
+        log.parentFile.mkdirs()
+        log.writeText(message)
+        logger.lifecycle(message)
+        check(executionResult.get().exitValue == 0) { message.takeLast(12000) }
+    }
+}
+
+// Desktop-only evaluation dependency; it is not on any Android runtime/test classpath.
+val segmentationEvaluationRuntime = configurations.create("segmentationEvaluationRuntime") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+dependencies { add(segmentationEvaluationRuntime.name, "com.microsoft.onnxruntime:onnxruntime:1.23.2") }
+tasks.register<JavaExec>("evaluateSegmentationModel") {
+    notCompatibleWithConfigurationCache("Explicit CPU host gate captures native evaluation output.")
+    group = "verification"
+    dependsOn("prepareSegmentationEvaluation")
+    workingDir(rootProject.projectDir)
+    classpath = segmentationEvaluationRuntime
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    mainClass.set(rootProject.file("tools/segmentation/RunOnnxEvaluation.java").absolutePath)
+    val evaluationOutput = ByteArrayOutputStream()
+    standardOutput = evaluationOutput
+    errorOutput = evaluationOutput
+    isIgnoreExitValue = true
+    doLast {
+        val message = evaluationOutput.toString(Charsets.UTF_8)
+        logger.lifecycle(message)
+        check(executionResult.get().exitValue == 0) { message.takeLast(12000) }
+    }
+}
+
+// Read only generated outputs; emit a reviewable text record without a corpus or model in Git.
+tasks.register("reportPhase4BVerification") {
+    notCompatibleWithConfigurationCache("Explicit report of current build/evaluation outputs.")
+    group = "verification"
+    val generated = layout.buildDirectory.get().asFile
+    val evidence = rootProject.file("tools/segmentation/verification-evidence.txt")
+    doLast {
+        check(!evidence.exists()) { "Preserve existing evidence; archive it explicitly before another report." }
+        fun sha(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        val lint = generated.resolve("intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt").readText()
+        val summary = Regex("[0-9]+ errors?, [0-9]+ warnings?").findAll(lint).lastOrNull()?.value
+            ?: error("Lint summary missing")
+        val issues = Regex("Warning:[^\\n]*\\[([A-Za-z0-9_]+)]").findAll(lint).groupingBy { it.groupValues[1] }.eachCount()
+        val lines = mutableListOf("host.os=" + System.getProperty("os.name"), "host.arch=" + System.getProperty("os.arch"),
+            "host.java=" + System.getProperty("java.version"), "lint=" + summary, "lint.warning_types=" + issues)
+        segmentationEvaluationRuntime.files.forEach { lines += "HOST_ONLY " + it.name + " bytes=" + it.length() + " sha256=" + sha(it) }
+        listOf("u2netp.tflite", "u2netp.onnx").forEach { name ->
+            val f = generated.resolve("phase4b-evaluation/candidate/" + name)
+            if (f.isFile) lines += "CANDIDATE " + name + " bytes=" + f.length() + " sha256=" + sha(f)
+        }
+        lines += "corpus.manifest=" + generated.resolve("phase4b-evaluation/corpus.tsv").readLines().size + " lines including header"
+        for (variant in listOf("debug", "release")) {
+            val apks = generated.resolve("outputs/apk/" + variant).listFiles().orEmpty().filter { it.extension == "apk" }
+            check(apks.isNotEmpty()) { "Missing APK " + variant }
+            apks.forEach { apk ->
+                val entries = ZipFile(apk).use { zip -> zip.entries().asSequence().map { it.name }.filter {
+                    it.endsWith(".tflite") || it.endsWith(".onnx") || it.contains("onnxruntime", true) || it.contains("litert", true)
+                }.toList() }
+                lines += "APK " + variant + " bytes=" + apk.length() + " sha256=" + sha(apk) + " ml_entries=" + entries
+            }
+        }
+        val inference = generated.resolve("phase4b-evaluation/inference.properties")
+        lines += if (inference.isFile) "INFERENCE_RECORD=" + inference.readText()
+            else "INFERENCE=NO_SUCCESS_RECORDED; inspect the evaluation task failure; no verified tensor outputs"
+        evidence.writeText(lines.joinToString("\n") + "\n")
+        logger.lifecycle(lines.joinToString("\n"))
+    }
+}
+
+abstract class DebugSegmentationAssets : DefaultTask() {
+    @get:InputFile abstract val preparer: org.gradle.api.file.RegularFileProperty
+    @get:OutputDirectory abstract val outputDirectory: org.gradle.api.file.DirectoryProperty
+    @get:Internal abstract val projectRoot: org.gradle.api.file.DirectoryProperty
+    @get:javax.inject.Inject abstract val processes: org.gradle.process.ExecOperations
+    @TaskAction fun prepare() {
+        val captured = ByteArrayOutputStream()
+        val result = processes.exec {
+            commandLine(File(System.getProperty("java.home"), "bin/java"), preparer.get().asFile)
+            workingDir(projectRoot.get().asFile)
+            standardOutput = captured; errorOutput = captured; isIgnoreExitValue = true
+        }
+        check(result.exitValue == 0) { captured.toString(Charsets.UTF_8).takeLast(12000) }
+    }
+}
+val prepareDebugSegmentationAssets = tasks.register<DebugSegmentationAssets>("prepareDebugSegmentationAssets") {
+    preparer.set(rootProject.layout.projectDirectory.file("tools/segmentation/PrepareDebugModel.java"))
+    projectRoot.set(rootProject.layout.projectDirectory)
+    outputDirectory.set(layout.buildDirectory.dir("generated/debugSegmentationAssets"))
+}
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareDebugSegmentationAssets) { it.outputDirectory }
+}
+
 dependencies {
+    debugImplementation("com.google.ai.edge.litert:litert:2.1.0")
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

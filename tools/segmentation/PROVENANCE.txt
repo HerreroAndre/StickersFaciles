@@ -1,0 +1,41 @@
+Phase 4B evaluation only — 2026-12-08
+No model or ML runtime has been adopted in the Android application.
+
+U2NETP upstream:
+https://github.com/xuebinqin/U-2-Net
+Code license: Apache-2.0, copyright Xuebin Qin and contributors.
+The owner's statement about released model licenses:
+https://github.com/xuebinqin/U-2-Net/issues/208
+That statement also asks users to check dataset terms; it does not certify third-party conversions.
+
+LiteRT candidate (publisher's conversion, not an official U-2-Net checkpoint):
+https://huggingface.co/wasi-master/u2netp-tflite
+Expected and locally verified size: 4575464 bytes
+SHA-256: 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+Original converter cited by that publisher: abhimanyu666/u2nettflite (not accessible during this evaluation).
+No numerical parity or operator/runtime validity has been verified here.
+
+ONNX candidate, release v0.0.0:
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Reference loader and checksum:
+https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py
+Locally verified size: 4574861 bytes
+SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+rembg's MIT code license is not a replacement for the upstream weight license.
+
+Host-only runtime: com.microsoft.onnxruntime:onnxruntime:1.23.2, Microsoft Corporation.
+License: https://github.com/microsoft/onnxruntime/blob/v1.23.2/LICENSE (MIT).
+Its Java/native JAR is resolved in a separate evaluation configuration, never an Android classpath.
+Loading the native DLL failed before any model session or inference.
+
+Corpus: sixteen cases derived from four independent photographs, not sixteen independent subjects.
+Per-image upstream licenses/credits: scikit-image v0.25.2 data/_fetchers.py and data/_registry.py.
+astronaut: NASA/Eileen Collins portrait, public domain.
+chelsea: Stefan van der Walt, CC0.
+coffee: Rachel Michetti, CC0.
+camera (the newer replacement image): Lav Varshney, CC0.
+Generated derivatives: reduced contrast, prior alpha, meme text and posterization.
+This pilot does not establish general segmentation quality, and posterization is not a substitute for a diverse illustration corpus.
+Sources, images, model files and tensor inputs stay in app/build/phase4b-evaluation.
+No corpus or model binaries are committed or packaged. No images are uploaded for processing.
+Full local report: docs/PHASE_4B_VALIDATION.md.

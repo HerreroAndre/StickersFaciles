@@ -1,0 +1,12 @@
+host.os=Windows 10
+host.arch=amd64
+host.java=25.0.4.1
+lint=0 errors, 98 warnings
+lint.warning_types={RedundantLabel=1, GradleDependency=11, NewerVersionAvailable=3, PluralsCandidate=23, UnusedResources=40, UseKtx=19}
+HOST_ONLY onnxruntime-1.23.2.jar bytes=75255976 sha256=e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38
+CANDIDATE u2netp.tflite bytes=4575464 sha256=558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+CANDIDATE u2netp.onnx bytes=4574861 sha256=309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+corpus.manifest=17 lines including header
+APK debug bytes=39679940 sha256=75db02098f9356709e9572f2e5d8be6b53b41f72db9bc804ab9d2099cdf01d80 ml_entries=[]
+APK release bytes=5533966 sha256=bb65b095823bbd5b7c579e26d9b999b5fa441ee816cc47da2bfa4763d64b6810 ml_entries=[]
+INFERENCE=FAILED_DURING_NATIVE_RUNTIME_INITIALIZATION; no tensor outputs or quality metrics

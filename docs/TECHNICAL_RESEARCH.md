@@ -1,5 +1,27 @@
 # Investigación técnica — Fase 0
 
+## Actualización 4B experimental Android (2026-12-09, estado vigente)
+
+Autorizado probar U2NETP directamente en Android debug sin resolver la DLL del host. El artefacto Apache-2.0 de [wasi-master/u2netp-tflite](https://huggingface.co/wasi-master/u2netp-tflite) se fija por SHA-256 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58 y tamaño 4.575.464 bytes. Declaración de pesos del [propietario #208](https://github.com/xuebinqin/U-2-Net/issues/208) y avisos de datasets conservados; no se reprodujo la conversión ni su paridad.
+
+Inspección FlatBuffer ejecutada: TFL3/schema3, float32 entrada NHWC [1,320,320,3], siete salidas [1,320,320,1], serving_default/salida fusionada 1959, sin custom/Flex; ADD, LOGISTIC, MAX_POOL_2D, RESIZE_BILINEAR, CONCATENATION, TRANSPOSE y CONV_2D. Runtime valida también tipos/formas antes de inferir y ejecuta por nombres, pues salida 1959 ocupa índice 3 del subgrafo, no 0.
+
+Se adopta solo experimentalmente [LiteRT 2.1.0](https://github.com/google-ai-edge/LiteRT/releases/tag/v2.1.0) bundled CPU/CompiledModel/debugImplementation (Apache-2.0, release beta). 2.3.0 falló por metadatos Kotlin 2.4; 2.1.0 compila con Kotlin 2.2.10 sin modificar la cadena ni saltar comprobaciones. No se utilizan GPU/Play services/NPU ni descargas instaladas. El AAR empaqueta OpenCL aunque la ejecución seleccionada sea CPU; ABI observadas arm64-v8a/x86_64, 32 bits no garantizados.
+
+Pipeline según preprocesamiento upstream: ImageDecoder orientado/sRGB, cuadrado temporal 320, RGB/máximo por imagen/ImageNet, blanco solo al componer alfa para entrada; salida finita/no degenerada a máscara suave 8-bit. Original/alfa separados, restauración manual, recurso por SHA y codec v2 compatible con v1; no se reinfiere para guardar. Executor serial con dos hilos CPU, liberación por solicitud; cancelar descarta resultados aunque la llamada nativa tarde en terminar.
+
+Verificados empaquetado/compilación y 132 JVM, Lint 0 errores/102 advertencias e aislamiento de ML en release. **No hay inferencia Android ni calidad/latencia/memoria pico medidas.** Logcat debug mide etapas/tiempos/deltas aproximados cuando el usuario ejecute la solicitud; prueba física modo avión y sujetos/cancelación/recuperación preparada. APK debug 64.253.158 bytes frente a 39.679.940 anterior; modelo 4.575.464 y bibliotecas LiteRT/OpenCL 18.007.704 bytes sin comprimir. Release 5.550.874 bytes sin modelo/runtime; diferencia no equivale a medir memoria o tamaño instalado.
+
+Fuentes reconsultadas y detalles de licencia, operadores, artefacto, dependencias, limitaciones, corpus y evidencia en [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md). No se repiten evaluaciones descartadas ni ONNX/Windows. Release definitivo y cierre 4B pendientes de aprobación física; Fase 5 no iniciada. Las secciones siguientes son registros históricos.
+
+## Fase 4B — Evidencia nueva y bloqueo de ejecución (2026-12-08)
+
+La [declaración del propietario U-2-Net #208](https://github.com/xuebinqin/U-2-Net/issues/208) aporta evidencia específica sobre modelos publicados, además de la licencia del código; mantiene su advertencia de datasets. No acredita por sí sola toda conversión de terceros. IS-Net conserva una [consulta específica de pesos sin aclarar](https://github.com/xuebinqin/DIS/issues/150) en las fuentes consultadas.
+
+Se descargaron/verificaron por hash candidatos U2NETP LiteRT y ONNX; no se adoptaron en Android. Se preparó corpus piloto licenciado. La inicialización de ONNX Runtime CPU host falla antes de inferir; la instalación del CLI LiteRT por MCP no se confirmó. No hay segmentación ni métricas verificadas, ni cambio del requisito offline.
+
+Fuentes, tamaños/SHA-256, contratos declarados frente a verificados, licencias, comandos, error nativo y decisión pendiente en [PHASE_4B_VALIDATION.md](PHASE_4B_VALIDATION.md). Se aplicó y verificó únicamente la corrección productiva de Lint; 116 JVM aprobadas y Lint 0 errores/98 advertencias. Sin modelos/runtime en APK.
+
 ## Actualización Fase 4 — Segmentación local (2026-12-08)
 
 Se investigaron las [opciones oficiales de Subject Segmentation](https://developers.google.com/ml-kit/vision/subject-segmentation/android), [Selfie Segmentation](https://developers.google.com/ml-kit/vision/selfie-segmentation/android), [U²-Net](https://github.com/xuebinqin/U-2-Net), [IS-Net/DIS](https://github.com/xuebinqin/DIS), [LiteRT Android](https://developers.google.com/edge/litert/android) y la [licencia RMBG-2.0](https://huggingface.co/briaai/RMBG-2.0). Consulta documental: 2026-12-08.

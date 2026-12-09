@@ -45,6 +45,19 @@ class EditorRenderingTest {
         try { assertEquals(Color.RED, restored.getPixel(64, 64)); assertEquals(0, Color.alpha(restored.getPixel(0, 0))) }
         finally { restored.recycle() }
     }
+    @Test fun automaticBaseMaskCanBeRestoredWithoutChangingOriginalAlpha() = runBlocking {
+        val before = source.readBytes()
+        val ref = EditMaskRef("a".repeat(64), 2, 2)
+        val renderer = EditorRenderer { _, requested -> assertEquals(ref, requested); SoftMask(2, 2, ByteArray(4)) }
+        val recipe = project.recipe.copy(mask = ref)
+        val hidden = renderer.render(source, project.copy(recipe = recipe), false)
+        try { assertEquals(0, Color.alpha(hidden.getPixel(64, 64))) } finally { hidden.recycle() }
+        val restored = renderer.render(source, project.copy(recipe = recipe.copy(strokes =
+            listOf(MaskStroke(true, .2f, 0f, listOf(EditPoint(.5f, .5f)))))), false)
+        try { assertEquals(Color.RED, restored.getPixel(64, 64)); assertEquals(0, Color.alpha(restored.getPixel(0, 0))) }
+        finally { restored.recycle() }
+        assertArrayEquals(before, source.readBytes())
+    }
     @Test fun borderTracksAlphaAndReservesTransparentOuterMargin() = runBlocking {
         val result = EditorRenderer().render(source, project.copy(recipe = project.recipe.copy(border = .04f, borderColor = Color.BLUE)), false)
         try {

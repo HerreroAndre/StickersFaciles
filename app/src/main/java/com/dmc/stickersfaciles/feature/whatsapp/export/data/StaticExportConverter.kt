@@ -102,8 +102,10 @@ class StaticExportConverter(private val encode: (Bitmap, Bitmap.CompressFormat, 
                     if (quality == -2 && Build.VERSION.SDK_INT < 30) continue
                     val format = when {
                         icon -> Bitmap.CompressFormat.PNG
-                        quality == -2 -> Bitmap.CompressFormat.WEBP_LOSSLESS
-                        Build.VERSION.SDK_INT >= 30 -> Bitmap.CompressFormat.WEBP_LOSSY
+                        Build.VERSION.SDK_INT >= 30 -> {
+                            if (quality == -2) Bitmap.CompressFormat.WEBP_LOSSLESS
+                            else Bitmap.CompressFormat.WEBP_LOSSY
+                        }
                         else -> Bitmap.CompressFormat.WEBP
                     }
                     FileOutputStream(target).use { out ->

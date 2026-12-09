@@ -1,0 +1,11 @@
+runtime=LiteRT 2.1.0 bundled CPU debug-only
+android.inference=NOT_EXECUTED; physical validation pending
+APK debug bytes=64253158
+PACKAGED_MODEL bytes=4575464 compressedBytes=4575464 sha256=558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+NATIVE debug lib/arm64-v8a/libLiteRtOpenClAccelerator.so bytes=2675520 compressedBytes=2675520
+NATIVE debug lib/x86_64/libLiteRtOpenClAccelerator.so bytes=3308656 compressedBytes=3308656
+NATIVE debug lib/arm64-v8a/libLiteRt.so bytes=5104832 compressedBytes=5104832
+NATIVE debug lib/x86_64/libLiteRt.so bytes=6918696 compressedBytes=6918696
+APK release bytes=5550874
+JVM tests=132 failures=0 errors=0 skipped=0
+LINT 0 errors, 102 warnings

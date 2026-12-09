@@ -50,6 +50,12 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
     onBrush: (Float) -> Unit, onSoftness: (Float) -> Unit, onRestore: (Boolean) -> Unit,
     onSelect: (String?) -> Unit, onChange: (EditRecipe) -> Unit) {
     val r = p.recipe
+    var resetMask by remember { mutableStateOf(false) }
+    if (resetMask) AlertDialog(onDismissRequest = { resetMask = false },
+        title = { Text(stringResource(R.string.edit_reset)) },
+        text = { Text(stringResource(R.string.edit_mask_reset_confirm)) },
+        confirmButton = { TextButton(onClick = { onChange(r.copy(mask = null, strokes = emptyList())); resetMask = false }) { Text(stringResource(R.string.edit_apply)) } },
+        dismissButton = { TextButton(onClick = { resetMask = false }) { Text(stringResource(R.string.cancel)) } })
     val layer = r.layers.firstOrNull { it.id == selected }
     fun update(l: EditLayer) = onChange(r.copy(layers = r.layers.map { if (it.id == l.id) l else it }))
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -110,8 +116,8 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
                 }
                 EditorSlider(R.string.edit_brush, brush, .005f..0.2f, onBrush)
                 EditorSlider(R.string.edit_softness, softness, 0f..1f, onSoftness)
-                TextButton(onClick = { onChange(r.copy(strokes = emptyList())) }) { Text(stringResource(R.string.edit_keep_background)) }
-                Text(stringResource(R.string.edit_auto_pending))
+                TextButton(onClick = { resetMask = true }) { Text(stringResource(R.string.edit_keep_background)) }
+
             }
             4, 5 -> {
                 Button(enabled = r.layers.size < 32, onClick = {

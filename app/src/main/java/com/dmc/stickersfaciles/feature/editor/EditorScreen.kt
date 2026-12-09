@@ -85,6 +85,7 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                     if (apply) vm?.change(rotatedSize(p, p.recipe.copy(crop = crop)))
                     tool = -1; vm?.showCrop(false)
                 }, brush, soft, restore, { brush = it }, { soft = it }, { restore = it }, { selected = it }, { vm?.change(it) })
+                if (tool == 3 && vm != null) EditorBackgroundExtras(vm)
             }
         } else if (!state.busy) Text(stringResource(R.string.edit_no_project))
         }

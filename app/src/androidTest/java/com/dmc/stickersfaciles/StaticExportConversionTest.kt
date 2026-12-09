@@ -96,6 +96,39 @@ class StaticExportConversionTest {
             assertTrue(attempts in 7..8); assertArrayEquals(before,source.readBytes())
         } finally { root.deleteRecursively() }
     }
+    /** Run on API 29 and API 30+ in Phase 6; native codecs are not simulated on the JVM. */
+    @Suppress("DEPRECATION")
+    @Test fun compressionFormatsAndQualityOrderRespectPlatformApi() = runBlocking {
+        val root = temporary()
+        try {
+            val source = File(root, "source.png"); image(source, 100, 50)
+            val before = source.readBytes()
+            val formats = mutableListOf<Bitmap.CompressFormat>()
+            val qualities = mutableListOf<Int>()
+            try {
+                StaticExportConverter { _, format, quality, out ->
+                    formats += format; qualities += quality
+                    out.write(ByteArray(102401)); true
+                }.convert(source, File(root, "out.webp"))
+                fail("Expected size limit")
+            } catch (e: ExportFailure) { assertEquals(ExportIssue.COMPRESSION, e.issue) }
+            val lossyQualities = listOf(100, 95, 90, 85, 80, 75, 70)
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                assertEquals(listOf(100) + lossyQualities, qualities)
+                assertEquals(Bitmap.CompressFormat.WEBP_LOSSLESS, formats.first())
+                assertTrue(formats.drop(1).all { it == Bitmap.CompressFormat.WEBP_LOSSY })
+            } else {
+                assertEquals(lossyQualities, qualities)
+                assertTrue(formats.all { it == Bitmap.CompressFormat.WEBP })
+            }
+            var iconFormat: Bitmap.CompressFormat? = null
+            StaticExportConverter { bitmap, format, quality, out ->
+                iconFormat = format; bitmap.compress(format, quality, out)
+            }.convert(source, File(root, "icon.png"), true)
+            assertEquals(Bitmap.CompressFormat.PNG, iconFormat)
+            assertArrayEquals(before, source.readBytes())
+        } finally { root.deleteRecursively() }
+    }
     @Test fun cancellationDuringEncoderNeverReportsPrepared() = runBlocking {
         val root=temporary()
         try {

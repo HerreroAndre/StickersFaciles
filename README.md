@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 4 autorizada; editor estático manual implementado y verificado automáticamente con 116 pruebas JVM aprobadas.** Eliminación automática pendiente de modelo general empaquetado y validación offline; la fase no se declara cerrada íntegramente. Fase 3E revisada documentalmente; «Usar esta carpeta» sigue pendiente de prueba puntual. Room v4, exportación y laboratorio conservados. Pruebas generales manuales, visuales e instrumentadas aplazadas a Fase 6; Fase 5 no iniciada.
+**Estado: Fase 4A aprobada; Fase 4B experimental Android preparada exclusivamente en debug para validación física del usuario.** U2NETP + LiteRT CPU empaquetados/offline, máscaras no destructivas y borradores compatibles; 132 JVM aprobadas, Lint 0 errores/102 advertencias, debug/release/aislamiento correctos e instrumentadas solo compiladas. La inferencia y calidad Android no han sido comprobadas en dispositivo; 4B no está cerrada ni el modelo adoptado en release. No se necesita resolver ONNX/Windows para esta etapa. Fase 5 no iniciada; incidente SAF 3E pendiente y pruebas generales aplazadas a Fase 6.
 
 ## Funcionalidades implementadas
 
@@ -17,17 +17,17 @@ Aplicación Android personal y de portafolio para organizar una biblioteca local
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-La eliminación automática del editor estático, el editor animado, los stickers sonoros funcionales, ZIP y papelera siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release continúa pendiente; el editor animado, los stickers sonoros funcionales, ZIP y papelera también siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
 
 ## Editor estático
 
 Desde Crear puedes seleccionar una imagen mediante el selector oficial, elegir un estático de Biblioteca o continuar un borrador. Editar como copia también está disponible en el detalle. Solo PNG/JPEG/WebP estáticos, validados por contenido.
 
-Incluye lienzo con transparencia/zoom/desplazamiento, recorte libre/1:1/original, giro/volteo/tamaño, máscara de borrado/restauración, texto/emojis locales, bordes por alfa, capas y deshacer/rehacer. Fondo original conservado por defecto. La eliminación automática se muestra pendiente; no hay modelo ni descarga encubierta.
+Incluye lienzo con transparencia/zoom/desplazamiento, recorte libre/1:1/original, giro/volteo/tamaño, máscara de borrado/restauración, texto/emojis locales, bordes por alfa, capas y deshacer/rehacer. Fondo original conservado por defecto. En debug, Fondo → Eliminar automáticamente · experimental permite procesar, cancelar, comparar, aplicar y retocar. Modelo/runtime locales desde la instalación, sin descarga ni cuenta. En release se conserva el aviso pendiente.
 
 Borradores privados versionados, autoguardado y respaldo recuperable, sin modificar originales. Guardar crea un PNG en Biblioteca como entidad nueva, con nombre/favorito/etiquetas/paquetes; bytes idénticos se deduplican. Guardar y exportar abre el sistema existente y requiere completar un paquete válido, sin publicación automática.
 
-Detalles de arquitectura, límites y verificación en [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). No hay dependencias ni permisos nuevos y Room permanece v4. La secuencia solicitada de debug/JVM/instrumentadas compiladas/release pasa (116 JVM); Lint debug completo conserva un error previo NewApi de StaticExportConverter que requiere corrección específica fuera de este alcance.
+Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Experimento/guía física/diagnóstico: [PHASE_4B_VALIDATION.md](docs/PHASE_4B_VALIDATION.md). Única dependencia Android nueva: LiteRT 2.1.0 solo debug; sin permisos nuevos y Room v4. Borradores leen v1/v2, máscara por hash y respaldo sin destruir originales. CPU fuera de main; llamadas nativas canceladas pueden terminar, pero sus resultados se descartan. APK debug 64.253.158 bytes (arm64-v8a/x86_64; 32 bits sin garantía), release 5.550.874 bytes sin modelo/runtime. La corrección Lint API 29/30 previa se conserva. Para diagnóstico: Android Studio → Logcat → tag:StickerSegmentation. No se han ejecutado pruebas físicas ni inferencia del modelo.
 
 ## Fuentes de WhatsApp y WhatsApp Business
 
