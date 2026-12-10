@@ -1,5 +1,17 @@
 # Progreso del proyecto
 
+## Fase 5A — Implementación recuperada y verificación automática completa (2026-12-09)
+
+Autorizada exclusivamente Fase 5A en feature/phase-5. El prompt original se recuperó y contrastó con el código; motor GIF/MP4/WebP, modelo temporal, pipeline, perfil animado separado, POC debug, fixtures y pruebas ya existían. No se reinició el desarrollo ni se descartaron cambios. No había documento 5A ni compilación activa; PROGRESS aún describía 4B.
+
+Se detectó LibraryDao_Impl.kt generado con bytes nulos y se regeneró correctamente con kspDebugKotlin --rerun-tasks, sin cambiar Room v4 ni los datos. Se corrigieron coordinación de operaciones/limpieza, cancelación antes del progreso, límite de lectura GIF, orden de solicitudes MP4, transparencia y validación del perfil, fallback de publicación y reproducción al pasar a segundo plano. Nuevas pruebas de regresión preparadas.
+
+Bloqueo adicional: evidencia anterior LF/CRLF en PrepareDebugModel. El usuario autorizó expresamente normalizar únicamente esa comparación; modelo, runtime, datos y controles de integridad permanecen intactos. Secuencia Gradle completa y reporte final correctos: debug/release, 162 JVM aprobadas (132 anteriores + 30 nuevas, cero fallidas/omitidas), instrumentadas compiladas sin ejecutar, aislamiento de todos los laboratorios/ML y proveedor conservados. Lint 0 errores/108 advertencias revisadas, sin supresiones ni cambios generales de versiones. Se corrigieron también índices fuera de rango y clasificación de truncados/fallos de temporales.
+
+Se creó [PHASE_5A_VALIDATION.md](PHASE_5A_VALIDATION.md) con alternativas/licencias, presupuestos, garantías, límites, evidencia host previa preservada y procedimiento físico. Reejecutada la POC host real: WebP 326 bytes, 3 frames 40/120/240 ms, alfa/píxeles correctos mediante herramientas oficiales libwebp 1.6.0; 320 ms de mux/verificación host, no benchmark Android. Única dependencia nueva: gifdecoder 5.0.9 Java/MIT, AAR 18.072 bytes, sin .so. APK final debug 63.899.198 bytes/release 5.634.178; evidencia en tools/animation/recovery-host-evidence.txt y verification-evidence.txt. Tareas opcionales de evaluación/reporte no cacheables; no se cambia la caché global. Se conservan los pendientes de SAF 3E y segmentación 4B. Fase 5B no autorizada; sin emuladores, instalaciones, pruebas generales/instrumentadas, cambios .gitignore, commits, merges o push.
+
+Los registros siguientes son históricos; sus frases “Fase 5 no iniciada” corresponden a autorizaciones anteriores.
+
 Actualizado: 2026-12-09 (America/Buenos_Aires).
 
 ## Fase 4B — Experimento Android debug preparado para el usuario

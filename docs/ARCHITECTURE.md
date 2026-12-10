@@ -1,5 +1,17 @@
 # Arquitectura
 
+## Fase 5A — Motor animado independiente (2026-12-09)
+
+feature/editor/animation separa capacidades/selección/tiempos, inspección, lectores forward-only, transformaciones, contenedor WebP y orquestación/temporales. AnimationEngine no depende de UI, navegación, Room o proveedor. Recorte normalizado compartido con el editor estático; sin modificar renderer/borradores v1/v2, biblioteca, SAF o exportación estática. Room v4 sin migración.
+
+GIF: gifdecoder 5.0.9 Java con composición/disposal, datos comprimidos e índices acotados. WebP: lector RIFF propio y payloads individuales ImageDecoder, lienzo reducido con blend/disposal. MP4: MediaExtractor aporta tiempos reales y MediaMetadataRetriever obtiene imágenes escaladas cercanas a esos instantes, con precisión/rendimiento dependientes del dispositivo. No se promete extracción exacta de todas las muestras.
+
+Plan temporal en microsegundos de origen y milisegundos de salida, velocidad en milésimas, cuantización acumulada y agrupación conservando duración. Transformaciones por frame, Bitmap WebP + ANMF reales secuenciales, validación completa antes de publicar UUID mediante rename. Perfil WhatsApp separado del local; intentos de compresión acotados y sin recorte temporal implícito. Mutex del motor y puerta compartida de operaciones/limpieza del laboratorio; cancelación cooperativa, llamadas nativas no interrumpibles instantáneamente.
+
+Solo AnimationLabEntry, AnimationLabViewModel, strings animlab_ y fixtures pertenecen a debug; release tiene entrada vacía y el verificador conserva prohibiciones previas/ML y añade POC-02. Motor/decoder GIF compartidos, sin JNI, NDK, ABI nativas ni source sets nuevos. Recursos propios privados por operación; no purga general ni modificación de snapshots. Futuras capas sobre frames reutilizarán componentes estáticos en 5B, todavía no implementada.
+
+Capacidades/límites centralizados y guía previa breve; documento [PHASE_5A_VALIDATION.md](PHASE_5A_VALIDATION.md) distingue host ejecutado, Android pendiente y presupuestos frente a mediciones. SAF 3E y segmentación física 4B continúan pendientes; ML no se promueve a release. Los estados siguientes conservan la historia anterior.
+
 ## Fase 4B — Experimento Android debug (2026-12-09, estado actual)
 
 U2NetCpu y U2NetMath están solo en debug/feature/editor/experimental: modelo U2NETP verificado por SHA-256/FlatBuffer y runtime CPU LiteRT 2.1.0 empaquetados. Un executor serializa carga/warmup/inferencia/limpieza fuera de main. CompiledModel valida firma/tipos/dimensiones y usa nombres input.1/1959; no se confunde orden del grafo con firma. El original orientado/sRGB se normaliza RGB a 320×320 temporalmente, se obtiene alfa suave; no se limita el PNG final a esa resolución. Cancelación invalida generación y comprueba ID/revisión; una llamada nativa puede terminar, pero su resultado cancelado no se aplica.

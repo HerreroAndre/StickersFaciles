@@ -1,5 +1,19 @@
 # Investigación técnica — Fase 0
 
+## Decisión Fase 5A — Animaciones (2026-12-09)
+
+Se revisaron contrato Android WhatsApp/stickers, especificación RIFF/WebP, libwebp 1.6.0/WebPAnimEncoder/licencia BSD-3-Clause, gifdecoder 5.0.9/MIT y APIs Android ImageDecoder/MediaExtractor/MediaMetadataRetriever/MediaCodec. Fuentes exactas y matriz de alternativas en [PHASE_5A_VALIDATION.md](PHASE_5A_VALIDATION.md).
+
+Elegidos gifdecoder Java para composición GIF; MediaExtractor para tiempos reales y retriever escalado para MP4 SDR con decoder disponible; ImageDecoder para frames WebP y reproducción; multiplexador RIFF secuencial propio con bitstreams reales de Bitmap. libwebp oficial se usa como verificador independiente host, sin integrar NDK/JNI ni herramientas Windows al APK. No se añaden FFmpeg, Media3 ni otro motor pesado. No se confunde reproducir AnimatedImageDrawable con extraer todos sus frames.
+
+La evidencia host encontrada y la reejecución de recuperación verifican WebP real de 3 frames, 400 ms, 326 bytes y alfa/píxeles mediante webpmux/dwebp/ImageIO; no acredita ejecución Bitmap/codec Android. GIF sintético independiente y MP4 instrumentado generado, sin archivos personales. Compresión escalonada y reducción temporal mantienen intervalo/velocidad; la calidad y precisión MP4 quedan pendientes de dispositivo. No hay segmentación animada ni inferencia nueva.
+
+Límites separados: copia de entrada 256 MiB (GIF 32 MiB por decoder), índices/resolución acotados; salida local 30 s/1024 px/64 MiB/600 imágenes; perfil WhatsApp 512×512, 512000 bytes, 10 s, frames >=8 ms, bucle infinito conservador y futuros paquetes homogéneos 3–30. Son categorías diferentes; origen largo/pesado no se rechaza por límites del destino si puede recortarse/procesarse dentro del presupuesto.
+
+Viabilidad de U2NETP animado solo documental: latencia por frame, memoria, parpadeo y coherencia temporal requieren estudio propio. 4B sigue debug y pendiente física; no se modifica el modelo/runtime. La autorización puntual CRLF/LF del verificador de evidencia no cambia segmentación.
+
+Las secciones siguientes son registros históricos; prevalece el alcance 5A autorizado.
+
 ## Actualización 4B experimental Android (2026-12-09, estado vigente)
 
 Autorizado probar U2NETP directamente en Android debug sin resolver la DLL del host. El artefacto Apache-2.0 de [wasi-master/u2netp-tflite](https://huggingface.co/wasi-master/u2netp-tflite) se fija por SHA-256 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58 y tamaño 4.575.464 bytes. Declaración de pesos del [propietario #208](https://github.com/xuebinqin/U-2-Net/issues/208) y avisos de datasets conservados; no se reprodujo la conversión ni su paridad.

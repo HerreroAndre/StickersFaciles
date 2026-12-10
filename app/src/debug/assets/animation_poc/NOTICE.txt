@@ -1,0 +1,5 @@
+POC-02 synthetic moving rectangles, generated locally by tools/animation/RunAnimationEvaluation.java.
+Original example images/animations dedicated to the public domain (CC0-1.0).
+GIF SHA-256 110dfd80651254b109043a8be5cf46fed5a26ac10a8f581f45f19d43020822c6
+WebP SHA-256 edcab30de0cdf2901d9184a2999e9304371bb771085d33be46b99201cb32eea6
+These are real 3-frame animations, not decoder mocks. 64x64, 40/120/240 ms.

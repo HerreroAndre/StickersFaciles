@@ -2,7 +2,9 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 4A aprobada; Fase 4B experimental Android preparada exclusivamente en debug para validación física del usuario.** U2NETP + LiteRT CPU empaquetados/offline, máscaras no destructivas y borradores compatibles; 132 JVM aprobadas, Lint 0 errores/102 advertencias, debug/release/aislamiento correctos e instrumentadas solo compiladas. La inferencia y calidad Android no han sido comprobadas en dispositivo; 4B no está cerrada ni el modelo adoptado en release. No se necesita resolver ONNX/Windows para esta etapa. Fase 5 no iniciada; incidente SAF 3E pendiente y pruebas generales aplazadas a Fase 6.
+**Estado: implementación de Fase 5A recuperada y completada; 162 pruebas JVM aprobadas, Lint 0 errores/108 advertencias y compilación/aislamiento release correctos.** GIF, MP4 compatible y WebP animado, tiempos variables, recorte/velocidad/transformaciones, WebP real y perfil animado separado. Laboratorio solo debug; sin editor animado definitivo ni integración de exportación animada (5B no autorizada). [Informe 5A](docs/PHASE_5A_VALIDATION.md).
+
+Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan borradores v1/v2, Room v4, originales, importación y exportación estática.
 
 ## Funcionalidades implementadas
 
@@ -27,7 +29,17 @@ Incluye lienzo con transparencia/zoom/desplazamiento, recorte libre/1:1/original
 
 Borradores privados versionados, autoguardado y respaldo recuperable, sin modificar originales. Guardar crea un PNG en Biblioteca como entidad nueva, con nombre/favorito/etiquetas/paquetes; bytes idénticos se deduplican. Guardar y exportar abre el sistema existente y requiere completar un paquete válido, sin publicación automática.
 
-Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Experimento/guía física/diagnóstico: [PHASE_4B_VALIDATION.md](docs/PHASE_4B_VALIDATION.md). Única dependencia Android nueva: LiteRT 2.1.0 solo debug; sin permisos nuevos y Room v4. Borradores leen v1/v2, máscara por hash y respaldo sin destruir originales. CPU fuera de main; llamadas nativas canceladas pueden terminar, pero sus resultados se descartan. APK debug 64.253.158 bytes (arm64-v8a/x86_64; 32 bits sin garantía), release 5.550.874 bytes sin modelo/runtime. La corrección Lint API 29/30 previa se conserva. Para diagnóstico: Android Studio → Logcat → tag:StickerSegmentation. No se han ejecutado pruebas físicas ni inferencia del modelo.
+Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Experimento/guía física/diagnóstico: [PHASE_4B_VALIDATION.md](docs/PHASE_4B_VALIDATION.md). Dependencia incorporada en 4B: LiteRT 2.1.0 solo debug; sin permisos nuevos y Room v4. Borradores leen v1/v2, máscara por hash y respaldo sin destruir originales. CPU fuera de main; llamadas nativas canceladas pueden terminar, pero sus resultados se descartan. Medición histórica de 4B: APK debug 64.253.158 bytes (LiteRT arm64-v8a/x86_64; 32 bits sin garantía), release 5.550.874 bytes sin modelo/runtime. La corrección Lint API 29/30 previa se conserva. Para diagnóstico: Android Studio → Logcat → tag:StickerSegmentation. No se han ejecutado pruebas físicas ni inferencia del modelo.
+
+## Motor animado y laboratorio debug
+
+En debug: Crear → Laboratorio de animaciones · POC-02. Antes de elegir un archivo se muestran formatos y límites separados de entrada, resultado local y WhatsApp. Permite recortar tiempo, cambiar velocidad, consultar miniatura, generar y reproducir WebP animado o cancelar. No pide FPS ni parámetros de compresión. No guarda en Biblioteca ni publica paquetes.
+
+Única dependencia nueva de 5A: gifdecoder 5.0.9 Java, MIT y avisos incluidos; sin Glide completo, FFmpeg, Media3 o JNI/NDK nuevos. La plataforma comprime frames reales y el motor los combina en WebP animado validado. La evaluación host usa herramientas oficiales libwebp solo bajo build; no acredita codecs Android. Precisión MP4, calidad, fluidez y recursos en teléfono pendientes de Fase 6.
+
+APKs finales de 5A: debug 63.899.198 bytes, release 5.634.178 bytes. Evaluación host: WebP real de 3 imágenes/400 ms/326 bytes con alfa verificado; no es ejecución del encoder Android. Diez pruebas instrumentadas del motor y suite anterior compiladas, sin ejecutar.
+
+Guía, presupuestos, licencias, evidencia e inventario en [PHASE_5A_VALIDATION.md](docs/PHASE_5A_VALIDATION.md). La segmentación automática animada queda como evaluación documental, sin modificar el experimento 4B.
 
 ## Fuentes de WhatsApp y WhatsApp Business
 

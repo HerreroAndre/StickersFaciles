@@ -1,0 +1,26 @@
+libwebp.version=1.6.0
+source=https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0-windows-x64.zip
+archive.bytes=4106264
+archive.sha256=48886f506b21f62e4661f0f4cbfca19800897c385128e8902542d29a950c93f1
+engine=actual AnimatedWebp.Writer compiled from app/main
+webp.bytes=326
+webp.sha256=edcab30de0cdf2901d9184a2999e9304371bb771085d33be46b99201cb32eea6
+frames=3
+durations.ms=40,120,240
+duration.ms=400
+alpha=verified pixel-by-pixel via webpmux+dwebp+ImageIO
+host.mux_and_validation.ms=274
+gif.frames=3 independently decoded by ImageIO
+gif.sha256=110dfd80651254b109043a8be5cf46fed5a26ac10a8f581f45f19d43020822c6
+android.decoding_encoding=NOT_EXECUTED
+Canvas size: 64 x 64
+Features present: animation transparency
+Background color : 0x00000000  Loop Count : 0
+Number of frames: 3
+No.: width height alpha x_offset y_offset duration   dispose blend image_size  compression
+  1:    64    64   yes        0        0       40       none    no         82    lossless
+  2:    64    64   yes        0        0      120       none    no         82    lossless
+  3:    64    64   yes        0        0      240       none    no         82    lossless
+
+GIF_BASE64=R0lGODlhQABAAPAAAAAAAP8UFCH5BAkEAAAALAAAAABAAEAAQAj/AAEIHEiwoMGDCBMqXGgwgMMAAB5ClBjxYUWHDDNqjHhxokWKICFuHInwo0mMITGSXNnwpEeUJ1nKrNixZsqJM1netOkyp8+fQIMKzbmzqMqhCmEqfcmUI9KkPY0efXqwqVSPVBNG3To1a8ulPJV6HUu2rNmzOq1yxYl2bViRbd3uRPu2rsW2drfSBXvV6Vm5PfcCBiuYL9e9eQ0LTmy1MOOadCNLnky5suXLmIcOboq4b8jCag13JSs6NNu4pcM69nwXL2uYoB9TjCv7Y+TXL1dvvl0bNmrTdWnj9vt3d2uzxo8j7431N/PFw+EWT51SN3XlZYEbjT1cuPHM4MOLBB/vNSAAIfkECQwAAAAsAAAAAEAAQADAAAAAFP8UCP8AAQgcSLCgwYMIEypcyFBgAAABIj6UOFEiRIsRG2psiLFjRooXM24cqRCkSY8VH5JcSfAjypApJ7KcCbPmSZciaZKMafNlTp1AgwodSnQlTp43ZRZdmLTn0aVMnSLtCLXk06Ygq1q96vOn1pZTuX78Sras2bNoWWLt6tXsWrFpIUqd25as2LBK0bLFG5fu3r5vw8blu3YwYZ+GDz9NrJgnY784+0qeTLmy5cuYM88M7DQxZMdpG/d8zDmrXtEmAf+96bm0xcGfR4de/XJ27NSkaas8jfp16NtUZ9+da9v12NzDfZ/VDVovcJfIRRdnLjc65NbUYRuvaJ2z5u/gw4sDZxkQACH5BAkYAAAALAAAAABAAEAAwAAAABQU/wj/AAEIHEiwoMGDCBMqXMhQYYCHAB5ClBggokSLEBtq1EgRY8WOIDNuHHlw4sWQJieSXFkQ5ceTMEWyXPkyZc2bFmfOjInTpc6fQIMKHUrUo1GfHYsu7MnzaEWlDm06lQp1aVOkMqu2ZCoVpFaEWLte/Eq2rNmzaGlO5foybc6wPd1enZvVLNy1bvGGlat3rly2ev8C9il4cNPCfVPyvRvyb+K4eSNLnky5suXLmGka7pqXcUzBj40upssUsee6ZMWq/tiZ9FTQp5+m3Vx6tmvCaFcHNn0b9dfeVGeHbmxbN+6zxq+2Tq64+PCxwmPnLE5bdO7qXnkzhw1cdu7nJjOLBh9PvjzDgAA7
+WEBP_BASE64=UklGRj4BAABXRUJQVlA4WAoAAAASAAAAPwAAPwAAQU5JTQYAAAAAAAAAAABBTk1GVgAAAAAAAAAAAD8AAD8AACgAAAJWUDhMPQAAAC8/wA8QFzAU8z8UAoKi50wP+AiKIkmN0IskBJw6t/YJJK+I/pNN2tiMvUQGWJebNqMQYxDjEFPQh71MMQEAQU5NRlYAAAAAAAAAAAA/AAA/AAB4AAACVlA4TD0AAAAvP8APEBcw/0MxFAKCoudMD/gIiiJJjdCLJAScOrf2CSSviP6TTdrYjL1ERpibdjlTENMQoxBj0Ie9zDABAEFOTUZWAAAAAAAAAAAAPwAAPwAA8AAAAlZQOEw9AAAALz/ADxAXMBRDMf8CgqLnTA/4CIoiSY3QiyQEnDq39gkkr4j+k03a2Iy9RIaYdrkpYxDjEFMQ09CHvUwwAQA=

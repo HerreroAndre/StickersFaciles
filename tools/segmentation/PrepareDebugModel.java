@@ -83,7 +83,7 @@ public class PrepareDebugModel {
         if(!Files.isRegularFile(license))fetch("https://www.apache.org/licenses/LICENSE-2.0.txt",license,32768);
         String terms=Files.readString(license);require(terms.contains("Apache License")&&terms.contains("Version 2.0"),"Invalid model license");
         Path evidence=root.resolve("tools/segmentation/debug-model-evidence.txt");
-        if(Files.exists(evidence))require(Files.readString(evidence).equals(manifest),"Preserve prior model evidence");
+        if(Files.exists(evidence))require(Files.readString(evidence).replace("\r\n","\n").equals(manifest),"Preserve prior model evidence");
         else Files.writeString(evidence,manifest);
         System.out.println(manifest);
     }

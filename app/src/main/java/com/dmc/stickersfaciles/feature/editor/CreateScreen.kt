@@ -36,6 +36,7 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
             }
         }
         CreationOption(AppIcons.Motion, stringResource(R.string.animated_title), stringResource(R.string.animated_description))
+        AnimationLabEntry()
         CreationOption(AppIcons.Sound, stringResource(R.string.sound_title), stringResource(R.string.sound_description))
         Text(stringResource(R.string.edit_drafts), style = MaterialTheme.typography.titleLarge)
         if (state.drafts.isEmpty()) Text(stringResource(R.string.edit_empty_drafts))

@@ -63,7 +63,9 @@ tasks.register("verifyReleasePocIsolation") {
             ".poc.stickers", ".permission.POC_WRITE", "lab_",
             "WhatsAppLabActivity", "PocStickerProvider",
             "com/dmc/stickersfaciles/feature/editor/experimental/",
-            "com/google/ai/edge/litert/", "seg_open", "StickerSegmentation"
+            "com/google/ai/edge/litert/", "seg_open", "StickerSegmentation",
+            "com/dmc/stickersfaciles/feature/editor/animation/lab/",
+            "AnimationLabViewModel", "animlab_"
         )
         apks.forEach { apk ->
             val process = ProcessBuilder(aapt2File.get().executable.get().asFile.absolutePath, "dump", "xmltree", apk.absolutePath, "--file", "AndroidManifest.xml")
@@ -84,7 +86,7 @@ tasks.register("verifyReleasePocIsolation") {
                 check(zip.entries().asSequence().none {
                     it.name.endsWith(".tflite") || it.name.endsWith(".onnx") ||
                         it.name.contains("litert", true) || it.name.contains("tensorflowlite", true) ||
-                        it.name.startsWith("assets/segmentation/")
+                        it.name.startsWith("assets/segmentation/") || it.name.startsWith("assets/animation_poc/")
                 }) { "Segmentation model/runtime leaked into release" }
                 zip.entries().asSequence().filter {
                     it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
@@ -99,6 +101,67 @@ tasks.register("verifyReleasePocIsolation") {
             }
         }
         logger.lifecycle("Release POC isolation verified; production provider contract and permissions verified.")
+    }
+}
+
+// Explicit host POC-02 only; official libwebp utilities stay under build, never in an APK.
+tasks.register<JavaExec>("evaluateAnimatedWebp") {
+    notCompatibleWithConfigurationCache("Explicit local technical POC-02.")
+    dependsOn("compileDebugJavaWithJavac")
+    workingDir(rootProject.projectDir)
+    classpath = files(tasks.named<JavaCompile>("compileDebugJavaWithJavac").flatMap { it.destinationDirectory })
+    mainClass.set(rootProject.file("tools/animation/RunAnimationEvaluation.java").absolutePath)
+    val captured = ByteArrayOutputStream()
+    standardOutput = captured; errorOutput = captured; isIgnoreExitValue = true
+    doLast {
+        val message = captured.toString(Charsets.UTF_8)
+        logger.lifecycle(message.take(12000))
+        check(executionResult.get().exitValue == 0) { message.takeLast(12000) }
+    }
+}
+
+// Explicit 5A evidence only; reads completed build outputs without rebuilding or running Android.
+tasks.register("reportAnimationVerification") {
+    notCompatibleWithConfigurationCache("Explicit animation artifact evidence.")
+    mustRunAfter("assembleDebug", "testDebugUnitTest", "assembleDebugAndroidTest", "verifyReleasePocIsolation", "lintDebug")
+    doLast {
+        val generated = layout.buildDirectory.get().asFile
+        val lines = mutableListOf("phase=5A", "android.codec_tests=COMPILED_NOT_EXECUTED")
+        for (variant in listOf("debug", "release")) {
+            val apks = generated.resolve("outputs/apk/" + variant).listFiles().orEmpty().filter { it.extension == "apk" }
+            check(apks.isNotEmpty())
+            apks.forEach { apk ->
+                lines += "APK " + variant + " bytes=" + apk.length()
+                ZipFile(apk).use { zip ->
+                    lines += "ABI " + variant + "=" + zip.entries().asSequence()
+                        .filter { it.name.startsWith("lib/") && it.name.endsWith(".so") }
+                        .map { it.name.split("/")[1] }.distinct().sorted().joinToString(",")
+                    lines += "POC_ASSETS " + variant + "=" + zip.entries().asSequence()
+                        .filter { it.name.startsWith("assets/animation_poc/") }.sumOf { it.size }
+                    lines += "GIF_LICENSE " + variant + "=" + (zip.getEntry("assets/licenses/gifdecoder-MIT.txt") != null)
+                }
+            }
+        }
+        configurations.getByName("debugRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
+            .filter { it.moduleVersion.id.group == "com.github.bumptech.glide" }.forEach {
+                lines += "DEPENDENCY " + it.moduleVersion.id + " bytes=" + it.file.length() +
+                    " sha256=" + MessageDigest.getInstance("SHA-256").digest(it.file.readBytes()).joinToString("") { b -> "%02x".format(b) }
+                ZipFile(it.file).use { zip ->
+                    lines += "DEPENDENCY_NATIVE_ENTRIES=" + zip.entries().asSequence().count { e -> e.name.endsWith(".so") }
+                    zip.getEntry("classes.jar")?.let { entry -> lines += "GIF_CLASSES_JAR bytes=" + entry.size }
+                }
+            }
+        val tests = generated.resolve("test-results/testDebugUnitTest").listFiles().orEmpty().filter { it.extension == "xml" }
+        fun total(attribute: String) = tests.sumOf { file ->
+            Regex(attribute + "=" + '"' + "([0-9]+)" + '"').find(file.readText())?.groupValues?.get(1)?.toInt() ?: 0
+        }
+        lines += "JVM tests=" + total("tests") + " failures=" + total("failures") + " errors=" + total("errors") + " skipped=" + total("skipped")
+        val lint = generated.resolve("intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt").readText()
+        lines += "LINT " + Regex("[0-9]+ errors?, [0-9]+ warnings?").findAll(lint).lastOrNull()?.value
+        lines += lint.lineSequence().filter { it.contains("Warning:") && (it.contains("animation", true) || it.contains("AnimationLab", true)) }.toList()
+        val text = lines.joinToString("\n") + "\n"
+        rootProject.file("tools/animation/verification-evidence.txt").writeText(text)
+        logger.lifecycle(text)
     }
 }
 
@@ -258,6 +321,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("debug")
 
 dependencies {
     debugImplementation("com.google.ai.edge.litert:litert:2.1.0")
+    implementation(libs.gifdecoder)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

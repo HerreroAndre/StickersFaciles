@@ -17,6 +17,7 @@ ksp = "2.3.15"
 work = "2.10.5"
 
 [libraries]
+gifdecoder = { module = "com.github.bumptech.glide:gifdecoder", version = "5.0.9" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
