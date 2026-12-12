@@ -19,11 +19,12 @@ import com.dmc.stickersfaciles.feature.library.*
 fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm: LibraryViewModel? = null, onEditor: () -> Unit = {}) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: EditorUiState()
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library
+    var animatedInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var choose by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf<DraftEntry?>(null) }
     var rename by remember { mutableStateOf<DraftEntry?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { vm?.create(uri = uri.toString()); onEditor() }
+        if (uri != null) { vm?.create(uri = uri.toString(), animated = animatedInput); onEditor() }
     }
     ScreenContent(padding) {
         Text(stringResource(R.string.create_intro), style = MaterialTheme.typography.headlineSmall)
@@ -31,11 +32,19 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
             Column(Modifier.padding(AppSpacing.large)) {
                 Text(stringResource(R.string.static_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.edit_static_ready))
-                Button(enabled = vm != null && !state.busy, onClick = { picker.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }) { Text(stringResource(R.string.edit_new)) }
-                TextButton(enabled = vm != null && !state.busy, onClick = { choose = true }) { Text(stringResource(R.string.edit_from_library)) }
+                Button(enabled = vm != null && !state.busy, onClick = { animatedInput = false; picker.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }) { Text(stringResource(R.string.edit_new)) }
+                TextButton(enabled = vm != null && !state.busy, onClick = { animatedInput = false; choose = true }) { Text(stringResource(R.string.edit_from_library)) }
             }
         }
-        CreationOption(AppIcons.Motion, stringResource(R.string.animated_title), stringResource(R.string.animated_description))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(AppSpacing.large)) {
+                Text(stringResource(R.string.animated_title),style=MaterialTheme.typography.titleLarge)
+                AnimatedGuide()
+                Button(enabled=vm!=null && !state.busy,onClick={animatedInput=true;picker.launch(arrayOf("video/mp4"))}) { Text(stringResource(R.string.anim_choose_video)) }
+                TextButton(enabled=vm!=null && !state.busy,onClick={animatedInput=true;picker.launch(arrayOf("image/gif","image/webp"))}) { Text(stringResource(R.string.anim_choose_image)) }
+                TextButton(enabled=vm!=null && !state.busy,onClick={animatedInput=true;choose=true}) { Text(stringResource(R.string.edit_from_library)) }
+            }
+        }
         AnimationLabEntry()
         CreationOption(AppIcons.Sound, stringResource(R.string.sound_title), stringResource(R.string.sound_description))
         Text(stringResource(R.string.edit_drafts), style = MaterialTheme.typography.titleLarge)
@@ -43,6 +52,7 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
         state.drafts.forEach { draft ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(AppSpacing.medium)) {
+                    if(!draft.damaged) Text(stringResource(if(draft.animated) R.string.filter_animated else R.string.filter_static))
                     Text(draft.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.edit_unnamed))
                     if (draft.damaged) Text(stringResource(R.string.edit_damaged))
                     if (draft.recovered) Text(stringResource(R.string.edit_recovered))
@@ -57,7 +67,7 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
     }
     if (choose) AlertDialog(onDismissRequest = { choose = false }, title = { Text(stringResource(R.string.edit_from_library)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            library?.stickers?.filter { it.type == com.dmc.stickersfaciles.core.library.StickerType.STATIC }?.forEach { sticker ->
+            library?.stickers?.filter { it.type == if(animatedInput) com.dmc.stickersfaciles.core.library.StickerType.ANIMATED else com.dmc.stickersfaciles.core.library.StickerType.STATIC }?.forEach { sticker ->
                 TextButton(onClick = { choose = false; vm?.create(sticker = sticker.id); onEditor() }) { Text(sticker.name) }
             }
         }

@@ -1,5 +1,19 @@
 # Arquitectura
 
+## Fase 5B — Editor compartido y exportación animada (2026-12-10)
+
+EditorProject añade AnimatedEdit opcional (duración/selección/velocidad/repetición/audio omitido), manteniendo EditRecipe/EditLayer y coordenadas normalizadas. EditorRenderer.renderFrame comparte capas, geometría, ajuste proporcional y borde por alfa entre estáticos, previews y frames finales; el modo estático mantiene su comportamiento. AnimationEngine añade únicamente un callback suspendido por bitmap y conserva su independencia de UI, navegación y Room.
+
+EditorViewModel comparte navegación/estado/persistencia; historia animada conjunta y acotada de receta espacial+temporal, tokens de generación, puerta de frames y mutex de disco. Preview hasta 384 px, lectura secuencial con tiempos reales y reloj monotónico, sin generar WebP por ajuste. Miniaturas de hasta cinco muestras por ventana; reproducción detenida en ON_STOP/salida/cambio de receta. El rendimiento y precisión del retriever siguen pendientes en dispositivos.
+
+DraftFiles es el único almacén: estáticos escriben/leen v1/v2 sin conversión, animados escriben v3 checksummed con respaldo validado y original privado/hash. Copia de entrada según presupuestos 5A, sin permisos SAF temporales persistidos. Guardado editado WebP animado reutiliza PrivateMediaStore/Room, deduplicación física y nueva identidad lógica, con duración/tipo reales y asignaciones explícitas.
+
+Room v5 añade kind a ExportPack y ExportSnapshot mediante MIGRATION_4_5; anteriores STATIC, esquemas 1–4 y cadena completa conservados. El tipo es inmutable por identidad y congelado en cada snapshot. AnimatedExportConverter reutiliza motor/perfil 5A, comprueba transparencia real y todos los frames antes de copiar bytes compatibles, rechaza duración excesiva sin recortar y genera icono PNG estático del primer frame.
+
+El proveedor único mantiene autoridad/permiso/rutas/allowlist/hashes/versiones/históricos: animated_sticker_pack viene del snapshot; presupuestos 50 KiB icono, 100 KiB estático y 500 KiB animado. No hay conversión en Binder. Administrador y diferencias con origen respetan tipo, versiones y subconjuntos. Los estados por cliente y limitaciones de caché/atomicidad entre llamadas de 3D se conservan.
+
+Sin dependencias/módulos/source sets o motores nuevos. SAF/WorkManager y experimento ML no modificados, originales y recursos publicados conservados. Validación, pruebas ejecutadas frente a compiladas, inventario y pendientes en [PHASE_5B_VALIDATION.md](PHASE_5B_VALIDATION.md). Los apartados siguientes son históricos.
+
 ## Fase 5A — Motor animado independiente (2026-12-09)
 
 feature/editor/animation separa capacidades/selección/tiempos, inspección, lectores forward-only, transformaciones, contenedor WebP y orquestación/temporales. AnimationEngine no depende de UI, navegación, Room o proveedor. Recorte normalizado compartido con el editor estático; sin modificar renderer/borradores v1/v2, biblioteca, SAF o exportación estática. Room v4 sin migración.

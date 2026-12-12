@@ -86,7 +86,9 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
                 }
                 EditorSlider(R.string.edit_angle, r.angle, -180f..180f) { onChange(rotatedSize(p, r.copy(angle = it))) }
                 TextButton(onClick = {
-                    val (w, h) = EditGeometry.dimensions(p.sourceWidth, p.sourceHeight)
+                    val (originalW, originalH) = EditGeometry.dimensions(p.sourceWidth, p.sourceHeight)
+                    val factor = if(p.animation==null) 1.0 else minOf(1.0,com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE.toDouble()/maxOf(originalW,originalH))
+                    val w=maxOf(16,(originalW*factor).toInt());val h=maxOf(16,(originalH*factor).toInt())
                     onChange(r.copy(crop = EditCrop(), angle = 0f, flipX = false, flipY = false, width = w, height = h))
                 }) { Text(stringResource(R.string.edit_reset_transform)) }
             }
@@ -103,9 +105,10 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
                     if (keep) width = height.toIntOrNull()?.let { max(1, (it * r.width.toDouble() / r.height).roundToInt()).toString() }.orEmpty()
                 }, label = { Text(stringResource(R.string.edit_height)) }, singleLine = true)
                 Row { Checkbox(keep, { keep = it }); Text(stringResource(R.string.edit_keep_ratio)) }
-                Text(stringResource(R.string.edit_resolution_limit))
+                val maximum=if(p.animation==null) 4096 else com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE
+                Text(if(p.animation==null) stringResource(R.string.edit_resolution_limit) else stringResource(R.string.anim_dimensions,maximum))
                 val w = width.toIntOrNull() ?: 0; val h = height.toIntOrNull() ?: 0
-                Button(enabled = w in 16..4096 && h in 16..4096 && w.toLong() * h <= EditRecipe.MAX_PIXELS,
+                Button(enabled = w in 16..maximum && h in 16..maximum && w.toLong() * h <= EditRecipe.MAX_PIXELS,
                     onClick = { onChange(r.copy(width = w, height = h)) }) { Text(stringResource(R.string.edit_apply)) }
             }
             3 -> {

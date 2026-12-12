@@ -44,7 +44,7 @@ fun ExportLauncher(vm: ExportViewModel?) {
 }
 
 @Composable
-fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: ExportViewModel?, initial: List<String>, initialName: String, sourcePack: String?, onAddTo: (String, List<String>) -> Unit = { _, _ -> }) {
+fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: ExportViewModel?, initial: List<String>, initialName: String, sourcePack: String?, onAddTo: (String, List<String>) -> Unit = { _, _ -> }, onEdit: (String)->Unit = {}) {
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: Library()
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: ExportUiState()
     var selection by rememberSaveable { mutableStateOf(initial) }
@@ -56,7 +56,9 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
     var emojiEntries by rememberSaveable { mutableStateOf(listOf<String>()) }
     var exclusionsConfirmed by rememberSaveable { mutableStateOf(false) }
     val ordered = selection.mapNotNull { id -> library.stickers.firstOrNull { it.id == id } }
-    val compatible = ordered.filter { it.type == StickerType.STATIC && !it.asset.animated }
+    var chosenType by rememberSaveable { mutableStateOf<String?>(null) }
+    val kind=chosenType ?: ordered.firstOrNull { it.type!=StickerType.SOUND }?.type?.name ?: "STATIC"
+    val compatible = ordered.filter { ExportProfile.member(kind,it) }
     val excluded = ordered.filter { it !in compatible }
     val parts = if (compatible.size >= 3) ExportProfile.split(compatible) else emptyList()
     fun emoji(id: String) = emojiEntries.firstOrNull { it.startsWith("$id|") }?.substringAfter('|') ?: "😀"
@@ -65,7 +67,7 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
         item { Text(stringResource(R.string.export_step, step), style = MaterialTheme.typography.titleLarge) }
         item {
             if (state.issue != null) {
-                Text(stringResource(issueLabel(state.issue), state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
+                Text(exportIssueMessage(state.issue, state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
                 TextButton(enabled = !state.busy, onClick = { vm?.retryCatalog() }) { Text(stringResource(R.string.retry)) }
             }
             if (state.cancelled) Text(stringResource(R.string.export_cancelled))
@@ -78,15 +80,19 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
         }
         if (step == 1) {
             item {
-                Text(stringResource(R.string.export_selection, selection.size, compatible.size, excluded.size))
+                Text(stringResource(R.string.anim_export_selected, selection.size, compatible.size, excluded.size))
+                Row {
+                    listOf("STATIC","ANIMATED").forEach { type -> FilterChip(kind==type,{chosenType=type;exclusionsConfirmed=false},label={Text(stringResource(if(type=="ANIMATED") R.string.filter_animated else R.string.filter_static))}) }
+                }
+                if(ordered.any { it.type==StickerType.STATIC } && ordered.any { it.type==StickerType.ANIMATED }) Text(stringResource(R.string.anim_export_mixed))
                 Text(stringResource(R.string.export_selection_help))
                 if (excluded.isNotEmpty()) {
                     Text(excluded.joinToString { it.name })
-                    Row { Checkbox(exclusionsConfirmed, { exclusionsConfirmed = it }); Text(stringResource(R.string.export_confirm_exclusion)) }
+                    Row { Checkbox(exclusionsConfirmed, { exclusionsConfirmed = it }); Text(stringResource(R.string.anim_export_exclusion)) }
                 }
-                if (compatible.size < 3) Text(stringResource(R.string.export_insufficient))
+                if (compatible.size < 3) Text(stringResource(R.string.anim_export_minimum))
                 Text(stringResource(R.string.manage_add_existing))
-                state.bundles.forEach { b ->
+                state.bundles.filter { it.pack.kind==kind }.forEach { b ->
                     val base = b.current?.stickers ?: b.stickers
                     val additions = compatible.filter { s -> base.none { it.sourceStickerId == s.id || it.sourceHash == s.asset.hash } }
                     TextButton(enabled = compatible.isNotEmpty() && !state.busy, onClick = { onAddTo(b.pack.id, compatible.map { it.id }) }) {
@@ -103,7 +109,9 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                         exclusionsConfirmed = false
                     }, enabled = !state.busy)
                     MediaPreview(s, libraryVm?.repository?.file(s.asset.path), false, Modifier.size(56.dp))
-                    Column(Modifier.weight(1f)) { Text(s.name); Text(stringResource(typeLabel(s.type))) }
+                    Column(Modifier.weight(1f)) { Text(s.name); Text(stringResource(typeLabel(s.type)))
+                        if(s.type==StickerType.ANIMATED) TextButton(enabled=!state.busy,onClick={onEdit(s.id)}) { Text(stringResource(R.string.edit_edit)) }
+                    }
                 }
             }
         } else if (step == 2 || step == 3) {
@@ -113,6 +121,7 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                 Text(stringResource(R.string.export_split, parts.size))
                 Text(stringResource(R.string.export_icon_help))
                 Text(stringResource(R.string.export_quality_notice))
+                if(kind=="ANIMATED") Text(stringResource(R.string.anim_export_loop))
             }
             parts.forEachIndexed { index, stickers ->
                 item { Text(if (parts.size == 1) name else "$name (${index+1}/${parts.size})", style = MaterialTheme.typography.titleMedium) }
@@ -158,7 +167,7 @@ fun OwnExports(vm: ExportViewModel?, onOpen: () -> Unit, onManage: () -> Unit = 
     Text(stringResource(R.string.export_own), style = MaterialTheme.typography.titleLarge)
     TextButton(onClick = onManage, enabled = vm != null) { Text(stringResource(R.string.manage_title)) }
     TextButton(onClick = onOpen, enabled = vm != null) { Text(stringResource(R.string.export_new)) }
-    if (state.issue != null) Text(stringResource(issueLabel(state.issue), state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
+    if (state.issue != null) Text(exportIssueMessage(state.issue, state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
     val used = state.bundles.count { it.pack.publishedSnapshot != null && it.pack.retiredAt == null }
     Text(stringResource(R.string.manage_slots, used, ExportProfile.MAX_PUBLISHED - used))
 }
@@ -169,6 +178,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(b.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(if(b.animated) R.string.filter_animated else R.string.filter_static))
             Text(stringResource(R.string.export_card, b.stickers.size, b.publisher))
             Text(stringResource(when(b.snapshot.state) { "PUBLISHED" -> R.string.export_published; "BROKEN" -> R.string.export_broken; else -> R.string.export_prepared }))
             Row {
@@ -227,7 +237,13 @@ fun resultLabel(value: String) = when(value) {
     "LAUNCH_ERROR" -> R.string.export_launch_error; "INTENT_UNAVAILABLE" -> R.string.export_intent_unavailable; "ALREADY_ADDED" -> R.string.export_added
     "QUERIED" -> R.string.export_queried; else -> R.string.export_returned
 }
+@Composable
+fun exportIssueMessage(issue:ExportIssue,position:Int):String = if(issue==ExportIssue.DURATION)
+    stringResource(R.string.anim_export_duration,position,com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.WHATSAPP_MAX_DURATION_MS/1000)
+    else stringResource(issueLabel(issue),position)
+
 fun issueLabel(value: ExportIssue) = when(value) {
+    ExportIssue.DURATION -> R.string.anim_export_duration
     ExportIssue.COUNT -> R.string.export_error_count
     ExportIssue.METADATA, ExportIssue.IDENTIFIER, ExportIssue.FILENAME -> R.string.export_error_metadata
     ExportIssue.EMOJI -> R.string.export_error_emoji

@@ -1,5 +1,15 @@
 # Investigación técnica — Fase 0
 
+## Decisión 5B — Reutilización y contrato animado (2026-12-10)
+
+Revisión puntual de [README Android](https://github.com/WhatsApp/stickers/blob/main/Android/README.md) y [proveedor oficial](https://github.com/WhatsApp/stickers/blob/main/Android/app/src/main/java/com/example/samplestickerapp/StickerContentProvider.java): se conservan perfiles/columnas/endpoints ya investigados y se incorpora animated_sticker_pack desde el tipo real del snapshot. El contrato publicado incluye ahora referencias a sonidos; quedan fuera de 5B, sin investigación adicional ni POC-04 y sin asumir verificación física.
+
+No hay motor/dependencias nuevos ni repetición de POC host 5A. Se reutilizan gifdecoder 5.0.9, planificación/lectores/Bitmap+ANMF, adaptador por frame y renderer estático compartido. Los tiempos y límites centrales no cambian. La reutilización exige decodificar todos los frames y comprobar transparencia de píxeles: una bandera de cabecera no demuestra transparencia.
+
+Preview secuencial reducida con capas, miniaturas acotadas y planificación temporal; rendimiento/orientación/VFR y precisión MP4 reales pendientes. Room 4→5 y borradores animados v3 preservan tipos/recetas/históricos y formatos estáticos. Fuentes, garantías, tamaños medidos, compatibilidad y recorridos físicos en [PHASE_5B_VALIDATION.md](PHASE_5B_VALIDATION.md).
+
+La evidencia parcial host y los pendientes físicos 3E/4B/5A permanecen vigentes; no validan el pipeline Android de producción. Fase 6 no iniciada.
+
 ## Decisión Fase 5A — Animaciones (2026-12-09)
 
 Se revisaron contrato Android WhatsApp/stickers, especificación RIFF/WebP, libwebp 1.6.0/WebPAnimEncoder/licencia BSD-3-Clause, gifdecoder 5.0.9/MIT y APIs Android ImageDecoder/MediaExtractor/MediaMetadataRetriever/MediaCodec. Fuentes exactas y matriz de alternativas en [PHASE_5A_VALIDATION.md](PHASE_5A_VALIDATION.md).

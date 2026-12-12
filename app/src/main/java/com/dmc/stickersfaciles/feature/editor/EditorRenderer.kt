@@ -33,8 +33,6 @@ class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = {
     suspend fun render(original: File, project: EditorProject, preview: Boolean): Bitmap {
         project.validate()
         val r = project.recipe
-        val scale = if (preview) min(1f, 768f / max(r.width, r.height)) else 1f
-        val ow = max(1, (r.width * scale).roundToInt()); val oh = max(1, (r.height * scale).roundToInt())
         val context = currentCoroutineContext(); context.ensureActive()
         val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(original)) { decoder, info, _ ->
             val maxEdge = if (preview) 768.0 else max(r.width, r.height).toDouble()
@@ -45,6 +43,15 @@ class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = {
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             decoder.setOnPartialImageListener { false }
         }
+        return try { renderFrame(source, project, preview) } finally { source.recycle() }
+    }
+    /** Same layers, geometry and alpha border for static images and animation frames. Consumes source. */
+    suspend fun renderFrame(source: Bitmap, project: EditorProject, preview: Boolean): Bitmap {
+        project.validate()
+        val r = project.recipe
+        val scale = if (preview) min(1f, 768f / max(r.width, r.height)) else 1f
+        val ow = max(1, (r.width * scale).roundToInt()); val oh = max(1, (r.height * scale).roundToInt())
+        val context = currentCoroutineContext(); context.ensureActive()
         var merged: Bitmap? = null
         var output: Bitmap? = null
         try {
@@ -120,7 +127,12 @@ class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = {
             val bw = abs(cos(rad)).toFloat() * cw + abs(sin(rad)).toFloat() * ch
             val bh = abs(sin(rad)).toFloat() * cw + abs(cos(rad)).toFloat() * ch
             val pad = (r.border * min(r.width, r.height) + if (r.border > 0) 2f else 0f) * scale
-            canvas.translate(pad, pad); canvas.scale((ow - 2 * pad) / bw, (oh - 2 * pad) / bh)
+            if(project.animation == null) {
+                canvas.translate(pad,pad);canvas.scale((ow-2*pad)/bw,(oh-2*pad)/bh)
+            } else {
+                val fit=min((ow-2*pad)/bw,(oh-2*pad)/bh)
+                canvas.translate((ow-bw*fit)/2,(oh-bh*fit)/2);canvas.scale(fit,fit)
+            }
             canvas.translate(bw / 2, bh / 2); canvas.rotate(r.angle)
             canvas.scale(if (r.flipX) -1f else 1f, if (r.flipY) -1f else 1f)
             canvas.translate(-cw / 2, -ch / 2)

@@ -1,6 +1,6 @@
 package com.dmc.stickersfaciles.feature.whatsapp.export.domain
 
-enum class ExportIssue { COUNT, METADATA, IDENTIFIER, FILENAME, EMOJI, TYPE, FORMAT, DIMENSIONS, SIZE, TRANSPARENCY, INTEGRITY, COMPRESSION, SPACE, PUBLICATION_LIMIT, STORAGE, CONFLICT, DUPLICATE }
+enum class ExportIssue { COUNT, METADATA, IDENTIFIER, FILENAME, EMOJI, TYPE, FORMAT, DIMENSIONS, SIZE, TRANSPARENCY, INTEGRITY, COMPRESSION, SPACE, PUBLICATION_LIMIT, STORAGE, CONFLICT, DUPLICATE, DURATION }
 enum class Compatibility { VALID, CONVERSION, INTERVENTION, UNSUPPORTED, MISSING_OR_CORRUPT }
 data class ResourceFacts(val mime: String, val width: Int, val height: Int, val bytes: Long, val animated: Boolean, val transparent: Boolean, val intact: Boolean = true)
 data class Assessment(val compatibility: Compatibility, val issues: List<ExportIssue>)
@@ -14,6 +14,13 @@ object ExportProfile {
     const val MAX_BYTES = 102400L
     const val ICON_BYTES = 51200L
     const val MAX_PUBLISHED = 10
+    fun kind(stickers: List<com.dmc.stickersfaciles.core.library.Sticker>): String? {
+        val types=stickers.map { it.type.name }.distinct()
+        return types.singleOrNull()?.takeIf { it in listOf("STATIC","ANIMATED") &&
+            stickers.all { s -> s.asset.animated == (it == "ANIMATED") } }
+    }
+    fun member(kind: String, sticker: com.dmc.stickersfaciles.core.library.Sticker) =
+        kind in listOf("STATIC","ANIMATED") && sticker.type.name==kind && sticker.asset.animated==(kind=="ANIMATED")
     fun identifier(value: String) = value.length in 1..127 && value.matches(Regex("[A-Za-z0-9_-]+"))
     fun filename(value: String) = value.matches(Regex("s_[a-f0-9]{32}_(icon\\.png|[0-9]{3}\\.webp)"))
     fun text(value: String) = value.isNotBlank() && value.length <= 128 && value.none { Character.isISOControl(it) }

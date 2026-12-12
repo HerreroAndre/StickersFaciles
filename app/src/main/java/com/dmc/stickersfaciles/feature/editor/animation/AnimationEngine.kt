@@ -24,7 +24,7 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
     }
     /** Destination must be a NEW file belonging to the caller. No source/original is ever written. */
     suspend fun process(source: File, info: AnimationInfo, selection: AnimationSelection, target: AnimationTarget,
-        transform: FrameTransform = FrameTransform(), directory: File, progress: (AnimationProgress) -> Unit = {}): AnimationResult = processing.withLock { withContext(Dispatchers.Default) {
+        transform: FrameTransform = FrameTransform(), directory: File, renderFrame: (suspend (Bitmap) -> Bitmap)? = null, progress: (AnimationProgress) -> Unit = {}): AnimationResult = processing.withLock { withContext(Dispatchers.Default) {
         transform.validate()
         val plan = try { AnimationTimeline.plan(info, selection, target) }
         catch (e: IllegalArgumentException) { throw AnimationFailure(AnimationIssue.DURATION, e) }
@@ -49,7 +49,15 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                             selected.forEachIndexed { index, frame ->
                                 ensureActive()
                                 val decoded = reader.frame(frame.sourceIndex, frame.sourceTimeUs)
-                                val bitmap = try { AnimationFrameTransform.render(decoded, rendering) } finally { decoded.recycle() }
+                                val bitmap = try {
+                                    if (renderFrame == null) AnimationFrameTransform.render(decoded, rendering)
+                                    else {
+                                        val edited = renderFrame(decoded)
+                                        if (target == AnimationTarget.WHATSAPP) try { AnimationFrameTransform.render(edited, rendering.copy(crop = com.dmc.stickersfaciles.feature.editor.EditCrop(), angle = 0f, flipX = false, flipY = false)) } finally { edited.recycle() }
+                                        else edited
+                                    }
+                                } finally { decoded.recycle() }
+                                require(bitmap.width <= AnimationCapabilities.LOCAL_MAX_SIDE && bitmap.height <= AnimationCapabilities.LOCAL_MAX_SIDE)
                                 try {
                                     if (writer == null) writer = AnimatedWebp.Writer(temp, bitmap.width, bitmap.height, selection.loops, AnimationCapabilities.LOCAL_MAX_BYTES)
                                     val encoded = ByteArrayOutputStream()

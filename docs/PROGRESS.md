@@ -1,5 +1,13 @@
 # Progreso del proyecto
 
+## Fase 5B — Implementada y verificada automáticamente (2026-12-10)
+
+5A revisada y aprobada documentalmente; autorización exclusiva de 5B y rama feature/phase-5 comprobada, árbol inicialmente limpio. Conservada evidencia 5A modificada externamente. AGENTS actualizado solo en alcance/progreso. Sin modificar SAF, experimento U2NETP/LiteRT, originales ni snapshots existentes.
+
+Implementados en código: extensión temporal del proyecto/editor compartidos; codec de borradores v3 solo para animaciones (estáticos siguen v1/v2), historial de receta acotado, preview/reproducción y miniaturas acotadas; guardado animado con identidad lógica/deduplicación existente. Integración de exportación en el mismo proveedor: tipo inmutable por identidad/snapshot, migración explícita Room 4→5, perfil animado y conversión mediante motor 5A, icono estático, selección por tipo y administración existente. Secuencia completa final correcta: debug/release, 182 JVM (162 previas +20 nuevas; 0 fallidas/omitidas), instrumentadas compiladas sin ejecutar, verificador de laboratorios/ML/proveedor correcto y Lint 0 errores/119 advertencias. Se comprobó transparencia real por frame antes de reutilizar bytes, además de la bandera alfa. No se presenta el pipeline Android ni la compatibilidad real como probados.
+
+Documentación de cierre en PHASE_5B_VALIDATION.md, incluyendo inventario, decisiones, migración 4→5 y cadena conservada, codec v3 compatible v1/v2, nueve casos nuevos instrumentados solo compilados y pruebas físicas. Esquema 5 exportado; 1–4 intactos. APK final debug 65.825.422/release 5.826.934 bytes, sin dependencias nuevas; evidencia separada en tools/animation/phase-5b-verification.txt. Reporte por fase no cacheable, sin desactivar la caché global. Pendientes físicos 3E/4B/5A/exportaciones/UX acumulados para Fase 6; Fase 6 no autorizada. Sin emuladores, instalaciones, ejecución instrumentada, cambios .gitignore, commits/merges/push.
+
 ## Fase 5A — Implementación recuperada y verificación automática completa (2026-12-09)
 
 Autorizada exclusivamente Fase 5A en feature/phase-5. El prompt original se recuperó y contrastó con el código; motor GIF/MP4/WebP, modelo temporal, pipeline, perfil animado separado, POC debug, fixtures y pruebas ya existían. No se reinició el desarrollo ni se descartaron cambios. No había documento 5A ni compilación activa; PROGRESS aún describía 4B.

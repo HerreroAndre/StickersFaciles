@@ -1,0 +1,20 @@
+phase=5B
+android.codec_tests=COMPILED_NOT_EXECUTED
+APK debug bytes=65825422
+ABI debug=arm64-v8a,armeabi-v7a,x86,x86_64
+POC_ASSETS debug=2023
+GIF_LICENSE debug=true
+APK release bytes=5826934
+ABI release=arm64-v8a,armeabi-v7a,x86,x86_64
+POC_ASSETS release=0
+GIF_LICENSE release=true
+DEPENDENCY com.github.bumptech.glide:gifdecoder:5.0.9 bytes=18072 sha256=04b8d8df82d429c18f35854ab42f3d00b93435d3d933813f68ea06b74f8891a8
+DEPENDENCY_NATIVE_ENTRIES=0
+GIF_CLASSES_JAR bytes=17873
+JVM tests=182 failures=0 errors=0 skipped=0
+LINT 0 errors, 119 warnings
+C:\desarrollo_android\StickersFaciles\app\src\debug\res\values\animation_poc_strings.xml:12: Warning: Formatting %d followed by words ("imágenes"): This should probably be a plural rather than a string [PluralsCandidate]
+C:\desarrollo_android\StickersFaciles\app\src\debug\res\values\animation_poc_strings.xml:26: Warning: Formatting %d followed by words ("imágenes"): This should probably be a plural rather than a string [PluralsCandidate]
+C:\desarrollo_android\StickersFaciles\app\src\main\java\com\dmc\stickersfaciles\feature\editor\animation\FrameReader.kt:29: Warning: Use the KTX function createBitmap instead? [UseKtx]
+C:\desarrollo_android\StickersFaciles\app\src\main\java\com\dmc\stickersfaciles\feature\editor\animation\FrameReader.kt:74: Warning: Use the KTX function createBitmap instead? [UseKtx]
+C:\desarrollo_android\StickersFaciles\app\src\main\java\com\dmc\stickersfaciles\feature\editor\animation\FrameReader.kt:138: Warning: Use the KTX function createBitmap instead? [UseKtx]

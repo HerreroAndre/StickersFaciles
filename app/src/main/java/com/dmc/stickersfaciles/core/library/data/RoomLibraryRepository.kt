@@ -80,15 +80,20 @@ class RoomLibraryRepository(
             try {
                 val hash = file.inputStream().use { store.stage(it, staged) }
                 val info = inspectMedia(staged)
-                require(!info.animated && info.mime in listOf("image/png", "image/jpeg", "image/webp"))
+                require(info.mime in listOf("image/png", "image/jpeg", "image/webp") && (!info.animated || info.mime == "image/webp"))
+                if (info.animated) {
+                    val animated = com.dmc.stickersfaciles.feature.editor.animation.AnimationInspector().inspect(staged)
+                    val limits = com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities
+                    require(animated.durationUs <= limits.LOCAL_MAX_DURATION_MS * 1000 && animated.frames.size in 2..limits.MAX_OUTPUT_FRAMES && staged.length() <= limits.LOCAL_MAX_BYTES && info.width <= limits.LOCAL_MAX_SIDE && info.height <= limits.LOCAL_MAX_SIDE)
+                }
                 val existing = dao.assetByHash(hash)
                 val path = store.publish(staged, hash)
-                val asset = existing ?: MediaAsset(UUID.randomUUID().toString(), hash, path, info.mime, file.length(), info.width, info.height, false)
+                val asset = existing ?: MediaAsset(UUID.randomUUID().toString(), hash, path, info.mime, file.length(), info.width, info.height, info.animated, info.durationMs)
                 val now = System.currentTimeMillis()
                 database.withTransaction {
                     require(tags.all { tag -> dao.tags().any { it.id == tag } } && packs.all { pack -> dao.packs().any { it.id == pack } })
                     if (existing == null) dao.insertAsset(asset)
-                    dao.insertSticker(StickerEntity(id, name.trim().take(120).ifBlank { stickerName(null, hash) }, "STATIC", asset.id, favorite, now, now))
+                    dao.insertSticker(StickerEntity(id, name.trim().take(120).ifBlank { stickerName(null, hash) }, if (info.animated) "ANIMATED" else "STATIC", asset.id, favorite, now, now))
                     tags.forEach { dao.addLabel(StickerTag(id, it)) }
                     packs.forEach { pack ->
                         val next = (dao.memberships().filter { it.packId == pack }.maxOfOrNull { it.position } ?: -1) + 1

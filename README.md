@@ -2,9 +2,9 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: implementación de Fase 5A recuperada y completada; 162 pruebas JVM aprobadas, Lint 0 errores/108 advertencias y compilación/aislamiento release correctos.** GIF, MP4 compatible y WebP animado, tiempos variables, recorte/velocidad/transformaciones, WebP real y perfil animado separado. Laboratorio solo debug; sin editor animado definitivo ni integración de exportación animada (5B no autorizada). [Informe 5A](docs/PHASE_5A_VALIDATION.md).
+**Estado: Fase 5B implementada sobre 5A aprobada; 182 pruebas JVM aprobadas, Lint 0 errores/119 advertencias y compilación/aislamiento release correctos.** Editor animado desde GIF/MP4 compatible/WebP, herramientas/capas/bordes, reproducción, borradores recuperables, Biblioteca y paquetes animados oficiales. Room v5 con migración no destructiva. Pruebas instrumentadas compiladas, no ejecutadas; pipeline y compatibilidad real con clientes pendientes de dispositivo. [Informe 5B](docs/PHASE_5B_VALIDATION.md). Fase 6 no iniciada.
 
-Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan borradores v1/v2, Room v4, originales, importación y exportación estática.
+Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan los borradores estáticos v1/v2, originales, importación y exportación estática; los animados usan v3 y Room migra de v4 a v5.
 
 ## Funcionalidades implementadas
 
@@ -19,7 +19,7 @@ Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pen
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release continúa pendiente; el editor animado, los stickers sonoros funcionales, ZIP y papelera también siguen pendientes. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release la segmentación continúa pendiente; también los stickers sonoros funcionales, ZIP y papelera. El editor animado está implementado y su validación física sigue pendiente. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
 
 ## Editor estático
 
@@ -29,9 +29,19 @@ Incluye lienzo con transparencia/zoom/desplazamiento, recorte libre/1:1/original
 
 Borradores privados versionados, autoguardado y respaldo recuperable, sin modificar originales. Guardar crea un PNG en Biblioteca como entidad nueva, con nombre/favorito/etiquetas/paquetes; bytes idénticos se deduplican. Guardar y exportar abre el sistema existente y requiere completar un paquete válido, sin publicación automática.
 
-Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Experimento/guía física/diagnóstico: [PHASE_4B_VALIDATION.md](docs/PHASE_4B_VALIDATION.md). Dependencia incorporada en 4B: LiteRT 2.1.0 solo debug; sin permisos nuevos y Room v4. Borradores leen v1/v2, máscara por hash y respaldo sin destruir originales. CPU fuera de main; llamadas nativas canceladas pueden terminar, pero sus resultados se descartan. Medición histórica de 4B: APK debug 64.253.158 bytes (LiteRT arm64-v8a/x86_64; 32 bits sin garantía), release 5.550.874 bytes sin modelo/runtime. La corrección Lint API 29/30 previa se conserva. Para diagnóstico: Android Studio → Logcat → tag:StickerSegmentation. No se han ejecutado pruebas físicas ni inferencia del modelo.
+Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Experimento/guía física/diagnóstico: [PHASE_4B_VALIDATION.md](docs/PHASE_4B_VALIDATION.md). Dependencia incorporada en 4B: LiteRT 2.1.0 solo debug; sin permisos nuevos; 4B mantuvo Room v4. Sus borradores leen v1/v2, máscara por hash y respaldo sin destruir originales. CPU fuera de main; llamadas nativas canceladas pueden terminar, pero sus resultados se descartan. Medición histórica de 4B: APK debug 64.253.158 bytes (LiteRT arm64-v8a/x86_64; 32 bits sin garantía), release 5.550.874 bytes sin modelo/runtime. La corrección Lint API 29/30 previa se conserva. Para diagnóstico: Android Studio → Logcat → tag:StickerSegmentation. No se han ejecutado pruebas físicas ni inferencia del modelo.
 
-## Motor animado y laboratorio debug
+## Editor animado
+
+Crear → Sticker animado permite elegir MP4, GIF/WebP o un animado de Biblioteca, con guía previa de límites y Más información. El original se copia a un borrador privado. La línea temporal muestra fragmento, posición y duración resultante; incluye miniaturas acotadas, búsqueda, extremos y alternativas accesibles. Velocidades sencillas, reproducción/pausa/repetición, recorte/giro/volteos, texto/emojis y borde. Tamaño y capas son opciones secundarias.
+
+El lienzo muestra frames editados y comparte renderer con la salida. Preview reducida, procesamiento fuera de main, cancelación y autoguardado; historial conjunto de 40 recetas. Borradores animados v3 con checksum/respaldo, sin convertir estáticos v1/v2. Guardar crea WebP animado en Biblioteca con deduplicación física y nueva identidad; nombre opcional, favorito, etiquetas y paquetes. No hay eliminación automática de fondo animado ni audio.
+
+Exportación desde Biblioteca, selección, Paquetes y Guardar y exportar: paquetes homogéneos estáticos/animados de 3–30, división conservando orden, icono estático y revisión antes de publicar/enviar. Un medio de más de diez segundos requiere recorte explícito. El proveedor y administrador existentes mantienen versiones/históricos/estados por cliente; cambiar el tipo requiere otra identidad.
+
+Verificación: 182 JVM aprobadas, Lint 0 errores/119 advertencias, debug/release/aislamiento correctos; nueve casos nuevos de integración/migración instrumentados compilados sin ejecutar. APK medidos: debug 65.825.422 bytes, release 5.826.934 bytes. Sin dependencias o motores nuevos. Guía, arquitectura, archivos y recorridos pendientes en [PHASE_5B_VALIDATION.md](docs/PHASE_5B_VALIDATION.md).
+
+## Motor animado y laboratorio debug (5A)
 
 En debug: Crear → Laboratorio de animaciones · POC-02. Antes de elegir un archivo se muestran formatos y límites separados de entrada, resultado local y WhatsApp. Permite recortar tiempo, cambiar velocidad, consultar miniatura, generar y reproducir WebP animado o cancelar. No pide FPS ni parámetros de compresión. No guarda en Biblioteca ni publica paquetes.
 

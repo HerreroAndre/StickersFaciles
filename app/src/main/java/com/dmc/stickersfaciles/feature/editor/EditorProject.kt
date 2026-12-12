@@ -41,16 +41,18 @@ data class EditRecipe(
     companion object { const val MAX_PIXELS = 4_194_304L }
 }
 data class EditorProject(val id: String, val name: String, val originalHash: String, val sourceWidth: Int,
-    val sourceHeight: Int, val mime: String, val created: Long, val modified: Long, val revision: Long, val recipe: EditRecipe) {
+    val sourceHeight: Int, val mime: String, val created: Long, val modified: Long, val revision: Long, val recipe: EditRecipe, val animation: AnimatedEdit? = null) {
     fun validate() {
         require(id.matches(Regex("[a-f0-9-]{36}")) && name.length <= 120 && originalHash.matches(Regex("[a-f0-9]{64}")))
         require(sourceWidth in 1..100_000 && sourceHeight in 1..100_000 && revision >= 0)
-        require(mime in listOf("image/png", "image/jpeg", "image/webp"))
+        require(mime in if (animation == null) listOf("image/png", "image/jpeg", "image/webp") else listOf("image/gif", "image/webp", "video/mp4"))
         recipe.validate()
+        animation?.validate()
+        if (animation != null) require(recipe.width <= com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE && recipe.height <= com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE && recipe.mask == null && recipe.strokes.isEmpty())
     }
     fun outputId(): String = java.util.UUID.nameUUIDFromBytes(DraftCodec.encode(this)).toString()
 }
-data class DraftEntry(val id: String, val name: String?, val modified: Long, val recovered: Boolean = false, val damaged: Boolean = false)
+data class DraftEntry(val id: String, val name: String?, val modified: Long, val recovered: Boolean = false, val damaged: Boolean = false, val animated: Boolean = false)
 
 /** Forty recipes, shared immutable lists, no bitmaps; history is session-only. */
 class EditHistory(initial: EditRecipe) {
@@ -76,21 +78,25 @@ object EditGeometry {
         return max(16, (width * scale).toInt()) to max(16, (height * scale).toInt())
     }
     /** Original normalized coordinates -> final normalized coordinates, including border padding. */
-    fun map(point: EditPoint, recipe: EditRecipe, sw: Int, sh: Int, inverse: Boolean = false): EditPoint {
+    fun map(point: EditPoint, recipe: EditRecipe, sw: Int, sh: Int, inverse: Boolean = false, fit: Boolean = false): EditPoint {
         val cw = (recipe.crop.right - recipe.crop.left) * sw
         val ch = (recipe.crop.bottom - recipe.crop.top) * sh
         val rad = Math.toRadians(recipe.angle.toDouble()); val c = cos(rad).toFloat(); val s = sin(rad).toFloat()
         val bw = abs(c) * cw + abs(s) * ch; val bh = abs(s) * cw + abs(c) * ch
         val pad = recipe.border * min(recipe.width, recipe.height) + if (recipe.border > 0) 2f else 0f
+        val scale = min((recipe.width - 2 * pad) / bw,(recipe.height - 2 * pad) / bh)
+        val outputW = if(fit) bw*scale else recipe.width-2*pad
+        val outputH = if(fit) bh*scale else recipe.height-2*pad
+        val offsetX = (recipe.width-outputW)/2;val offsetY=(recipe.height-outputH)/2
         val fx = if (recipe.flipX) -1 else 1; val fy = if (recipe.flipY) -1 else 1
         if (!inverse) {
             val x = ((point.x - recipe.crop.left) * sw - cw / 2) * fx
             val y = ((point.y - recipe.crop.top) * sh - ch / 2) * fy
-            return EditPoint((pad + (x * c - y * s + bw / 2) * (recipe.width - 2 * pad) / bw) / recipe.width,
-                (pad + (x * s + y * c + bh / 2) * (recipe.height - 2 * pad) / bh) / recipe.height)
+            return EditPoint((offsetX + (x * c - y * s + bw / 2) * outputW / bw) / recipe.width,
+                (offsetY + (x * s + y * c + bh / 2) * outputH / bh) / recipe.height)
         }
-        val x = (point.x * recipe.width - pad) * bw / (recipe.width - 2 * pad) - bw / 2
-        val y = (point.y * recipe.height - pad) * bh / (recipe.height - 2 * pad) - bh / 2
+        val x = (point.x * recipe.width - offsetX) * bw / outputW - bw / 2
+        val y = (point.y * recipe.height - offsetY) * bh / outputH - bh / 2
         return EditPoint(((x * c + y * s) * fx + cw / 2) / sw + recipe.crop.left,
             ((-x * s + y * c) * fy + ch / 2) / sh + recipe.crop.top)
     }

@@ -24,6 +24,7 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: EditorUiState()
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: com.dmc.stickersfaciles.core.library.Library()
     val p = state.project
+    var advancedTools by rememberSaveable(p?.id) { mutableStateOf(false) }
     var tool by rememberSaveable(p?.id) { mutableIntStateOf(-1) }
     var selected by rememberSaveable(p?.id) { mutableStateOf<String?>(null) }
     var crop by remember(p?.id) { mutableStateOf(p?.recipe?.crop ?: EditCrop()) }
@@ -38,12 +39,20 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
     var soft by rememberSaveable { mutableFloatStateOf(.5f) }
     var restore by rememberSaveable { mutableStateOf(false) }
     var save by rememberSaveable { mutableStateOf(false) }
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle,vm) {
+        val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm?.pause();vm?.persistOnStop() }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer);vm?.pause() }
+    }
     BackHandler { if (!state.busy) vm?.close(onClose) ?: onClose() }
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val controlsHeight = minOf(280.dp, maxHeight * .38f)
         val showGestureHint = maxHeight >= 480.dp
         Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.edit_title)) }, navigationIcon = {
+        TopAppBar(title = { Text(stringResource(if(p?.animation!=null) R.string.anim_title else R.string.edit_title)) }, navigationIcon = {
             TextButton(enabled = !state.busy, onClick = { vm?.close(onClose) ?: onClose() }) { Text(stringResource(R.string.navigate_back)) }
         }, actions = {
             TextButton(enabled = state.canUndo && !state.busy && tool != 0, onClick = { vm?.undo() }) { Text(stringResource(R.string.edit_undo)) }
@@ -54,9 +63,10 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(if (state.savingDraft) R.string.edit_autosaving else R.string.edit_processing))
         }
+        state.progress?.let { Text(stringResource(R.string.anim_progress,it.attempt,it.completed,it.total)) }
         if (state.busy) TextButton(onClick = { vm?.cancel() }) { Text(stringResource(R.string.cancel)) }
         if (state.error) {
-            Text(stringResource(R.string.edit_error), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(state.animationIssue?.let(::animatedError) ?: R.string.edit_error), color = MaterialTheme.colorScheme.error)
             TextButton(onClick = { vm?.retry() }) { Text(stringResource(R.string.retry)) }
         }
         if (state.recovered) Text(stringResource(R.string.edit_recovered))
@@ -67,9 +77,13 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                 if (showGestureHint) Text(stringResource(R.string.edit_canvas_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
                 TextButton(onClick = { viewportReset++ }) { Text(stringResource(R.string.edit_fit)) }
             }
+            if (p.animation!=null && vm!=null) Column(Modifier.heightIn(max=if(tool==8) 280.dp else 170.dp).verticalScroll(rememberScrollState())) { AnimatedTimeline(p,state,vm,tool) }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                listOf(R.string.edit_crop, R.string.edit_rotate, R.string.edit_dimensions, R.string.edit_background,
-                    R.string.edit_text, R.string.edit_emojis, R.string.edit_border, R.string.edit_layers).forEachIndexed { index, label ->
+                val tools=if(p.animation==null) (0..7).toList() else listOf(8,9,0,1,4,5,6)+if(advancedTools) listOf(2,7) else emptyList()
+                val labels=listOf(R.string.edit_crop, R.string.edit_rotate, R.string.edit_dimensions, R.string.edit_background,
+                    R.string.edit_text, R.string.edit_emojis, R.string.edit_border, R.string.edit_layers,R.string.anim_duration,R.string.anim_speed)
+                tools.forEach { index ->
+                    val label=labels[index]
                     FilterChip(tool == index, {
                         if (tool == 0) return@FilterChip
                         tool = if (tool == index) -1 else index
@@ -78,6 +92,7 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                     }, enabled = !state.busy, label = { Text(stringResource(label)) })
                 }
             }
+            if(p.animation!=null) TextButton(enabled=!state.busy,onClick={advancedTools=!advancedTools}) { Text(stringResource(R.string.anim_more)) }
             if (tool >= 0) Column(Modifier.fillMaxWidth().heightIn(max = controlsHeight).verticalScroll(rememberScrollState())) {
                 EditorControls(p, tool, selected, crop, ::updateCrop, { ratio ->
                     cropRatio = ratio; updateCrop(crop)
@@ -85,20 +100,26 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                     if (apply) vm?.change(rotatedSize(p, p.recipe.copy(crop = crop)))
                     tool = -1; vm?.showCrop(false)
                 }, brush, soft, restore, { brush = it }, { soft = it }, { restore = it }, { selected = it }, { vm?.change(it) })
-                if (tool == 3 && vm != null) EditorBackgroundExtras(vm)
+                if (tool == 3 && vm != null && p.animation == null) EditorBackgroundExtras(vm)
             }
         } else if (!state.busy) Text(stringResource(R.string.edit_no_project))
         }
     }
     if (save && p != null) {
         var name by remember(p.id) { mutableStateOf(p.name) }
+        var saveOptions by remember(p.id) { mutableStateOf(false) }
         var favorite by remember { mutableStateOf(false) }
         var tags by remember { mutableStateOf(setOf<String>()) }
         var packs by remember { mutableStateOf(setOf<String>()) }
-        AlertDialog(onDismissRequest = { if (!state.busy) save = false }, title = { Text(stringResource(R.string.edit_save_title)) },
+        AlertDialog(onDismissRequest = { if (!state.busy) { vm?.pause();save = false } }, title = { Text(stringResource(R.string.edit_save_title)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 state.preview?.let { Image(it.asImageBitmap(), stringResource(R.string.edit_preview), Modifier.fillMaxWidth().height(160.dp)) }
+                if(p.animation!=null) TextButton(enabled=!state.busy,onClick={vm?.play()}) { Text(stringResource(if(state.playing) R.string.anim_pause else R.string.anim_play)) }
                 OutlinedTextField(name, { name = it.take(120) }, label = { Text(stringResource(R.string.edit_optional_name)) })
+                if(p.animation?.localCompatible==false) Text(stringResource(R.string.anim_local_limit,com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_DURATION_MS/1000),color=MaterialTheme.colorScheme.error)
+                else if(p.animation?.whatsappCompatible==false) Text(stringResource(R.string.anim_wa_limit,com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.WHATSAPP_MAX_DURATION_MS/1000))
+                if(p.animation!=null) TextButton(onClick={saveOptions=!saveOptions}) { Text(stringResource(R.string.anim_more)) }
+                if(p.animation==null || saveOptions) {
                 Row { Checkbox(favorite, { favorite = it }); Text(stringResource(R.string.favorite)) }
                 Text(stringResource(R.string.tags))
                 library.tags.forEach { tag -> Row {
@@ -108,16 +129,17 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                 library.packs.forEach { pack -> Row {
                     Checkbox(pack.id in packs, { packs = if (it) packs + pack.id else packs - pack.id }); Text(pack.name)
                 } }
-                if (state.error) Text(stringResource(R.string.edit_error))
+                }
+                if (state.error) Text(stringResource(state.animationIssue?.let(::animatedError) ?: R.string.edit_error))
             } },
             confirmButton = { Column {
-                Button(enabled = !state.busy, onClick = {
+                Button(enabled = !state.busy && p.animation?.localCompatible != false, onClick = {
                     vm?.save(name, favorite, tags, packs) { save = false; vm.close(onLibrary) }
                 }) { Text(stringResource(R.string.edit_save_library)) }
-                TextButton(enabled = !state.busy, onClick = {
+                TextButton(enabled = !state.busy && p.animation?.localCompatible != false, onClick = {
                     vm?.save(name, favorite, tags, packs) { id -> save = false; vm.close { onExport(listOf(id), name, null) } }
                 }) { Text(stringResource(R.string.edit_save_export)) }
             } },
-            dismissButton = { TextButton(enabled = !state.busy, onClick = { save = false }) { Text(stringResource(R.string.cancel)) } })
+            dismissButton = { TextButton(enabled = !state.busy, onClick = { vm?.pause();save = false }) { Text(stringResource(R.string.cancel)) } })
     }
 }

@@ -12,7 +12,7 @@ class DraftFiles(private val root: File) {
         return File(root, id)
     }
     fun original(id: String) = File(directory(id), "original")
-    fun create(id: String, input: InputStream, checkCancelled: () -> Unit = {}): String {
+    fun create(id: String, input: InputStream, maximumBytes: Long = 64L * 1024 * 1024, checkCancelled: () -> Unit = {}): String {
         val dir = directory(id); check(dir.mkdirs())
         val temp = File(dir, "original.part")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -22,7 +22,7 @@ class DraftFiles(private val root: File) {
                 while (true) {
                     checkCancelled()
                     val n = input.read(buffer); if (n < 0) break; if (n == 0) continue
-                    total += n; require(total <= 64L * 1024 * 1024)
+                    total += n; require(total <= maximumBytes)
                     out.write(buffer, 0, n); digest.update(buffer, 0, n)
                 }
                 out.fd.sync()
@@ -94,7 +94,7 @@ class DraftFiles(private val root: File) {
     fun list(): List<DraftEntry> = root.listFiles().orEmpty().filter {
         it.isDirectory && it.name.matches(Regex("[a-f0-9-]{36}")) && (File(it, "state.bin").exists() || File(it, "previous.bin").exists())
     }.map { dir ->
-        try { val (p, backup) = load(dir.name); DraftEntry(p.id, p.name, p.modified, backup) }
+        try { val (p, backup) = load(dir.name); DraftEntry(p.id, p.name, p.modified, backup, animated = p.animation != null) }
         catch (_: Exception) { DraftEntry(dir.name, null, dir.lastModified(), damaged = true) }
     }.sortedByDescending { it.modified }
     @Synchronized fun discard(id: String) {
@@ -108,7 +108,7 @@ class DraftFiles(private val root: File) {
     }
 }
 object DraftCodec {
-    private const val VERSION = 2
+    private const val VERSION = 3
     fun encode(project: EditorProject): ByteArray {
         project.validate()
         val bytes = ByteArrayOutputStream()
@@ -133,13 +133,18 @@ object DraftCodec {
                 o.writeFloat(l.outline); o.writeInt(l.outlineColor)
             }
         }
-        if (project.recipe.mask != null) DataOutputStream(bytes).use { o ->
+        if (project.recipe.mask != null || project.animation != null) DataOutputStream(bytes).use { o ->
             val ref = project.recipe.mask
-            o.writeBoolean(true); o.writeUTF(ref.hash); o.writeInt(ref.width); o.writeInt(ref.height)
+            o.writeBoolean(ref != null)
+            if (ref != null) { o.writeUTF(ref.hash); o.writeInt(ref.width); o.writeInt(ref.height) }
+            project.animation?.let { a ->
+                o.writeLong(a.durationUs); o.writeLong(a.selection.startUs); o.writeLong(a.selection.endUs)
+                o.writeInt(a.selection.speedPermille); o.writeInt(a.selection.loops); o.writeBoolean(a.audioOmitted)
+            }
         }
         val payload = bytes.toByteArray(); require(payload.size <= 8_000_000)
         return ByteArrayOutputStream().also { result -> DataOutputStream(result).use { out ->
-            out.writeInt(0x53464544); out.writeInt(if (project.recipe.mask == null) 1 else VERSION); out.writeInt(payload.size); out.write(payload)
+            out.writeInt(0x53464544); out.writeInt(if (project.animation != null) 3 else if (project.recipe.mask == null) 1 else 2); out.writeInt(payload.size); out.write(payload)
             out.write(MessageDigest.getInstance("SHA-256").digest(payload))
         } }.toByteArray()
     }
@@ -172,12 +177,13 @@ object DraftCodec {
             EditLayer(lid, LayerKind.entries[kind], i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat(),
                 i.readInt(), i.readBoolean(), i.readInt(), i.readInt(), i.readFloat(), i.readInt())
         }
-        val mask = if (version == 2) {
+        val mask = if (version >= 2) {
             require(i.available() > 0)
             if (i.readBoolean()) EditMaskRef(i.readUTF(), i.readInt(), i.readInt()) else null
         } else null
+        val animation = if (version == 3) AnimatedEdit(i.readLong(), com.dmc.stickersfaciles.feature.editor.animation.AnimationSelection(i.readLong(), i.readLong(), i.readInt(), i.readInt()), i.readBoolean()) else null
         require(i.available() == 0)
         return EditorProject(id, name, hash, sw, sh, mime, created, modified, revision,
-            EditRecipe(crop, angle, fx, fy, w, h, strokes, layers, border, color, mask)).also { it.validate() }
+            EditRecipe(crop, angle, fx, fy, w, h, strokes, layers, border, color, mask), animation).also { it.validate() }
     }
 }

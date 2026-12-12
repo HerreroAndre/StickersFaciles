@@ -40,10 +40,10 @@ fun EditorCanvas(state: EditorUiState, tool: Int, selected: String?, brush: Floa
     fun sourceAt(point: Offset): EditPoint {
         val x = (point.x - size.width / 2f - pan.x) / zoom + size.width / 2f
         val y = (point.y - size.height / 2f - pan.y) / zoom + size.height / 2f
-        return EditGeometry.map(EditPoint((x - left) / fitWidth, (y - top) / fitHeight), viewRecipe, p.sourceWidth, p.sourceHeight, true)
+        return EditGeometry.map(EditPoint((x - left) / fitWidth, (y - top) / fitHeight), viewRecipe, p.sourceWidth, p.sourceHeight, true, fit = p.animation != null)
     }
     fun display(point: EditPoint): Offset {
-        val mapped = EditGeometry.map(point, viewRecipe, p.sourceWidth, p.sourceHeight)
+        val mapped = EditGeometry.map(point, viewRecipe, p.sourceWidth, p.sourceHeight, fit = p.animation != null)
         return Offset(left + mapped.x * fitWidth, top + mapped.y * fitHeight)
     }
     val latestCrop by rememberUpdatedState(crop)

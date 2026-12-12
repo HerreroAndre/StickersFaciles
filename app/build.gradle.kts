@@ -120,13 +120,14 @@ tasks.register<JavaExec>("evaluateAnimatedWebp") {
     }
 }
 
-// Explicit 5A evidence only; reads completed build outputs without rebuilding or running Android.
-tasks.register("reportAnimationVerification") {
+// Reports are separate per phase; historic 5A evidence is not overwritten by a 5B report.
+fun registerAnimationReport(taskName: String, phase: String, evidencePath: String) {
+tasks.register(taskName) {
     notCompatibleWithConfigurationCache("Explicit animation artifact evidence.")
     mustRunAfter("assembleDebug", "testDebugUnitTest", "assembleDebugAndroidTest", "verifyReleasePocIsolation", "lintDebug")
     doLast {
         val generated = layout.buildDirectory.get().asFile
-        val lines = mutableListOf("phase=5A", "android.codec_tests=COMPILED_NOT_EXECUTED")
+        val lines = mutableListOf("phase=$phase", "android.codec_tests=COMPILED_NOT_EXECUTED")
         for (variant in listOf("debug", "release")) {
             val apks = generated.resolve("outputs/apk/" + variant).listFiles().orEmpty().filter { it.extension == "apk" }
             check(apks.isNotEmpty())
@@ -160,10 +161,14 @@ tasks.register("reportAnimationVerification") {
         lines += "LINT " + Regex("[0-9]+ errors?, [0-9]+ warnings?").findAll(lint).lastOrNull()?.value
         lines += lint.lineSequence().filter { it.contains("Warning:") && (it.contains("animation", true) || it.contains("AnimationLab", true)) }.toList()
         val text = lines.joinToString("\n") + "\n"
-        rootProject.file("tools/animation/verification-evidence.txt").writeText(text)
+        rootProject.file(evidencePath).writeText(text)
         logger.lifecycle(text)
     }
 }
+
+}
+registerAnimationReport("reportAnimationVerification", "5A", "tools/animation/verification-evidence.txt")
+registerAnimationReport("reportAnimatedEditorVerification", "5B", "tools/animation/phase-5b-verification.txt")
 
 // Explicit report: never resolves or executes the desktop ONNX evaluation.
 tasks.register("reportDebugSegmentationVerification") {

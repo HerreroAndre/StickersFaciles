@@ -190,7 +190,8 @@ fun StickersFacilesApp(
             }
             composable("export") {
                 com.dmc.stickersfaciles.feature.whatsapp.export.ExportScreen(padding, libraryViewModel, exportViewModel, exportSelection, exportName, exportSource,
-                    onAddTo = { id, ids -> managerPack = id; managerIncoming = ids; navController.navigate("exportManager") })
+                    onAddTo = { id, ids -> managerPack = id; managerIncoming = ids; navController.navigate("exportManager") },
+                    onEdit = { id -> editorViewModel?.create(sticker=id);navController.navigate("editor") })
             }
             composable("exportManager") {
                 com.dmc.stickersfaciles.feature.whatsapp.export.ExportManagerScreen(padding, exportViewModel, libraryViewModel, managerPack, managerIncoming,

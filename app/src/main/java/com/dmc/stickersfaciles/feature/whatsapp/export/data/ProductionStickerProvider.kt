@@ -24,6 +24,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
     }
     private fun published() = runBlocking(Dispatchers.IO) {
         database.exportDao().published().filter { b ->
+            if (b.pack.kind != b.snapshot.kind || b.snapshot.kind !in listOf("STATIC","ANIMATED")) return@filter false
             val icon = files.resource(b.snapshot, b.snapshot.icon)
             icon.isFile && icon.length() == b.snapshot.iconBytes &&
                 b.stickers.all { s -> files.resource(b.snapshot, s.filename).let { file -> file.isFile && file.length() == s.bytes } }
@@ -46,7 +47,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         for (b in bundles) {
             if (metadata) {
                 val row = listOf(b.pack.externalId, b.name, b.publisher, b.snapshot.icon,
-                    "", "", "", "", "", "", b.snapshot.version.toString(), 0, 0)
+                    "", "", "", "", "", "", b.snapshot.version.toString(), 0, if (b.animated) 1 else 0)
                 cursor.addRow(chosen.map { row[columns.indexOf(it)] })
             } else for (s in b.stickers) {
                 val row = listOf(s.filename, s.emojis, s.accessibility)
@@ -79,7 +80,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val s = b.stickers.firstOrNull { it.filename == name }
         val bytes = if (name == b.snapshot.icon) b.snapshot.iconBytes else s?.bytes ?: throw FileNotFoundException("Unregistered resource")
         val hash = if (name == b.snapshot.icon) b.snapshot.iconHash else requireNotNull(s).hash
-        // At most 100 KiB per open; never decode images, convert, or scan library here.
+        // Bounded by the immutable snapshot type: icon 50 KiB, static 100 KiB, animation 500 KiB. No decoding.
         if (!runBlocking(Dispatchers.IO) { files.intact(b.snapshot, name, bytes, hash) })
             throw FileNotFoundException("Resource integrity failure")
         return ParcelFileDescriptor.open(files.resource(b.snapshot, name), ParcelFileDescriptor.MODE_READ_ONLY)

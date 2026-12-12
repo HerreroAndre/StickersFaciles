@@ -49,8 +49,8 @@
     <string name="export_error_count">Selecciona entre 3 y 30 stickers por parte, sin repetir elementos.</string>
     <string name="export_error_metadata">Revisa nombre, editor y metadatos. Son obligatorios, sin caracteres de control y con un máximo de 128 caracteres.</string>
     <string name="export_error_emoji">Revisa los emojis del elemento %1$d: entre uno y tres, separados por comas.</string>
-    <string name="export_error_type">El elemento %1$d no es una imagen estática compatible. No se convierten animaciones.</string>
-    <string name="export_error_compression">El elemento %1$d no pudo ajustarse al límite sin bajar del umbral de calidad. Selecciona otra imagen.</string>
+    <string name="export_error_type">El elemento %1$d no corresponde al tipo de este paquete. Prepará estáticos y animados por separado.</string>
+    <string name="export_error_compression">El elemento %1$d no pudo ajustarse al límite con calidad suficiente. Elegí otro archivo o un fragmento más corto en el editor.</string>
     <string name="export_error_limit">Se alcanzó el perfil conservador de diez paquetes publicados. Los preparados siguen privados. Puedes retirar explícitamente otro paquete desde el administrador para liberar una plaza local.</string>
     <string name="export_error_storage">No se pudo completar la operación. Comprueba el espacio disponible y reintenta. Los originales se conservan.</string>
     <string name="export_error_integrity">El recurso %1$d falta, está corrupto o no cumple el perfil. Reimporta el original o prepara otro paquete.</string>

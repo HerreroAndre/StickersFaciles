@@ -34,7 +34,8 @@ class ExportFiles(private val root: File) {
     }) }
     suspend fun intact(snapshot: ExportSnapshot, name: String, bytes: Long, hash: String): Boolean {
         val f = resource(snapshot, name)
-        return bytes in 1..ExportProfile.MAX_BYTES && f.isFile && f.length() == bytes && hash(f) == hash
+        val maximum = if (name == snapshot.icon) ExportProfile.ICON_BYTES else if (snapshot.kind == "ANIMATED") com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.WHATSAPP_MAX_BYTES else ExportProfile.MAX_BYTES
+        return bytes in 1..maximum && f.isFile && f.length() == bytes && hash(f) == hash
     }
     suspend fun copy(source: File, target: File): String = source.inputStream().use { input ->
         FileOutputStream(target).use { output -> copyAndHash(input, output).also { output.fd.sync() } }

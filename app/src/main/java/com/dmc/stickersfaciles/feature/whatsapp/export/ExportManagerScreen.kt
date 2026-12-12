@@ -79,7 +79,8 @@ fun ExportManagerScreen(padding: PaddingValues, vm: ExportViewModel?, libraryVm:
                     Row {
                         ExportImage(vm?.repository?.files?.resource(b.snapshot,b.snapshot.icon),Modifier.size(64.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(b.name,style=MaterialTheme.typography.titleMedium)
+                            Text(stringResource(if(b.animated) R.string.filter_animated else R.string.filter_static))
+                Text(b.name,style=MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.manage_version,b.snapshot.version,b.stickers.size))
                             Text(stringResource(if (b.pack.retiredAt!=null) R.string.manage_retired else if(b.active()) R.string.manage_published else R.string.manage_prepared))
                             if(changes(b)) Text(stringResource(R.string.manage_changes))
@@ -107,7 +108,7 @@ private fun ExportFeedback(state: ExportUiState, vm: ExportViewModel?) {
         TextButton(onClick={vm?.cancel()}) { Text(stringResource(R.string.cancel)) }
     }
     if(state.issue!=null) {
-        Text(stringResource(issueLabel(state.issue),state.failedPosition?:0),color=MaterialTheme.colorScheme.error)
+        Text(exportIssueMessage(state.issue,state.failedPosition?:0),color=MaterialTheme.colorScheme.error)
         TextButton(enabled=!state.busy,onClick={vm?.retryCatalog()}) { Text(stringResource(R.string.retry)) }
     }
     if(state.cancelled) Text(stringResource(R.string.manage_cancelled))
@@ -165,12 +166,13 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
     val local=library.packs.firstOrNull { it.id==b.pack.sourcePackId }
     val selectedItems=entries.map { value -> editItem(value,emoji(value)) }
     val valid=entries.size in 3..30 && ExportProfile.text(name) && ExportProfile.text(publisher) &&
-        selectedItems.all { item -> ExportProfile.emojis(ExportProfile.parseEmojis(item.emojis)) && (item.libraryId == null || library.stickers.any { it.id == item.libraryId && it.type == StickerType.STATIC && !it.asset.animated }) }
+        selectedItems.all { item -> ExportProfile.emojis(ExportProfile.parseEmojis(item.emojis)) && (item.libraryId == null || library.stickers.any { it.id == item.libraryId && ExportProfile.member(b.pack.kind,it) }) }
     BackHandler(editing) { if(!state.busy) editing=false }
     LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             TextButton(enabled=!state.busy,onClick=onBack) { Text(stringResource(R.string.navigate_back)) }
             Text(effectiveName,style=MaterialTheme.typography.titleLarge)
+            Text(stringResource(if(viewed.snapshot.kind=="ANIMATED") R.string.filter_animated else R.string.filter_static))
             Text(stringResource(R.string.manage_version,viewed.snapshot.version,viewed.stickers.size))
             Text(if(b.current==null) stringResource(R.string.manage_no_current) else stringResource(R.string.manage_current,requireNotNull(b.current).snapshot.version))
             Text(stringResource(R.string.manage_external_notice))
@@ -206,7 +208,7 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                         Text(stringResource(R.string.manage_item,entries.indexOf(entry)+1,original?.name ?: row?.accessibility.orEmpty()),Modifier.weight(1f))
                     }
                     if(item.libraryId!=null && original==null) Text(stringResource(R.string.export_error_integrity,entries.indexOf(entry)+1),color=MaterialTheme.colorScheme.error)
-                    if(original!=null && original.type!=StickerType.STATIC) Text(stringResource(R.string.export_error_type,entries.indexOf(entry)+1),color=MaterialTheme.colorScheme.error)
+                    if(original!=null && !ExportProfile.member(b.pack.kind,original)) Text(stringResource(R.string.export_error_type,entries.indexOf(entry)+1),color=MaterialTheme.colorScheme.error)
                     TextButton(enabled=!state.busy,onClick={iconToken=entry}) { Text(stringResource(R.string.manage_choose_icon)) }
                     OutlinedTextField(emoji(entry),{value->emojiEntries=emojiEntries.filterNot { it.startsWith("$entry=") }+"$entry=$value"},
                         enabled=!state.busy,label={Text(stringResource(R.string.export_emojis))},
@@ -224,7 +226,7 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                 }
             }
             item { Text(stringResource(R.string.manage_library),style=MaterialTheme.typography.titleMedium) }
-            items(library.stickers.filter { it.type==StickerType.STATIC && !it.asset.animated },key={"library-"+it.id}) { s ->
+            items(library.stickers.filter { ExportProfile.member(b.pack.kind,it) },key={"library-"+it.id}) { s ->
                 val represented=selectedItems.any { item ->
                     item.libraryId==s.id || b.history.firstOrNull { it.snapshot.id==item.snapshotId }?.stickers?.firstOrNull { it.position==item.position }?.let { it.sourceStickerId==s.id || it.sourceHash==s.asset.hash }==true
                 }
