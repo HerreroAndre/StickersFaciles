@@ -1,5 +1,15 @@
 # Hoja de ruta por fases
 
+## Estado vigente 2026-12-13 — Cierre automático exclusivo 6A
+
+5B revisada y aprobada documentalmente. Fase 6 dividida expresamente:
+- **6A:** motor sonoro e investigación oficial/POC-04 debug implementados y recuperados; 239 JVM, debug/release/aislamiento correctos, instrumentadas solo compiladas, Lint 0 errores/130 advertencias. Evidencia Opus host real; codecs/reproducción Android y aceptación Consumer/Business pendientes. Informe PHASE_6A_VALIDATION.md. Detenido en este límite.
+- **6B:** editor sonoro e integración definitiva; requiere autorización posterior.
+- **6C:** testing funcional general y correcciones; pendiente, no ejecutado en6A.
+- **6D:** rediseño visual y simplificación; pendiente, no iniciado.
+
+La API sonora fue publicada oficialmente desde10/12/2026; reemplaza el bloqueo histórico, pero no acredita compatibilidad física de Consumer/Business. Mantener Room v5, proveedor/snapshots de producción y todos los motores anteriores. No promover segmentación ni modificar SAF/WorkManager. Pendientes acumulados 3E/4B/5A/5B/exportaciones se conservan para6C; UX para6D. Las secciones siguientes son registros históricos y no autorizan otras subfases.
+
 ## Estado actual 2026-12-10
 
 Fase 5A aprobada documentalmente; Fase 5B autorizada e implementada: editor animado compartido, guía/línea temporal/reproducción/herramientas/capas/borradores v3, guardado en Biblioteca y exportación/administración animada mediante proveedor único. Room v5 con migración no destructiva 4→5 y esquemas anteriores conservados. Verificación completa correcta: 182 JVM aprobadas, Lint 0 errores/119 advertencias, instrumentadas solo compiladas y aislamiento release/ML/proveedor correcto. Sin dependencias nuevas ni cambios de SAF/segmentación. Informe PHASE_5B_VALIDATION.md.

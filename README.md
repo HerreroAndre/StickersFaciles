@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 5B implementada sobre 5A aprobada; 182 pruebas JVM aprobadas, Lint 0 errores/119 advertencias y compilación/aislamiento release correctos.** Editor animado desde GIF/MP4 compatible/WebP, herramientas/capas/bordes, reproducción, borradores recuperables, Biblioteca y paquetes animados oficiales. Room v5 con migración no destructiva. Pruebas instrumentadas compiladas, no ejecutadas; pipeline y compatibilidad real con clientes pendientes de dispositivo. [Informe 5B](docs/PHASE_5B_VALIDATION.md). Fase 6 no iniciada.
+**Estado: Fase 6A recuperada y verificada automáticamente; 239 pruebas JVM aprobadas, Lint 0 errores/130 advertencias y compilación debug/release/aislamiento correctos.** Motor sonoro local y POC-04 exclusivamente debug, sobre el editor estático/animado de 5B aprobado. Room v5, originales, borradores v1/v2/v3 y proveedor/snapshots de producción conservados. Instrumentadas solo compiladas; codecs, grabación/reproducción Android y compatibilidad real de clientes pendientes de dispositivo. [Informe 6A](docs/PHASE_6A_VALIDATION.md). 6B/6C/6D no iniciadas.
 
 Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan los borradores estáticos v1/v2, originales, importación y exportación estática; los animados usan v3 y Room migra de v4 a v5.
 
@@ -50,6 +50,14 @@ En debug: Crear → Laboratorio de animaciones · POC-02. Antes de elegir un arc
 APKs finales de 5A: debug 63.899.198 bytes, release 5.634.178 bytes. Evaluación host: WebP real de 3 imágenes/400 ms/326 bytes con alfa verificado; no es ejecución del encoder Android. Diez pruebas instrumentadas del motor y suite anterior compiladas, sin ejecutar.
 
 Guía, presupuestos, licencias, evidencia e inventario en [PHASE_5A_VALIDATION.md](docs/PHASE_5A_VALIDATION.md). La segmentación automática animada queda como evaluación documental, sin modificar el experimento 4B.
+
+## Motor sonoro y POC-04 (6A)
+
+En debug: Crear → Laboratorio sonoro. Importar audio/video con pista compatible o grabar con permiso de micrófono solicitado al pulsar. Elegir fragmento/volumen, preparar onda real de muestras y reproducir por acción propia; sincronización mediante silencio/recorte en Más información. Formatos/límites guiados y canales/bitrate automáticos. Entrada hasta 256MiB, salida local hasta30s; perfil WhatsApp separado hasta10s/1.000.000bytes. No guarda en Biblioteca ni borradores; integración definitiva reservada para6B.
+
+POC-04 prepara dibujos y tonos propios, sin compartir grabaciones/importaciones: paquetes estático y animado homogéneos de tres miembros, tercero sin sonido; Opus obligatorio y M4A solo si supera estructura/decodificación. Solicitud de alta y consulta independientes por Consumer/Business, sin inferir reproducción por retorno del intent. Grabador, permiso RECORD_AUDIO y proveedor experimental ausentes de release. El proveedor de producción continúa sin publicar sonido.
+
+Evidencia host Opus real: 6.365bytes/1s/51 paquetes, 48.000 muestras decodificadas mediante herramientas oficiales; no acredita MediaCodec/MediaMuxer Android ni clientes. No se agregaron dependencias Android. APK finales: debug65.621.434/release5.892.478bytes. Clasificación de requisitos, recuperación, advertencias, inventario y pendientes en [PHASE_6A_VALIDATION.md](docs/PHASE_6A_VALIDATION.md); arquitectura preparada documentalmente para6B, sin implementarla.
 
 ## Fuentes de WhatsApp y WhatsApp Business
 
@@ -100,8 +108,10 @@ Android SDK con compileSdk 37; Gradle 9.6.0 y JDK 25 solicitado para el daemon. 
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation :app:lintDebug --console=plain
 ```
+
+Los resultados siguientes son históricos; prevalece el informe 6A para el estado vigente.
 
 Resultado final de Fase 2: build correcto; **30 passed, 0 skipped, 0 failed** en pruebas unitarias. El APK instrumentado se compiló, sin ejecutarlo. No se iniciaron emuladores ni se realizaron pruebas manuales/visuales, instalaciones o POC.
 
@@ -117,6 +127,7 @@ La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se aparta
 
 ## Documentación
 
+- [Recuperación y validación del motor sonoro 6A](docs/PHASE_6A_VALIDATION.md)
 - [Requisitos](docs/REQUIREMENTS.md)
 - [Arquitectura y modelo definitivo de Fase 2](docs/ARCHITECTURE.md)
 - [Investigación histórica y POC propuestas](docs/TECHNICAL_RESEARCH.md)

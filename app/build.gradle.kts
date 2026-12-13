@@ -65,7 +65,9 @@ tasks.register("verifyReleasePocIsolation") {
             "com/dmc/stickersfaciles/feature/editor/experimental/",
             "com/google/ai/edge/litert/", "seg_open", "StickerSegmentation",
             "com/dmc/stickersfaciles/feature/editor/animation/lab/",
-            "AnimationLabViewModel", "animlab_"
+            "AnimationLabViewModel", "animlab_",
+            "com/dmc/stickersfaciles/feature/editor/audio/lab/",
+            ".poc.sounds", "SoundPocProvider", "AudioLabViewModel", "audiopoc_", "android.permission.RECORD_AUDIO"
         )
         apks.forEach { apk ->
             val process = ProcessBuilder(aapt2File.get().executable.get().asFile.absolutePath, "dump", "xmltree", apk.absolutePath, "--file", "AndroidManifest.xml")
@@ -86,7 +88,8 @@ tasks.register("verifyReleasePocIsolation") {
                 check(zip.entries().asSequence().none {
                     it.name.endsWith(".tflite") || it.name.endsWith(".onnx") ||
                         it.name.contains("litert", true) || it.name.contains("tensorflowlite", true) ||
-                        it.name.startsWith("assets/segmentation/") || it.name.startsWith("assets/animation_poc/")
+                        it.name.startsWith("assets/segmentation/") || it.name.startsWith("assets/animation_poc/") ||
+                        it.name.startsWith("assets/audio_poc/")
                 }) { "Segmentation model/runtime leaked into release" }
                 zip.entries().asSequence().filter {
                     it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
@@ -121,7 +124,7 @@ tasks.register<JavaExec>("evaluateAnimatedWebp") {
 }
 
 // Reports are separate per phase; historic 5A evidence is not overwritten by a 5B report.
-fun registerAnimationReport(taskName: String, phase: String, evidencePath: String) {
+fun registerAnimationReport(taskName: String, phase: String, evidencePath: String, pocAssets: String = "assets/animation_poc/") {
 tasks.register(taskName) {
     notCompatibleWithConfigurationCache("Explicit animation artifact evidence.")
     mustRunAfter("assembleDebug", "testDebugUnitTest", "assembleDebugAndroidTest", "verifyReleasePocIsolation", "lintDebug")
@@ -138,7 +141,7 @@ tasks.register(taskName) {
                         .filter { it.name.startsWith("lib/") && it.name.endsWith(".so") }
                         .map { it.name.split("/")[1] }.distinct().sorted().joinToString(",")
                     lines += "POC_ASSETS " + variant + "=" + zip.entries().asSequence()
-                        .filter { it.name.startsWith("assets/animation_poc/") }.sumOf { it.size }
+                        .filter { it.name.startsWith(pocAssets) }.sumOf { it.size }
                     lines += "GIF_LICENSE " + variant + "=" + (zip.getEntry("assets/licenses/gifdecoder-MIT.txt") != null)
                 }
             }
@@ -159,7 +162,7 @@ tasks.register(taskName) {
         lines += "JVM tests=" + total("tests") + " failures=" + total("failures") + " errors=" + total("errors") + " skipped=" + total("skipped")
         val lint = generated.resolve("intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt").readText()
         lines += "LINT " + Regex("[0-9]+ errors?, [0-9]+ warnings?").findAll(lint).lastOrNull()?.value
-        lines += lint.lineSequence().filter { it.contains("Warning:") && (it.contains("animation", true) || it.contains("AnimationLab", true)) }.toList()
+        lines += lint.lineSequence().filter { it.contains("Warning:") && (it.contains("animation", true) || it.contains("AnimationLab", true) || (phase == "6A" && it.contains("audio", true))) }.toList()
         val text = lines.joinToString("\n") + "\n"
         rootProject.file(evidencePath).writeText(text)
         logger.lifecycle(text)
@@ -169,6 +172,24 @@ tasks.register(taskName) {
 }
 registerAnimationReport("reportAnimationVerification", "5A", "tools/animation/verification-evidence.txt")
 registerAnimationReport("reportAnimatedEditorVerification", "5B", "tools/animation/phase-5b-verification.txt")
+registerAnimationReport("reportAudioVerification", "6A", "tools/audio/phase-6a-verification.txt", "assets/audio_poc/")
+
+// Host-only technical POC-04: no binaries, fixtures or extra dependencies enter Android variants.
+tasks.register<JavaExec>("evaluateStickerAudio") {
+    notCompatibleWithConfigurationCache("Explicit bounded host audio evaluation.")
+    dependsOn("compileDebugKotlin")
+    workingDir(rootProject.projectDir)
+    classpath = files(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) +
+        configurations.getByName("debugRuntimeClasspath").filter { it.extension == "jar" }
+    mainClass.set(rootProject.file("tools/audio/RunAudioEvaluation.java").absolutePath)
+    val captured = ByteArrayOutputStream()
+    standardOutput = captured; errorOutput = captured; isIgnoreExitValue = true
+    doLast {
+        val message = captured.toString(Charsets.UTF_8)
+        logger.lifecycle(message.takeLast(12000))
+        check(executionResult.get().exitValue == 0) { message.takeLast(12000) }
+    }
+}
 
 // Explicit report: never resolves or executes the desktop ONNX evaluation.
 tasks.register("reportDebugSegmentationVerification") {
