@@ -12,14 +12,16 @@ data class ExportSnapshot(@PrimaryKey val id: String, val packId: String, val ve
     @ColumnInfo(defaultValue = "''") val name: String = "", @ColumnInfo(defaultValue = "''") val publisher: String = "",
     val publishedAt: Long? = null, @ColumnInfo(defaultValue = "'UNKNOWN'") val integrity: String = "UNKNOWN",
     @ColumnInfo(defaultValue = "'SUBSET'") val sourceMode: String = "SUBSET", val originName: String? = null, @ColumnInfo(defaultValue = "'STATIC'") val kind: String = "STATIC")
+data class ExportSound(val name: String, val hash: String, val bytes: Long, val mime: String, val durationUs: Long, val sourceHash: String?)
 @Entity(primaryKeys = ["snapshotId", "position"], foreignKeys = [ForeignKey(entity = ExportSnapshot::class, parentColumns = ["id"], childColumns = ["snapshotId"], onDelete = ForeignKey.RESTRICT)], indices = [Index(value = ["snapshotId", "filename"], unique = true)])
 data class ExportSticker(val snapshotId: String, val position: Int, val sourceStickerId: String?, val filename: String, val hash: String, val bytes: Long, val width: Int, val height: Int, val emojis: String, val accessibility: String, val quality: Int,
-    val sourceHash: String? = null, val sourceName: String? = null, val sourceOrder: Int? = null, val baselineHash: String? = null)
+    val sourceHash: String? = null, val sourceName: String? = null, val sourceOrder: Int? = null, val baselineHash: String? = null, @Embedded(prefix = "sound_") val sound: ExportSound? = null)
 @Entity(primaryKeys = ["packId", "client"], foreignKeys = [ForeignKey(entity = ExportPack::class, parentColumns = ["id"], childColumns = ["packId"], onDelete = ForeignKey.RESTRICT)])
 data class ExportObservation(val packId: String, val client: String, val lastAttempt: Long?, val observed: Long, val result: String, val knownState: String, val clientVersion: String?,
     val attemptedVersion: Int? = null, val attemptFinished: Long? = null)
 data class ExportVersion(val snapshot: ExportSnapshot, val stickers: List<ExportSticker>)
 data class ExportBundle(val pack: ExportPack, val snapshot: ExportSnapshot, val stickers: List<ExportSticker>, val observations: List<ExportObservation> = emptyList(), val history: List<ExportVersion> = emptyList()) {
+    val hasSound get() = stickers.any { it.sound != null }
     val animated get() = snapshot.kind == "ANIMATED"
     val name get() = snapshot.name.ifEmpty { pack.name }
     val publisher get() = snapshot.publisher.ifEmpty { pack.publisher }
@@ -66,7 +68,7 @@ abstract class ExportDao {
         // A request contains its immutable snapshot ID; never enumerate or expose private preparations.
         val id = filename.removePrefix("s_").substringBefore('_')
         val s = snapshotById(id)?.takeIf { it.packId == p.id && it.publishedAt != null && it.integrity == "VALID" } ?: return null
-        return ExportBundle(p, s, stickers(s.id)).takeIf { filename == s.icon || it.stickers.any { row -> row.filename == filename } }
+        return ExportBundle(p, s, stickers(s.id)).takeIf { filename == s.icon || it.stickers.any { row -> row.filename == filename || row.sound?.name == filename } }
     }
 }
 
@@ -82,6 +84,16 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_name TEXT")
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_hash TEXT")
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_bytes INTEGER")
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_mime TEXT")
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_durationUs INTEGER")
+        db.execSQL("ALTER TABLE ExportSticker ADD COLUMN sound_sourceHash TEXT")
+    }
+}
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE ExportPack ADD COLUMN kind TEXT NOT NULL DEFAULT 'STATIC'")

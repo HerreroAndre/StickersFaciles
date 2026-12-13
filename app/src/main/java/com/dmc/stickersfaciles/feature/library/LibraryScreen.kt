@@ -103,6 +103,7 @@ fun StickerTile(sticker: Sticker, vm: LibraryViewModel?, selected: Boolean, onCl
         MediaPreview(sticker, vm?.repository?.file(sticker.asset.path), false, Modifier.fillMaxWidth().height(112.dp))
         Text(sticker.name, Modifier.padding(horizontal = 8.dp), maxLines = 2)
         Text(stringResource(typeLabel(sticker.type)), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall)
+        if (sticker.hasSound) Text(stringResource(R.string.sound_badge),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.labelSmall)
         if (sticker.favorite) Text(stringResource(R.string.favorite_badge), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall)
     }
 }

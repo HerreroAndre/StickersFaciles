@@ -42,7 +42,49 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
             val (w,h) = EditGeometry.dimensions(info.width,info.height)
             EditorProject(id,"",hash,info.width,info.height,info.mime,now,now,0,EditRecipe(width=w,height=h))
         }
-        drafts.save(project); project
+        val complete = if (sticker?.audio != null) {
+            val source = library.file(sticker.audio.path)
+            drafts.saveAudio(id, source, sticker.audio.hash)
+            val track = com.dmc.stickersfaciles.feature.editor.audio.AudioInspector().inspect(source).tracks.single()
+            project.copy(sound = SoundEdit.initial(sticker.audio.hash, source.length(), track).let {
+                it.copy(selection = it.selection.copy(offsetUs = sticker.audioOffsetMs * 1000))
+            })
+        } else project
+        drafts.save(complete); complete
+    }
+    suspend fun createForSound(uri:String):EditorProject = withContext(Dispatchers.IO) {
+        // Classify the selected content once; MIME supplied by a document provider is not trusted.
+        val workspace = com.dmc.stickersfaciles.feature.editor.audio.AudioWorkspace(File(cache,"visual-selection"))
+        val source = workspace.import { resolver.openInputStream(Uri.parse(uri)) }.first
+        try {
+            val head=ByteArray(12)
+            source.inputStream().use { it.read(head) }
+            val text=String(head,Charsets.ISO_8859_1)
+            val animated=if(text.substring(4,8)=="ftyp") true else com.dmc.stickersfaciles.core.library.data.inspectMedia(source).animated
+            create(Uri.fromFile(source).toString(),animated=animated)
+        } finally { source.delete() }
+    }
+    suspend fun importSound(project: EditorProject, uri: String?, useVideo: Boolean = false): Pair<File,com.dmc.stickersfaciles.feature.editor.audio.AudioInfo> = withContext(Dispatchers.IO) {
+        val workspace = soundWorkspace(project)
+        val source = if (useVideo) drafts.original(project.id) else workspace.import { resolver.openInputStream(Uri.parse(requireNotNull(uri))) }.first
+        source to com.dmc.stickersfaciles.feature.editor.audio.AudioInspector().inspect(source)
+    }
+    fun soundWorkspace(project: EditorProject) = com.dmc.stickersfaciles.feature.editor.audio.AudioWorkspace(File(cache,"sound-" + project.id))
+    suspend fun stageSound(project: EditorProject, file: File, track: com.dmc.stickersfaciles.feature.editor.audio.AudioTrackInfo, fromVideo: Boolean): SoundEdit = withContext(Dispatchers.IO) {
+        val hash = com.dmc.stickersfaciles.feature.editor.audio.AudioEngine.hash(file)
+        val context=currentCoroutineContext()
+        if(!fromVideo || hash!=project.originalHash) drafts.saveAudio(project.id,file,hash) { context.ensureActive() }
+        SoundEdit.initial(hash,file.length(),track,fromVideo,project.animation?.selection?.startUs ?: 0,
+            if (fromVideo) animationInfo(project).videoOffsetUs else 0)
+    }
+    suspend fun releaseSoundTemporary(id:String,file:File?) = withContext(Dispatchers.IO) {
+        if(file!=null && file.parentFile?.absoluteFile==File(cache,"sound-"+id).absoluteFile) file.delete()
+    }
+    suspend fun soundPreview(project: EditorProject, sound: SoundEdit,
+        progress: (com.dmc.stickersfaciles.feature.editor.audio.AudioProgress) -> Unit = {}) = withContext(Dispatchers.IO) {
+        com.dmc.stickersfaciles.feature.editor.audio.AudioEngine().process(
+            drafts.soundFile(project,sound),sound.track.index,sound.selection,
+            com.dmc.stickersfaciles.feature.editor.audio.AudioTarget.LOCAL,soundWorkspace(project),progress=progress)
     }
     suspend fun animationInfo(project: EditorProject): AnimationInfo = withContext(Dispatchers.IO) {
         inspection.withLock {
@@ -84,14 +126,16 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
                 } catch (e: Throwable) { file.delete();throw e }
             }
         }
+        var soundResult: java.io.File? = null
         try {
+            project.sound?.let { soundResult = soundPreview(project,it).file }
             ensureActive()
             val resultHash=result.inputStream().use { input -> com.dmc.stickersfaciles.core.library.data.copyAndHash(input,object:java.io.OutputStream(){
                 override fun write(b:Int) {}
                 override fun write(b:ByteArray,off:Int,len:Int) {}
             }) }
             val token=project.outputId()+"|"+resultHash+"|"+name+"|"+favorite+"|"+tags.sorted().joinToString(",")+"|"+packs.sorted().joinToString(",")
-            library.saveEdited(result,UUID.nameUUIDFromBytes(token.toByteArray(Charsets.UTF_8)).toString(),name,favorite,tags,packs)
-        } finally { result.delete() }
+            library.saveEditedWithAudio(result,soundResult,UUID.nameUUIDFromBytes(token.toByteArray(Charsets.UTF_8)).toString(),name,favorite,tags,packs)
+        } finally { result.delete(); soundResult?.delete() }
     }
 }

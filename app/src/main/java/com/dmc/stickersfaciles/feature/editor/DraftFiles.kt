@@ -52,6 +52,39 @@ class DraftFiles(private val root: File) {
         val bytes = file.readBytes(); require(SoftMask.hash(bytes) == ref.hash)
         return SoftMask.decode(bytes).also { require(it.width == ref.width && it.height == ref.height) }
     }
+    fun audioFile(id: String, hash: String): File {
+        require(hash.matches(Regex("[a-f0-9]{64}")))
+        return File(File(directory(id), "audio"), hash + ".source")
+    }
+    fun soundFile(project: EditorProject, sound: SoundEdit): File =
+        if(sound.fromVideo && sound.hash==project.originalHash) original(project.id) else audioFile(project.id,sound.hash)
+    @Synchronized fun saveAudio(id: String, source: File, hash: String, checkCancelled: () -> Unit = {}): File {
+        require(source.length() in 1..com.dmc.stickersfaciles.feature.editor.audio.AudioCapabilities.MAX_INPUT_BYTES)
+        require(com.dmc.stickersfaciles.feature.editor.audio.AudioEngine.hash(source) == hash)
+        val target = audioFile(id, hash)
+        check(target.parentFile!!.isDirectory || target.parentFile!!.mkdirs())
+        if (!target.exists()) {
+            val temp = File.createTempFile("audio-", ".part", target.parentFile)
+            try {
+                FileOutputStream(temp).use { out ->
+                    source.inputStream().use { input ->
+                        val block=ByteArray(65536)
+                        while(true) { checkCancelled();val n=input.read(block);if(n<0) break;out.write(block,0,n) }
+                    }
+                    out.fd.sync()
+                }
+                move(temp, target)
+            } finally { temp.delete() }
+        }
+        require(com.dmc.stickersfaciles.feature.editor.audio.AudioEngine.hash(target) == hash)
+        return target
+    }
+    fun verifySound(project: EditorProject) {
+        project.sound?.let {
+            val f = soundFile(project,it)
+            require(f.isFile && f.length() == it.bytes && com.dmc.stickersfaciles.feature.editor.audio.AudioEngine.hash(f) == it.hash)
+        }
+    }
     fun verify(project: EditorProject) {
         val file = original(project.id); require(file.isFile)
         val digest = MessageDigest.getInstance("SHA-256")
@@ -65,11 +98,12 @@ class DraftFiles(private val root: File) {
         project.validate()
         val dir = directory(project.id); check(original(project.id).isFile)
         project.recipe.mask?.let { readMask(project.id, it) }
+        verifySound(project)
         val bytes = DraftCodec.encode(project)
         val current = File(dir, "state.bin")
         val previous = File(dir, "previous.bin")
         // Only a verified previous recipe may become the fallback.
-        if (current.isFile && current.length() in 1..8_388_608 && runCatching { val old = DraftCodec.decode(current.readBytes()); old.recipe.mask?.let { readMask(old.id, it) }; old.id == project.id }.getOrDefault(false)) {
+        if (current.isFile && current.length() in 1..8_388_608 && runCatching { val old = DraftCodec.decode(current.readBytes()); old.recipe.mask?.let { readMask(old.id, it) }; verifySound(old); old.id == project.id }.getOrDefault(false)) {
             val backup = File(dir, "previous.part")
             FileOutputStream(backup).use { out -> current.inputStream().use { it.copyTo(out) }; out.fd.sync() }
             move(backup, previous)
@@ -86,6 +120,7 @@ class DraftFiles(private val root: File) {
                 require(file.length() in 1..8_388_608)
                 val p = DraftCodec.decode(file.readBytes()); require(p.id == id); verify(p)
                 p.recipe.mask?.let { readMask(id, it) }
+                verifySound(p)
                 return p to (index != 0)
             } catch (_: Exception) { /* Try only the known fallback, never guess a project from loose bytes. */ }
         }
@@ -108,9 +143,10 @@ class DraftFiles(private val root: File) {
     }
 }
 object DraftCodec {
-    private const val VERSION = 3
+    private const val VERSION = 4
     fun encode(project: EditorProject): ByteArray {
         project.validate()
+        if (project.sound != null) return encodeSound(project)
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { o ->
             o.writeUTF(project.id); o.writeUTF(project.name); o.writeUTF(project.originalHash)
@@ -148,6 +184,38 @@ object DraftCodec {
             out.write(MessageDigest.getInstance("SHA-256").digest(payload))
         } }.toByteArray()
     }
+    private fun encodeSound(project: EditorProject): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { o ->
+            val base = encode(project.copy(sound = null))
+            o.writeInt(base.size); o.write(base)
+            val s = requireNotNull(project.sound); val t = s.track; val v = s.selection
+            o.writeUTF(s.hash); o.writeLong(s.bytes); o.writeInt(t.index); o.writeUTF(t.mime)
+            o.writeInt(t.rate); o.writeInt(t.channels); o.writeLong(t.durationUs); o.writeLong(t.startUs)
+            o.writeUTF(t.language.orEmpty()); o.writeBoolean(s.fromVideo)
+            o.writeLong(v.startUs); o.writeLong(v.endUs); o.writeLong(v.offsetUs); o.writeLong(v.tailUs)
+            o.writeFloat(v.gain); o.writeBoolean(v.normalize)
+        }
+        val payload = bytes.toByteArray(); require(payload.size <= 8_000_000)
+        return ByteArrayOutputStream().also { result -> DataOutputStream(result).use { o ->
+            o.writeInt(0x53464544); o.writeInt(4); o.writeInt(payload.size); o.write(payload)
+            o.write(MessageDigest.getInstance("SHA-256").digest(payload))
+        } }.toByteArray()
+    }
+    private fun decodeSoundPayload(payload: ByteArray): EditorProject {
+        val i = DataInputStream(ByteArrayInputStream(payload))
+        val size = i.readInt(); require(size in 44..8_000_000 && size <= i.available())
+        val base = ByteArray(size).also(i::readFully)
+        require(java.nio.ByteBuffer.wrap(base).getInt(4) in 1..3) // No nested v4 envelopes.
+        val project = decode(base)
+        val hash = i.readUTF(); val bytes = i.readLong()
+        val index = i.readInt(); val mime = i.readUTF(); val rate = i.readInt(); val channels = i.readInt()
+        val duration = i.readLong(); val pts = i.readLong(); val language = i.readUTF(); val video = i.readBoolean()
+        val selection = com.dmc.stickersfaciles.feature.editor.audio.AudioSelection(i.readLong(), i.readLong(), i.readLong(), i.readLong(), i.readFloat(), i.readBoolean())
+        require(i.available() == 0)
+        val track = com.dmc.stickersfaciles.feature.editor.audio.AudioTrackInfo(index, mime, rate, channels, duration, pts, language.takeIf { it.isNotEmpty() })
+        return project.copy(sound = SoundEdit(hash, bytes, track, selection, video)).also { it.validate() }
+    }
     fun decode(bytes: ByteArray): EditorProject {
         require(bytes.size <= 8_388_608)
         val input = DataInputStream(ByteArrayInputStream(bytes))
@@ -158,6 +226,10 @@ object DraftCodec {
         val digest = ByteArray(32).also(input::readFully)
         require(MessageDigest.isEqual(digest, MessageDigest.getInstance("SHA-256").digest(payload)))
         val i = DataInputStream(ByteArrayInputStream(payload))
+        if (version == 4) {
+            // Skip the legacy-compatible prefix by decoding v4's explicit base envelope below.
+            return decodeSoundPayload(payload)
+        }
         val id = i.readUTF(); val name = i.readUTF(); val hash = i.readUTF()
         val sw = i.readInt(); val sh = i.readInt(); val mime = i.readUTF()
         val created = i.readLong(); val modified = i.readLong(); val revision = i.readLong()

@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +19,9 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: EditorUiState()
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library
     var animatedInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) { vm?.createVisualForSound(uri.toString());onEditor() }
+    }
     var choose by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf<DraftEntry?>(null) }
     var rename by remember { mutableStateOf<DraftEntry?>(null) }
@@ -47,7 +49,15 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
         }
         AnimationLabEntry()
         AudioLabEntry()
-        CreationOption(AppIcons.Sound, stringResource(R.string.sound_title), stringResource(R.string.sound_description))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(AppSpacing.large)) {
+                Text(stringResource(R.string.sound_title),style=MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.sound_create_guide))
+                Button(enabled=vm!=null && !state.busy,onClick={soundPicker.launch(arrayOf("image/png","image/jpeg","image/webp","image/gif","video/mp4"))}) {
+                    Text(stringResource(R.string.sound_choose_visual))
+                }
+            }
+        }
         Text(stringResource(R.string.edit_drafts), style = MaterialTheme.typography.titleLarge)
         if (state.drafts.isEmpty()) Text(stringResource(R.string.edit_empty_drafts))
         state.drafts.forEach { draft ->
@@ -76,16 +86,4 @@ fun CreateScreen(padding: PaddingValues, vm: EditorViewModel? = null, libraryVm:
     discard?.let { draft -> ConfirmDelete(draft.name ?: stringResource(R.string.edit_unnamed),
         stringResource(R.string.edit_discard_notice), { discard = null }) { vm?.discard(draft.id) } }
     rename?.let { draft -> NameDialog(stringResource(R.string.rename), draft.name.orEmpty(), { rename = null }) { vm?.renameDraft(draft.id, it) } }
-}
-
-@Composable
-private fun CreationOption(icon: ImageVector, title: String, description: String) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(AppSpacing.large), verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(description)
-            Text(stringResource(R.string.editor_pending), style = MaterialTheme.typography.labelLarge)
-        }
-    }
 }

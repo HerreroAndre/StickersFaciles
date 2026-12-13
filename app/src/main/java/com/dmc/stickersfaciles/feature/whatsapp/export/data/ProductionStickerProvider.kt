@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.dmc.stickersfaciles.StickersFacilesApplication
 import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportProfile
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.SoundExportAvailability
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -24,15 +25,18 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
     }
     private fun published() = runBlocking(Dispatchers.IO) {
         database.exportDao().published().filter { b ->
+            if (!SoundExportAvailability.canPublish(b.hasSound)) return@filter false
             if (b.pack.kind != b.snapshot.kind || b.snapshot.kind !in listOf("STATIC","ANIMATED")) return@filter false
             val icon = files.resource(b.snapshot, b.snapshot.icon)
             icon.isFile && icon.length() == b.snapshot.iconBytes &&
-                b.stickers.all { s -> files.resource(b.snapshot, s.filename).let { file -> file.isFile && file.length() == s.bytes } }
+                b.stickers.all { s -> files.resource(b.snapshot, s.filename).let { file -> file.isFile && file.length() == s.bytes } && (s.sound?.let { sound -> files.resource(b.snapshot,sound.name).let { it.isFile && it.length()==sound.bytes } } ?: true) }
         }
     }
     private fun bundle(id: String) = published().firstOrNull { it.pack.externalId == id } ?: throw FileNotFoundException("Published pack unavailable")
     private fun historical(id: String, filename: String) = runBlocking(Dispatchers.IO) {
-        database.exportDao().historical(id, filename) ?: throw FileNotFoundException("Published resource unavailable")
+        val b=database.exportDao().historical(id, filename) ?: throw FileNotFoundException("Published resource unavailable")
+        if(!SoundExportAvailability.canPublish(b.hasSound)) throw FileNotFoundException("Publication unavailable")
+        b
     }
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
         require(selection == null && selectionArgs == null && sortOrder == null)
@@ -50,7 +54,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
                     "", "", "", "", "", "", b.snapshot.version.toString(), 0, if (b.animated) 1 else 0)
                 cursor.addRow(chosen.map { row[columns.indexOf(it)] })
             } else for (s in b.stickers) {
-                val row = listOf(s.filename, s.emojis, s.accessibility)
+                val row = listOf(s.filename, s.emojis, s.accessibility, s.sound?.name)
                 cursor.addRow(chosen.map { row[columns.indexOf(it)] })
             }
         }
@@ -66,8 +70,8 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
             "stickers" -> { bundle(path[1]); "vnd.android.cursor.dir/vnd.${ExportProfile.AUTHORITY}.stickers" }
             else -> {
                 val b = historical(path[1], path[2])
-                require(path[2] == b.snapshot.icon || b.stickers.any { it.filename == path[2] })
-                if (path[2] == b.snapshot.icon) "image/png" else "image/webp"
+                require(path[2] == b.snapshot.icon || b.stickers.any { it.filename == path[2] || it.sound?.name == path[2] })
+                if (path[2] == b.snapshot.icon) "image/png" else b.stickers.firstNotNullOfOrNull { it.sound?.takeIf { s -> s.name==path[2] } }?.mime ?: "image/webp"
             }
         }
     }
@@ -78,8 +82,9 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val b = historical(path[1], path[2])
         val name = path[2]
         val s = b.stickers.firstOrNull { it.filename == name }
-        val bytes = if (name == b.snapshot.icon) b.snapshot.iconBytes else s?.bytes ?: throw FileNotFoundException("Unregistered resource")
-        val hash = if (name == b.snapshot.icon) b.snapshot.iconHash else requireNotNull(s).hash
+        val sound = b.stickers.firstNotNullOfOrNull { it.sound?.takeIf { s -> s.name==name } }
+        val bytes = sound?.bytes ?: if (name == b.snapshot.icon) b.snapshot.iconBytes else s?.bytes ?: throw FileNotFoundException("Unregistered resource")
+        val hash = sound?.hash ?: if (name == b.snapshot.icon) b.snapshot.iconHash else requireNotNull(s).hash
         // Bounded by the immutable snapshot type: icon 50 KiB, static 100 KiB, animation 500 KiB. No decoding.
         if (!runBlocking(Dispatchers.IO) { files.intact(b.snapshot, name, bytes, hash) })
             throw FileNotFoundException("Resource integrity failure")
@@ -98,6 +103,6 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
             "android_play_store_link", "ios_app_download_link", "sticker_pack_publisher_email", "sticker_pack_publisher_website",
             "sticker_pack_privacy_policy_website", "sticker_pack_license_agreement_website", "image_data_version",
             "whatsapp_will_not_cache_stickers", "animated_sticker_pack")
-        val STICKERS = arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text")
+        val STICKERS = arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name")
     }
 }

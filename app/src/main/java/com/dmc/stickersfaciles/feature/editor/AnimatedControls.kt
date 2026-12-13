@@ -85,7 +85,7 @@ fun AnimatedTimeline(p:EditorProject,state:EditorUiState,vm:EditorViewModel,tool
         }
         if (!a.localCompatible) Text(stringResource(R.string.anim_local_limit,AnimationCapabilities.LOCAL_MAX_DURATION_MS/1000),color=MaterialTheme.colorScheme.error)
         else if (!a.whatsappCompatible) Text(stringResource(R.string.anim_wa_limit,AnimationCapabilities.WHATSAPP_MAX_DURATION_MS/1000))
-        if (a.audioOmitted) Text(stringResource(R.string.anim_audio),style=MaterialTheme.typography.labelSmall)
+        if (a.audioOmitted && p.sound==null) Text(stringResource(R.string.anim_audio),style=MaterialTheme.typography.labelSmall)
     }
 }
 

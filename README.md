@@ -2,7 +2,7 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 6A recuperada y verificada automáticamente; 239 pruebas JVM aprobadas, Lint 0 errores/130 advertencias y compilación debug/release/aislamiento correctos.** Motor sonoro local y POC-04 exclusivamente debug, sobre el editor estático/animado de 5B aprobado. Room v5, originales, borradores v1/v2/v3 y proveedor/snapshots de producción conservados. Instrumentadas solo compiladas; codecs, grabación/reproducción Android y compatibilidad real de clientes pendientes de dispositivo. [Informe 6A](docs/PHASE_6A_VALIDATION.md). 6B/6C/6D no iniciadas.
+**Estado: Fase 6B implementada y verificada automáticamente: 273 JVM aprobadas, Lint 0 errores/136 advertencias y debug/release/aislamiento correctos. [Informe 6B](docs/PHASE_6B_VALIDATION.md).** Sonido opcional en el editor compartido y Biblioteca, borradores v4 compatibles y Room v6 con migración explícita. Publicación sonora definitiva bloqueada hasta POC-04 física y aprobación expresa. Originales, borradores anteriores y snapshots conservados. Grabación/reproducción/sincronización Android y compatibilidad real de clientes pendientes. Instrumentadas solo compiladas; 6C/6D/7 no iniciadas.
 
 Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan los borradores estáticos v1/v2, originales, importación y exportación estática; los animados usan v3 y Room migra de v4 a v5.
 
@@ -19,7 +19,7 @@ Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pen
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release la segmentación continúa pendiente; también los stickers sonoros funcionales, ZIP y papelera. El editor animado está implementado y su validación física sigue pendiente. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release la segmentación continúa pendiente; también la publicación sonora definitiva, ZIP y papelera. Los stickers con sonido local ya se editan y guardan en Biblioteca. El editor animado está implementado y su validación física sigue pendiente. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
 
 ## Editor estático
 
@@ -35,7 +35,7 @@ Base manual aprobada: [PHASE_4_VALIDATION.md](docs/PHASE_4_VALIDATION.md). Exper
 
 Crear → Sticker animado permite elegir MP4, GIF/WebP o un animado de Biblioteca, con guía previa de límites y Más información. El original se copia a un borrador privado. La línea temporal muestra fragmento, posición y duración resultante; incluye miniaturas acotadas, búsqueda, extremos y alternativas accesibles. Velocidades sencillas, reproducción/pausa/repetición, recorte/giro/volteos, texto/emojis y borde. Tamaño y capas son opciones secundarias.
 
-El lienzo muestra frames editados y comparte renderer con la salida. Preview reducida, procesamiento fuera de main, cancelación y autoguardado; historial conjunto de 40 recetas. Borradores animados v3 con checksum/respaldo, sin convertir estáticos v1/v2. Guardar crea WebP animado en Biblioteca con deduplicación física y nueva identidad; nombre opcional, favorito, etiquetas y paquetes. No hay eliminación automática de fondo animado ni audio.
+El lienzo muestra frames editados y comparte renderer con la salida. Preview reducida, procesamiento fuera de main, cancelación y autoguardado; historial conjunto de 40 recetas. Borradores animados v3 con checksum/respaldo, sin convertir estáticos v1/v2. Guardar crea WebP animado en Biblioteca con deduplicación física y nueva identidad; nombre opcional, favorito, etiquetas y paquetes. No hay eliminación automática de fondo animado. Sonido opcional desde la herramienta compartida de6B.
 
 Exportación desde Biblioteca, selección, Paquetes y Guardar y exportar: paquetes homogéneos estáticos/animados de 3–30, división conservando orden, icono estático y revisión antes de publicar/enviar. Un medio de más de diez segundos requiere recorte explícito. El proveedor y administrador existentes mantienen versiones/históricos/estados por cliente; cambiar el tipo requiere otra identidad.
 
@@ -51,11 +51,21 @@ APKs finales de 5A: debug 63.899.198 bytes, release 5.634.178 bytes. Evaluación
 
 Guía, presupuestos, licencias, evidencia e inventario en [PHASE_5A_VALIDATION.md](docs/PHASE_5A_VALIDATION.md). La segmentación automática animada queda como evaluación documental, sin modificar el experimento 4B.
 
-## Motor sonoro y POC-04 (6A)
+## Sonido en el editor compartido (6B)
+
+Crear → Sticker sonoro permite elegir imagen/animación y abre el mismo editor con Sonido. También se puede añadir desde un estático, animado, copia de Biblioteca o borrador. Grabar, importar audio, extraer deMP4 o Usar sonido delvideo (por decisión explícita). Guía previa deformatos/límites, recorte y volumen; valores exactos y sincronización como opciones secundarias. Onda de muestras reales, escucha/preview conjunta, reemplazo/quitar y Aplicar/Cancelar. Permiso demicrófono solo al pulsarGrabar; máximo30s y parada al salir/ON_STOP.
+
+Historial conjunto40 estados y autoguardado. Borradores sonorosv4 con hash/respaldo; anterioresv1/v2/v3 conservados y no convertidos innecesariamente. Guardar crea identidadnueva con visual yWAV independientes, deduplicación física, favorito/etiquetas/paquetes; el tipo visual sigue estático/animado. Indicador/filtro deaudio y reproducción explícita endetalle, nunca enminiaturas.
+
+Preview local mantiene la última imagen si sonidoes máslargo; si animaciónes máslarga continúa ensilencio. Repetición delciclo completo opcional. No se garantiza precisión física antes de6C ni equivalencia conloops externos.
+
+Conversión, snapshots sonorosRoom6 y proveedor oficial preparados, pero publicación/alta/exposición sonora bloqueadas por disponibilidad central sin interruptor. Exportaciones visuales anteriores disponibles. No se eliminaaudio silenciosamente paraexportar. Sin dependencias nuevas; RECORD_AUDIO genérico autorizado enrelease, POC/ML continúandebug. Informe en [PHASE_6B_VALIDATION.md](docs/PHASE_6B_VALIDATION.md), recorridos pendientes en [PHASE_6C_TEST_PLAN.md](docs/PHASE_6C_TEST_PLAN.md).
+
+## Motor sonoro y POC-04 (registro 6A)
 
 En debug: Crear → Laboratorio sonoro. Importar audio/video con pista compatible o grabar con permiso de micrófono solicitado al pulsar. Elegir fragmento/volumen, preparar onda real de muestras y reproducir por acción propia; sincronización mediante silencio/recorte en Más información. Formatos/límites guiados y canales/bitrate automáticos. Entrada hasta 256MiB, salida local hasta30s; perfil WhatsApp separado hasta10s/1.000.000bytes. No guarda en Biblioteca ni borradores; integración definitiva reservada para6B.
 
-POC-04 prepara dibujos y tonos propios, sin compartir grabaciones/importaciones: paquetes estático y animado homogéneos de tres miembros, tercero sin sonido; Opus obligatorio y M4A solo si supera estructura/decodificación. Solicitud de alta y consulta independientes por Consumer/Business, sin inferir reproducción por retorno del intent. Grabador, permiso RECORD_AUDIO y proveedor experimental ausentes de release. El proveedor de producción continúa sin publicar sonido.
+POC-04 prepara dibujos y tonos propios, sin compartir grabaciones/importaciones: paquetes estático y animado homogéneos de tres miembros, tercero sin sonido; Opus obligatorio y M4A solo si supera estructura/decodificación. Solicitud de alta y consulta independientes por Consumer/Business, sin inferir reproducción por retorno del intent. El proveedor y la interfaz experimental están ausentes de release. Desde6B, el grabador genérico y RECORD_AUDIO pertenecen a producción. El proveedor de producción continúa sin publicar sonido.
 
 Evidencia host Opus real: 6.365bytes/1s/51 paquetes, 48.000 muestras decodificadas mediante herramientas oficiales; no acredita MediaCodec/MediaMuxer Android ni clientes. No se agregaron dependencias Android. APK finales: debug65.621.434/release5.892.478bytes. Clasificación de requisitos, recuperación, advertencias, inventario y pendientes en [PHASE_6A_VALIDATION.md](docs/PHASE_6A_VALIDATION.md); arquitectura preparada documentalmente para6B, sin implementarla.
 
@@ -111,7 +121,7 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:verifyReleasePocIsolation :app:lintDebug --console=plain
 ```
 
-Los resultados siguientes son históricos; prevalece el informe 6A para el estado vigente.
+Los resultados siguientes son históricos; prevalece el informe 6B para el estado vigente.
 
 Resultado final de Fase 2: build correcto; **30 passed, 0 skipped, 0 failed** en pruebas unitarias. El APK instrumentado se compiló, sin ejecutarlo. No se iniciaron emuladores ni se realizaron pruebas manuales/visuales, instalaciones o POC.
 
@@ -127,6 +137,8 @@ La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se aparta
 
 ## Documentación
 
+- [Editor sonoro e integración preparada6B](docs/PHASE_6B_VALIDATION.md)
+- [Plan de testing6C, no ejecutado](docs/PHASE_6C_TEST_PLAN.md)
 - [Recuperación y validación del motor sonoro 6A](docs/PHASE_6A_VALIDATION.md)
 - [Requisitos](docs/REQUIREMENTS.md)
 - [Arquitectura y modelo definitivo de Fase 2](docs/ARCHITECTURE.md)

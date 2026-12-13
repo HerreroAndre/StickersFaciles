@@ -16,7 +16,7 @@
     <string name="anim_source_duration">Original completo: %1$.1f s. El fragmento seleccionado no elimina el resto.</string>
     <string name="anim_local_limit">Este fragmento es demasiado largo para guardarlo. Acortalo o elegí una velocidad que deje hasta %1$d segundos.</string>
     <string name="anim_wa_limit">Para WhatsApp, elegí un fragmento de hasta %1$d segundos. Podés conservar el resultado local más largo.</string>
-    <string name="anim_audio">El audio del archivo no se incorpora al sticker.</string>
+    <string name="anim_audio">El sonido del video no se añade automáticamente. Podés incorporarlo desde Sonido.</string>
     <string name="anim_play">Reproducir fragmento</string>
     <string name="anim_pause">Pausar</string>
     <string name="anim_loop">Repetir</string>

@@ -64,6 +64,7 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
     fun emoji(id: String) = emojiEntries.firstOrNull { it.startsWith("$id|") }?.substringAfter('|') ?: "😀"
     LaunchedEffect(state.prepared) { if (state.prepared.isNotEmpty()) step = 4 }
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if(compatible.any { it.hasSound }) item { Text(stringResource(R.string.sound_export_pending)) }
         item { Text(stringResource(R.string.export_step, step), style = MaterialTheme.typography.titleLarge) }
         item {
             if (state.issue != null) {
@@ -94,7 +95,7 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                 Text(stringResource(R.string.manage_add_existing))
                 state.bundles.filter { it.pack.kind==kind }.forEach { b ->
                     val base = b.current?.stickers ?: b.stickers
-                    val additions = compatible.filter { s -> base.none { it.sourceStickerId == s.id || it.sourceHash == s.asset.hash } }
+                    val additions = compatible.filter { s -> base.none { it.sourceStickerId == s.id || (it.sourceHash == s.asset.hash && it.sound?.sourceHash == s.audio?.hash) } }
                     TextButton(enabled = compatible.isNotEmpty() && !state.busy, onClick = { onAddTo(b.pack.id, compatible.map { it.id }) }) {
                         Text(stringResource(R.string.manage_destination, b.name, base.size, maxOf(0, 30-base.size)))
                     }
@@ -178,6 +179,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(b.name, style = MaterialTheme.typography.titleMedium)
+            if(b.hasSound) Text(stringResource(R.string.sound_export_pending))
             Text(stringResource(if(b.animated) R.string.filter_animated else R.string.filter_static))
             Text(stringResource(R.string.export_card, b.stickers.size, b.publisher))
             Text(stringResource(when(b.snapshot.state) { "PUBLISHED" -> R.string.export_published; "BROKEN" -> R.string.export_broken; else -> R.string.export_prepared }))
@@ -205,7 +207,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
                     Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.observed)))
                 }
                 val available = vm?.available(client) == true
-                TextButton(enabled = !busy && b.snapshot.state != "BROKEN" && available, onClick = { confirm = client.name }) { Text(stringResource(R.string.export_to_client, label)) }
+                TextButton(enabled = !busy && SoundExportAvailability.canPublish(b.hasSound) && b.snapshot.state != "BROKEN" && available, onClick = { confirm = client.name }) { Text(stringResource(R.string.export_to_client, label)) }
                 if (!available) Text(stringResource(R.string.export_unavailable))
                 TextButton(enabled = !busy && b.snapshot.state == "PUBLISHED", onClick = { vm?.refresh(b.pack.id, client) }) { Text(stringResource(R.string.export_query)) }
             }
@@ -243,6 +245,7 @@ fun exportIssueMessage(issue:ExportIssue,position:Int):String = if(issue==Export
     else stringResource(issueLabel(issue),position)
 
 fun issueLabel(value: ExportIssue) = when(value) {
+    ExportIssue.SOUND_PENDING -> R.string.sound_export_error
     ExportIssue.DURATION -> R.string.anim_export_duration
     ExportIssue.COUNT -> R.string.export_error_count
     ExportIssue.METADATA, ExportIssue.IDENTIFIER, ExportIssue.FILENAME -> R.string.export_error_metadata

@@ -41,13 +41,15 @@ data class EditRecipe(
     companion object { const val MAX_PIXELS = 4_194_304L }
 }
 data class EditorProject(val id: String, val name: String, val originalHash: String, val sourceWidth: Int,
-    val sourceHeight: Int, val mime: String, val created: Long, val modified: Long, val revision: Long, val recipe: EditRecipe, val animation: AnimatedEdit? = null) {
+    val sourceHeight: Int, val mime: String, val created: Long, val modified: Long, val revision: Long, val recipe: EditRecipe, val animation: AnimatedEdit? = null, val sound: SoundEdit? = null) {
     fun validate() {
         require(id.matches(Regex("[a-f0-9-]{36}")) && name.length <= 120 && originalHash.matches(Regex("[a-f0-9]{64}")))
         require(sourceWidth in 1..100_000 && sourceHeight in 1..100_000 && revision >= 0)
         require(mime in if (animation == null) listOf("image/png", "image/jpeg", "image/webp") else listOf("image/gif", "image/webp", "video/mp4"))
         recipe.validate()
         animation?.validate()
+        sound?.validate()
+        if(sound?.fromVideo==true) require(animation!=null && mime=="video/mp4" && sound.hash==originalHash)
         if (animation != null) require(recipe.width <= com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE && recipe.height <= com.dmc.stickersfaciles.feature.editor.animation.AnimationCapabilities.LOCAL_MAX_SIDE && recipe.mask == null && recipe.strokes.isEmpty())
     }
     fun outputId(): String = java.util.UUID.nameUUIDFromBytes(DraftCodec.encode(this)).toString()

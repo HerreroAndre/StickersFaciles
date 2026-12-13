@@ -29,7 +29,8 @@ data class PackSticker(@ColumnInfo val packId: String, val stickerId: String, va
 ], indices = [Index("tagId")])
 data class StickerTag(val stickerId: String, val tagId: String)
 
-data class StickerWithAsset(@Embedded val sticker: StickerEntity, @Relation(parentColumn = "visualId", entityColumn = "id") val asset: MediaAsset)
+data class StickerWithAsset(@Embedded val sticker: StickerEntity, @Relation(parentColumn = "visualId", entityColumn = "id") val asset: MediaAsset,
+    @Relation(parentColumn = "audioId", entityColumn = "id") val audio: MediaAsset? = null)
 data class LibrarySnapshot(
     val stickers: List<StickerWithAsset>, val packs: List<PackEntity>, val tags: List<TagEntity>,
     val memberships: List<PackSticker>, val labels: List<StickerTag>
@@ -62,7 +63,7 @@ abstract class LibraryDao {
     @Query("UPDATE PackEntity SET modified = :time WHERE id = :id") abstract suspend fun touchPack(id: String, time: Long)
 }
 
-@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 5, exportSchema = true)
+@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 6, exportSchema = true)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun syncDao(): SyncDao

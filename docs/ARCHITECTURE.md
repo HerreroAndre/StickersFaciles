@@ -1,5 +1,25 @@
 # Arquitectura
 
+## Fase 6B — Sonido opcional y publicación condicionada
+
+EditorProject añade SoundEdit opcional con recurso/hash, bytes, pista y metadatos reales, selección temporal de 6A y procedencia del video. STATIC/ANIMATED describen el visual; el sonido es independiente. EditorHistory reúne receta visual, animación y sonido en 40 estados con referencias inmutables. La herramienta contextual mantiene un candidato separado hasta Aplicar; Cancelar conserva la receta aplicada.
+
+DraftFiles sigue siendo el único almacén. v4 envuelve el formato visual v1/v2/v3 y la selección sonora en un payload checksummed; rechaza envolturas v4 anidadas. Sin audio se escriben los formatos anteriores. Los recursos se publican por hash antes de referenciarlos y previous.bin se valida con sus recursos. El sonido del mismo MP4 puede referenciar el original privado por hash, sin duplicarlo. No se purgan recursos de historial o respaldo.
+
+AudioRecorder de 6A pasa a main y mantiene un alias debug para POC-04. RECORD_AUDIO y micrófono opcional pertenecen al manifest principal; el permiso se solicita solo al pulsar Grabar, con explicación/denegación/Ajustes opcionales. Salir, cambiar herramienta/proyecto o recibir ON_STOP detiene/cancela la grabación y conserva el borrador aplicado. Sin servicios de grabación.
+
+AudioPlayback prepara y espera el seek de forma asíncrona. El propietario libera al pausar/salir. Se preparan lectores fuera de main antes de iniciar audio y se reutiliza un lector por ciclo. La onda procede de PCM real; se muestra progreso real de decodificación cuando está disponible y un indicador indeterminado para las demás etapas.
+
+El reloj conjunto usa positionUs mientras suena y reloj monotónico solo para la cola visual silenciosa. El ciclo abarca el máximo de ambas duraciones; mantiene el último frame si el sonido es más largo. Repetir preview repite el ciclo completo. Los primeros PTS se relacionan al elegir Usar sonido del video; la selección queda congelada al aplicar. Cambios visuales posteriores no alteran audio silenciosamente; la velocidad visual no estira el sonido. Precisión y latencia físicas pendientes, sin promesa de equivalencia con WhatsApp.
+
+Biblioteca expone audio/offset opcionales por la relación audioId existente. saveEditedWithAudio valida recursos, publica por hash y confirma identidad/favorito/etiquetas/paquetes en una transacción Room. Reintentos de la misma receta/opciones son idempotentes; bytes publicados antes de un rollback se conservan para recuperación. El WAV local hasta 30 segundos permite guardar sin exigir encoder Opus. Visual y audio son recursos independientes; no se incrusta audio en WebP.
+
+Room v6/MIGRATION_5_6 añade seis campos nullable sound_* a ExportSticker: nombre/hash/bytes/MIME/duración/sourceHash. Los snapshots anteriores no tienen sonido; esquemas 1–5 intactos y 6 exportado. El sonido queda congelado por miembro; actualizar/restaurar crea versión superior con nombres nuevos. baselineHash incorpora visual/audio/offset como fingerprint y sourceHash visual permite reutilizar derivados anteriores.
+
+SoundExportConverter prepara Opus y reutiliza recursos externos únicamente tras validación, sin recortar duración ni quitar audio implícitamente. SoundExportAvailability no tiene setter, preferencia o interruptor y bloquea publicación sonora. ExportRepository.publish rechaza antes de transacción/intent; ProductionStickerProvider filtra bundles y rechaza rutas de audio incluso ante una marca de publicación alterada fuera del repositorio. Columna oficial opcional y endpoint stickers_asset preparados; nunca se codifica o decodifica en Binder ni se exponen borradores, originales o temporales.
+
+Administrador indica audio y deshabilita publicar/enviar, conservando preparaciones, versiones y restauraciones privadas. Las exportaciones visuales anteriores mantienen su contrato. Sin dependencias, módulos, source sets o versiones nuevas; POC-01/02/03/04 y U2NETP/LiteRT siguen exclusivamente debug. Validación y límites en PHASE_6B_VALIDATION.md; recorridos pendientes en PHASE_6C_TEST_PLAN.md. Los apartados siguientes son históricos.
+
 ## Fase 6A — Motor sonoro independiente (recuperación 2026-12-13)
 
 feature/editor/audio contiene AudioCapabilities/AudioSelection/AudioPlan (microsegundos y unidades explícitas), AudioInspector, AudioDecoder, PcmAudio/AudioWaveform, AudioEncoder, AudioEngine/AudioWorkspace, SoundProfile/SoundContainer y AudioPlayback. Sin DAOs, navegación, clientes ni Compose dentro del motor. Inyección por constructor y mutex por motor; trabajo de disco/codec en IO; procesamiento secuencial con bloques PCM y onda de 256 máximos reales. Grabador AudioRecord y todo el laboratorio viven exclusivamente en debug.

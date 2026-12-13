@@ -17,7 +17,7 @@ import kotlinx.coroutines.*
 class StickersFacilesApplication : Application(), Configuration.Provider {
     val database: LibraryDatabase by lazy {
         Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
-            .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5).build()
+            .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_5_6).build()
     }
     val libraryRepository: LibraryRepository by lazy {
         RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver)

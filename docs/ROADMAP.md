@@ -1,5 +1,10 @@
 # Hoja de ruta por fases
 
+## Estado vigente — Fase 6B autorizada e implementada
+6A revisada y aprobada documentalmente. 6B integra Sonido en el editor compartido, borradoresv4 compatibles y Biblioteca, y prepara snapshotsRoom6/proveedor oficial. La publicación sonora permanece bloqueada centralmente hasta POC-04 física y aprobación expresa. Grabador genérico/RECORD_AUDIO autorizados enproducción; laboratorios/ML siguendebug. Verificación final correcta: 273 JVM, debug/release/aislamiento, instrumentadas solo compiladas y Lint 0 errores/136 advertencias. Detalle en PHASE_6B_VALIDATION.md. Detenido al finalizar 6B.
+
+6C (testing general) no iniciada: inventario preparado en PHASE_6C_TEST_PLAN.md. 6D (rediseño) y7 (ZIP/papelera) no iniciadas ni autorizadas. No se promueve segmentación ni se modifican SAF/WorkManager. Los apartados siguientes conservan el estado histórico.
+
 ## Estado vigente 2026-12-13 — Cierre automático exclusivo 6A
 
 5B revisada y aprobada documentalmente. Fase 6 dividida expresamente:

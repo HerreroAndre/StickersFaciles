@@ -1,6 +1,7 @@
 package com.dmc.stickersfaciles.feature.editor
 
 import android.graphics.Bitmap
+import com.dmc.stickersfaciles.feature.editor.audio.*
 import com.dmc.stickersfaciles.feature.editor.animation.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -14,12 +15,15 @@ data class EditorUiState(val drafts: List<DraftEntry> = emptyList(), val project
     val preview: Bitmap? = null, val busy: Boolean = false, val savingDraft: Boolean = false, val error: Boolean = false,
     val recovered: Boolean = false, val rendering: Boolean = false, val canUndo: Boolean = false, val canRedo: Boolean = false, val savedId: String? = null, val playing: Boolean = false, val positionUs: Long = 0,
     val thumbnails: List<Pair<Long, Bitmap>> = emptyList(), val progress: AnimationProgress? = null,
-    val animationIssue: AnimationIssue? = null)
-class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    val animationIssue: AnimationIssue? = null, val soundTool: SoundToolState? = null,
+    val audioIssue: AudioIssue? = null, val soundPositionUs: Long = 0, val soundRepeat: Boolean = false)
+class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle(),
+    private val soundPlayer: AudioPlayback? = null, private val recorder: AudioRecorder? = null) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state = _state.asStateFlow()
-    private var history: EditHistory? = null
-    private var animatedHistory: AnimatedHistory? = null
+    private var history: EditorHistory? = null
+    private var soundWork: Job? = null
+    @Volatile private var soundGeneration = 0L
     private var playback: Job? = null
     private var thumbnailJob: Job? = null
     private val frames = Mutex()
@@ -37,9 +41,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     private fun operation(block: suspend () -> Unit) {
         if (work?.isActive == true) return
         work = viewModelScope.launch {
-            pause(); rendering?.cancel()
+            cancelSoundTool(); pause(); rendering?.cancel()
             _state.update { it.copy(busy = true, error = false, animationIssue = null, savedId = null, progress = null) }
             try { block() } catch (e: CancellationException) { throw e }
+            catch (e: AudioFailure) { _state.update { it.copy(error = true, audioIssue = e.issue) } }
             catch (e: AnimationFailure) { _state.update { it.copy(error = true, animationIssue = e.issue) } }
             catch (_: OutOfMemoryError) { _state.update { it.copy(error = true, animationIssue = AnimationIssue.RESOURCES) } }
             catch (_: Exception) { _state.update { it.copy(error = true) } }
@@ -47,6 +52,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         }
     }
     fun create(uri: String? = null, sticker: String? = null, animated: Boolean = false) = operation { activate(repository.create(uri, sticker, animated)) }
+    fun createVisualForSound(uri:String) = operation {
+        activate(repository.createForSound(uri))
+        _state.update { it.copy(soundTool=SoundToolState()) }
+    }
     fun open(id: String) = operation {
         val (project, backup) = withContext(Dispatchers.IO) { repository.drafts.load(id) }
         activate(project); _state.update { it.copy(recovered = backup) }
@@ -54,27 +63,28 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     private fun activate(project: EditorProject) {
         cropPreview = false
         saved["draft"] = project.id
-        history = EditHistory(project.recipe)
-        animatedHistory = project.animation?.let { AnimatedHistory(project.recipe to it) }
-        _state.update { it.copy(project = project, preview = null, thumbnails = emptyList(), positionUs = project.animation?.selection?.startUs ?: 0, canUndo = false, canRedo = false, recovered = false, error = false) }
+        cancelSoundTool()
+        history = EditorHistory(EditorEdit(project.recipe,project.animation,project.sound))
+        _state.update { it.copy(project = project, preview = null, thumbnails = emptyList(), positionUs = project.animation?.selection?.startUs ?: 0, soundPositionUs = 0, audioIssue = null, canUndo = false, canRedo = false, recovered = false, error = false) }
         render(project)
         if (project.animation != null) thumbnails(0)
     }
     fun change(recipe: EditRecipe) {
         if (state.value.busy) return
         try {
-            val a = state.value.project?.animation
-            if (a != null) animatedHistory?.commit(recipe to a) else history?.commit(recipe)
+            val old = history?.current ?: return
+            history?.commit(old.copy(visual = recipe))
             changed()
         } catch (_: IllegalArgumentException) { _state.update { it.copy(error = true) } }
     }
-    fun undo() { if (!state.value.busy) { if (animatedHistory != null) animatedHistory?.undo() else history?.undo(); changed() } }
-    fun redo() { if (!state.value.busy) { if (animatedHistory != null) animatedHistory?.redo() else history?.redo(); changed() } }
+    fun undo() { if (!state.value.busy) { history?.undo(); changed() } }
+    fun redo() { if (!state.value.busy) { history?.redo(); changed() } }
     private fun changed() {
+        cancelSoundTool()
         val p = state.value.project ?: return
-        val next = p.copy(recipe = animatedHistory?.current?.first ?: history?.current ?: p.recipe,
-            animation = animatedHistory?.current?.second ?: p.animation, revision = p.revision + 1, modified = System.currentTimeMillis())
-        _state.update { it.copy(project = next, canUndo = (animatedHistory?.canUndo ?: history?.canUndo) == true, canRedo = (animatedHistory?.canRedo ?: history?.canRedo) == true, savedId = null) }
+        val edit = history?.current ?: return
+        val next = p.copy(recipe = edit.visual, animation = edit.animation, sound = edit.sound, revision = p.revision + 1, modified = System.currentTimeMillis())
+        _state.update { it.copy(project = next, canUndo = history?.canUndo == true, canRedo = history?.canRedo == true, savedId = null, soundPositionUs = 0) }
         render(next)
         persist?.cancel()
         persist = viewModelScope.launch { delay(500); flush() }
@@ -112,9 +122,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     fun retry() { viewModelScope.launch { if (flush()) state.value.project?.let(::render) }; refresh() }
     fun close(onClosed: () -> Unit) {
         if (state.value.busy) return
+        cancelSoundTool()
         persist?.cancel()
         viewModelScope.launch { if (flush()) {
-            pause(); rendering?.cancel(); thumbnailJob?.cancel()
+            cancelSoundTool(); pause(); rendering?.cancel(); thumbnailJob?.cancel()
             frames.withLock {
                 saved["draft"] = null
                 _state.update { it.copy(project = null, preview = null, thumbnails = emptyList()) }
@@ -161,7 +172,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         try {
             val next=a.copy(selection=a.selection.copy(startUs=startUs,endUs=endUs,speedPermille=speed))
             next.validate()
-            animatedHistory?.commit(p.recipe to next)
+            history?.current?.let { history?.commit(it.copy(animation = next)) }
             _state.update { it.copy(positionUs=startUs) }; changed()
         } catch (_: IllegalArgumentException) { _state.update { it.copy(error=true,animationIssue=AnimationIssue.DURATION) } }
     }
@@ -169,10 +180,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         val p=state.value.project ?: return
         val a=p.animation ?: return
         if(state.value.busy) return
-        animatedHistory?.commit(p.recipe to a.copy(selection=a.selection.copy(loops=loops)))
+        history?.current?.let { history?.commit(it.copy(animation = a.copy(selection=a.selection.copy(loops=loops)))) }
         changed()
     }
-    fun persistOnStop() { viewModelScope.launch { flush() } }
+    fun persistOnStop() { cancelSoundTool(); pause(); viewModelScope.launch { flush() } }
     fun seek(timeUs: Long) {
         val p=state.value.project ?: return
         val a=p.animation ?: return
@@ -180,9 +191,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         _state.update { it.copy(positionUs=timeUs.coerceIn(0,a.durationUs-1)) }
         render(p)
     }
-    fun pause() { playbackGeneration++; playback?.cancel(); _state.update { it.copy(playing=false) } }
+    fun pause() { playbackGeneration++; playback?.cancel(); soundPlayer?.stop(); _state.update { it.copy(playing=false) } }
     fun play() {
         val p=state.value.project ?: return
+        if (p.sound != null) { playSound(p); return }
         val a=p.animation ?: return
         if (state.value.busy) return
         if (state.value.playing) { pause();return }
@@ -249,7 +261,200 @@ class EditorViewModel(private val repository: EditorRepository, private val save
             catch (_: OutOfMemoryError) { _state.update { it.copy(error=true,animationIssue=AnimationIssue.RESOURCES) } }
         }
     }
-    fun cancel() { work?.cancel();pause() }
-    override fun onCleared() { pause();thumbnailJob?.cancel();rendering?.cancel() }
+    fun openSoundTool() {
+        if (state.value.busy) return
+        pause()
+        _state.update { it.copy(soundTool = SoundToolState(candidate = it.project?.sound), audioIssue = null) }
+    }
+    fun cancelSoundTool() {
+        pause()
+        val old=state.value.soundTool
+        val id=state.value.project?.id
+        val previous=soundWork
+        soundGeneration++; recorder?.stop(); previous?.cancel(); soundWork = null
+        if(id!=null && old!=null) viewModelScope.launch {
+            previous?.join()
+            repository.releaseSoundTemporary(id,old.source)
+            repository.releaseSoundTemporary(id,old.result?.file)
+        }
+        _state.update { it.copy(soundTool = null) }
+        pause()
+    }
+    private fun soundOperation(block: suspend (EditorProject,Long) -> Unit) {
+        val p = state.value.project ?: return
+        if (state.value.busy) return
+        recorder?.stop(); soundWork?.cancel(); pause()
+        val token = ++soundGeneration
+        val previous=soundWork
+        _state.update { it.copy(audioIssue = null, soundPositionUs = 0, soundTool = (it.soundTool ?: SoundToolState()).copy(busy = true)) }
+        soundWork = viewModelScope.launch {
+            try { previous?.join();block(p,token) }
+            catch(e:CancellationException) { throw e }
+            catch(e:AudioFailure) { if(token==soundGeneration) _state.update { it.copy(audioIssue=e.issue) } }
+            catch(_:SecurityException) { if(token==soundGeneration) permissionDenied() }
+            catch(_:OutOfMemoryError) { if(token==soundGeneration) _state.update { it.copy(audioIssue=AudioIssue.RESOURCES) } }
+            catch(_:Exception) { if(token==soundGeneration) _state.update { it.copy(audioIssue=AudioIssue.PROCESSING) } }
+            finally { if(token==soundGeneration) _state.update { it.copy(soundTool=it.soundTool?.copy(busy=false,recording=false,progress=null)) } }
+        }
+    }
+    private fun soundCurrent(p:EditorProject,token:Long) = token==soundGeneration && state.value.project?.id==p.id && state.value.project?.revision==p.revision
+    fun importSound(uri:String? = null, useVideo:Boolean = false) = soundOperation { p,token ->
+        val (source,info) = repository.importSound(p,uri,useVideo)
+        currentCoroutineContext().ensureActive()
+        if(soundCurrent(p,token)) {
+            repository.releaseSoundTemporary(p.id,state.value.soundTool?.source)
+            _state.update { it.copy(soundTool=it.soundTool?.copy(source=source,tracks=info.tracks,fromVideo=useVideo)) }
+            stageSound(p,source,info.tracks.first(),useVideo,token)
+        }
+    }
+    private suspend fun stageSound(p:EditorProject,file:java.io.File,track:AudioTrackInfo,video:Boolean,token:Long) {
+        val candidate=repository.stageSound(p,file,track,video)
+        val result=repository.soundPreview(p,candidate) { progress ->
+            if(soundCurrent(p,token)) _state.update { it.copy(soundTool=it.soundTool?.copy(progress=progress)) }
+        }
+        currentCoroutineContext().ensureActive()
+        if(soundCurrent(p,token)) {
+            repository.releaseSoundTemporary(p.id,state.value.soundTool?.result?.file)
+            _state.update { it.copy(soundTool=it.soundTool?.copy(candidate=candidate,result=result)) }
+        } else result.file.delete()
+    }
+    fun chooseSoundTrack(index:Int) = soundOperation { p,token ->
+        val t=state.value.soundTool ?: return@soundOperation
+        val track=t.tracks.first { it.index==index }
+        stageSound(p,requireNotNull(t.source),track,t.fromVideo,token)
+    }
+    fun adjustSound(selection:AudioSelection) = soundOperation { p,token ->
+        val candidate=state.value.soundTool?.candidate?.copy(selection=selection) ?: return@soundOperation
+        try { candidate.validate() } catch(e:Exception) { throw AudioFailure(AudioIssue.DURATION,e) }
+        val result=repository.soundPreview(p,candidate) { progress ->
+            if(soundCurrent(p,token)) _state.update { it.copy(soundTool=it.soundTool?.copy(progress=progress)) }
+        }
+        currentCoroutineContext().ensureActive()
+        if(soundCurrent(p,token)) {
+            repository.releaseSoundTemporary(p.id,state.value.soundTool?.result?.file)
+            _state.update { it.copy(soundTool=it.soundTool?.copy(candidate=candidate,result=result)) }
+        } else result.file.delete()
+    }
+    fun prepareSoundPreview() = soundOperation { p,token ->
+        val candidate=state.value.soundTool?.candidate ?: return@soundOperation
+        val result=repository.soundPreview(p,candidate) { progress ->
+            if(soundCurrent(p,token)) _state.update { it.copy(soundTool=it.soundTool?.copy(progress=progress)) }
+        }
+        currentCoroutineContext().ensureActive()
+        if(soundCurrent(p,token)) {
+            repository.releaseSoundTemporary(p.id,state.value.soundTool?.result?.file)
+            _state.update { it.copy(soundTool=it.soundTool?.copy(result=result)) }
+        } else result.file.delete()
+    }
+    fun recordSound() = soundOperation { p,token ->
+        _state.update { it.copy(soundTool=it.soundTool?.copy(recording=true,recordedUs=0,reachedMaximum=false)) }
+        val file=requireNotNull(recorder).record(repository.soundWorkspace(p)) { us ->
+            if(soundCurrent(p,token)) _state.update { it.copy(soundTool=it.soundTool?.copy(recordedUs=us,reachedMaximum=us>=AudioCapabilities.LOCAL_MAX_US)) }
+        }
+        val track=withContext(Dispatchers.IO) { AudioInspector().inspect(file).tracks.single() }
+        _state.update { it.copy(soundTool=it.soundTool?.copy(recording=false,source=file,tracks=listOf(track),fromVideo=false)) }
+        stageSound(p,file,track,false,token)
+    }
+    fun stopRecording() { recorder?.stop() }
+    fun permissionDenied() { _state.update { it.copy(audioIssue=AudioIssue.PERMISSION) } }
+    fun applySound() {
+        val tool=state.value.soundTool ?: return
+        if(tool.busy || state.value.busy) return
+        val candidate=tool.candidate ?: return
+        candidate.validate()
+        history?.current?.let { history?.commit(it.copy(sound=candidate)) }
+        cancelSoundTool(); changed()
+    }
+    fun removeSound() {
+        if(state.value.busy) return
+        history?.current?.let { history?.commit(it.copy(sound=null)) }
+        cancelSoundTool(); changed()
+    }
+    fun repeatSound(value:Boolean) { _state.update { it.copy(soundRepeat=value) } }
+    fun seekSound(us:Long) {
+        val p=state.value.project ?: return
+        pause()
+        val at=us.coerceIn(0,SoundTimeline.durationUs(p))
+        _state.update { it.copy(soundPositionUs=at,positionUs=SoundTimeline.visualUs(p,at)) }
+        render(p)
+    }
+    fun listenCandidate() {
+        val p=state.value.project ?: return
+        val t=state.value.soundTool ?: return
+        val s=t.candidate ?: return
+        playSound(p.copy(sound=s),t.result)
+    }
+    private fun playSound(p:EditorProject, prepared:AudioResult? = null) {
+        if(state.value.playing) { pause(); return }
+        if(state.value.busy || state.value.soundTool?.busy==true) return
+        if(p.animation?.localCompatible==false) { _state.update { it.copy(animationIssue=AnimationIssue.DURATION,error=true) };return }
+        val sound=p.sound ?: return
+        val player=soundPlayer ?: return
+        pause(); rendering?.cancel(); previewGeneration++
+        val token=++playbackGeneration
+        val start=state.value.soundPositionUs.takeIf { it<SoundTimeline.durationUs(p) } ?: 0
+        playback=viewModelScope.launch {
+            var generated:java.io.File?=null
+            try {
+                val result=prepared ?: repository.soundPreview(p,sound).also { generated=it.file }
+                ensureActive()
+                if(token!=playbackGeneration) return@launch
+                val length=SoundTimeline.durationUs(p)
+                suspend fun cycle(from:Long):Boolean {
+                    val info=if(p.animation!=null) repository.animationInfo(p) else null
+                    val reader=info?.let { withContext(Dispatchers.Default) { openFrameReader(repository.drafts.original(p.id),it,384) } }
+                    try {
+                        var ready=false; var failed=false
+                        var tailStart=0L
+                        if(from<result.durationUs) {
+                            player.open(result.file,from,onReady={ if(token==playbackGeneration) { ready=true;player.play() } },onError={failed=true})
+                            withTimeout(10_000) { while(!ready && !failed) delay(10) }
+                            if(failed) throw AudioFailure(AudioIssue.CORRUPT)
+                            if(!player.playing) throw AudioFailure(AudioIssue.ACCESS)
+                        } else tailStart=android.os.SystemClock.elapsedRealtime()
+                        _state.update { it.copy(playing=true) }
+                        var lastVisual=-1
+                        while(isActive && token==playbackGeneration) {
+                            val at=if(tailStart>0) maxOf(from,result.durationUs)+(android.os.SystemClock.elapsedRealtime()-tailStart)*1000
+                            else if(player.playing) player.positionUs else {
+                                if(player.positionUs<result.durationUs-80_000) return false
+                                tailStart=android.os.SystemClock.elapsedRealtime();result.durationUs
+                            }
+                            _state.update { it.copy(soundPositionUs=at.coerceAtMost(length)) }
+                            if(p.animation!=null) {
+                                val visual=SoundTimeline.visualUs(p,at)
+                                val frame=requireNotNull(info).frames.last { it.timestampUs<=visual }
+                                if(frame.index!=lastVisual) {
+                                    val bitmap=frames.withLock {
+                                        val source=withContext(Dispatchers.Default) { requireNotNull(reader).frame(frame.index,frame.timestampUs) }
+                                        try { repository.renderFrame(p,source,true) } finally { source.recycle() }
+                                    }
+                                    ensureActive()
+                                    if(token==playbackGeneration && state.value.project?.id==p.id) _state.update { it.copy(preview=bitmap,positionUs=visual) }
+                                    else bitmap.recycle()
+                                    lastVisual=frame.index
+                                }
+                            }
+                            if(at>=length) return true
+                            delay(33)
+                        }
+                        return false
+                    } finally {
+                        withContext(NonCancellable + Dispatchers.IO) { reader?.close() }
+                        player.stop()
+                    }
+                }
+                var completed=cycle(start)
+                while(completed && isActive && token==playbackGeneration && state.value.soundRepeat) completed=cycle(0)
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { if(token==playbackGeneration) _state.update { it.copy(audioIssue=AudioIssue.PROCESSING) } }
+            finally {
+                if(token==playbackGeneration) { player.stop();_state.update { it.copy(playing=false) } }
+                withContext(NonCancellable) { repository.releaseSoundTemporary(p.id,generated) }
+            }
+        }
+    }
+    fun cancel() { work?.cancel();cancelSoundTool();pause() }
+    override fun onCleared() { cancelSoundTool(); pause(); soundPlayer?.close();thumbnailJob?.cancel();rendering?.cancel() }
 
 }

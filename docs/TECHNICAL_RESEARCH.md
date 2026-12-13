@@ -1,5 +1,13 @@
 # Investigación técnica — Fase 0
 
+## Fase 6B — Reconsulta e integración preparada
+
+Se reconsultaron wiki Sticker-Sounds, issue 1163, README Android, StickerContentProvider y StickerPackValidator oficiales (enlaces en 6A), sin cambiar el contrato documentado el 13/12/2026: sonido opcional, Opus/Ogg preferido o AAC/M4A sin edit lists, hasta 10 segundos/1.000.000 bytes, nombres hasta 128 caracteres, columna sticker_sound_file_name y endpoint stickers_asset, image_data_version superior por cambios y clientes anteriores que pueden ignorar audio. No acredita Consumer/Business físicamente.
+
+Reutilización de 6A sin repetir evaluación host: AudioRecord en main, AudioWorkspace/Inspector/Decoder/Engine/Playback, PCM y onda reales. Guardado local WAV para no exigir encoder Opus; conversión oficial separada y privada. M4A reutilizable solo si pasa estructura y decodificación; nunca renombrado ficticio. Sin FFmpeg/JNI/NDK, dependencias nuevas o cambios de versiones/licencias.
+
+La precisión audiovisual, grabación/reproducción y salida de MediaMuxer permanecen pendientes de Android. Política local de duraciones/PTS/repetición en ARCHITECTURE.md; no se extrapola a WhatsApp. La disponibilidad central bloquea publicación/exposición sonora; suites nativas solo compiladas. Evidencia host 6A conservada. Verificación final de 6B e inventario en PHASE_6B_VALIDATION.md.
+
 ## Decisión vigente 6A — Sonido oficial (consulta 2026-12-12, revalidada 2026-12-13)
 
 La conclusión histórica de Fase 0 sobre inexistencia de API sonora queda sustituida. [Wiki Sticker Sounds](https://github.com/WhatsApp/stickers/wiki/Sticker-Sounds), revisada el 11/12, anuncia disponibilidad desde el 10/12/2026; [issue 1163](https://github.com/WhatsApp/stickers/issues/1163), [README Android](https://github.com/WhatsApp/stickers/blob/main/Android/README.md), [validador](https://github.com/WhatsApp/stickers/blob/main/Android/app/src/main/java/com/example/samplestickerapp/StickerPackValidator.java) y [proveedor oficial](https://github.com/WhatsApp/stickers/blob/main/Android/app/src/main/java/com/example/samplestickerapp/StickerContentProvider.java) consultados en sus versiones actuales. HEAD anunciado por git ls-remote: fc6d9376639b8a49fa9c847c77083a127e0a0588; las lecturas web son de main y no se presenta ese SHA como verificación independiente de cada página de wiki.

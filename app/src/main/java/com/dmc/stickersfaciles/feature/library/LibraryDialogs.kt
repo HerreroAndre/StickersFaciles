@@ -86,11 +86,13 @@ fun StickerDialog(sticker: Sticker, library: Library, vm: LibraryViewModel?, onE
     var organize by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(sticker.name) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MediaPreview(sticker, vm?.repository?.file(sticker.asset.path), playing, Modifier.fillMaxWidth().height(240.dp))
-            if (sticker.type == StickerType.ANIMATED) Button(onClick = { playing = !playing }) {
+            if(sticker.hasSound && vm!=null) SoundStickerPreview(sticker,vm.repository.file(sticker.asset.path),vm.repository.file(requireNotNull(sticker.audio).path),playing,{playing=false},Modifier.fillMaxWidth().height(240.dp))
+            else MediaPreview(sticker, vm?.repository?.file(sticker.asset.path), playing, Modifier.fillMaxWidth().height(240.dp))
+            if (sticker.type == StickerType.ANIMATED || sticker.hasSound) Button(onClick = { playing = !playing }) {
                 Text(stringResource(if (playing) R.string.stop else R.string.play))
             }
             Text(stringResource(typeLabel(sticker.type)))
+            if(sticker.hasSound) Text(stringResource(R.string.sound_badge))
             Text(stringResource(R.string.media_metadata, sticker.asset.mime, sticker.asset.width, sticker.asset.height, sticker.asset.bytes))
             sticker.asset.durationMs?.let { Text(stringResource(R.string.media_duration, it)) }
             Text(stringResource(R.string.media_dates, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(sticker.created)), java.text.DateFormat.getDateTimeInstance().format(java.util.Date(sticker.modified))))

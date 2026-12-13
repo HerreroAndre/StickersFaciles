@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
             val integration: com.dmc.stickersfaciles.feature.whatsapp.IntegrationViewModel = viewModel(factory = integrationFactory)
             val editorFactory = remember {
                 viewModelFactory { initializer {
-                    com.dmc.stickersfaciles.feature.editor.EditorViewModel(app.editorRepository, createSavedStateHandle())
+                    com.dmc.stickersfaciles.feature.editor.EditorViewModel(app.editorRepository, createSavedStateHandle(),
+                    com.dmc.stickersfaciles.feature.editor.audio.AudioPlayback(app), com.dmc.stickersfaciles.feature.editor.audio.AudioRecorder(app))
                 } }
             }
             val editorVm: com.dmc.stickersfaciles.feature.editor.EditorViewModel = viewModel(factory = editorFactory)

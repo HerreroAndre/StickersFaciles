@@ -67,7 +67,7 @@ tasks.register("verifyReleasePocIsolation") {
             "com/dmc/stickersfaciles/feature/editor/animation/lab/",
             "AnimationLabViewModel", "animlab_",
             "com/dmc/stickersfaciles/feature/editor/audio/lab/",
-            ".poc.sounds", "SoundPocProvider", "AudioLabViewModel", "audiopoc_", "android.permission.RECORD_AUDIO"
+            ".poc.sounds", "SoundPocProvider", "AudioLabViewModel", "audiopoc_"
         )
         apks.forEach { apk ->
             val process = ProcessBuilder(aapt2File.get().executable.get().asFile.absolutePath, "dump", "xmltree", apk.absolutePath, "--file", "AndroidManifest.xml")
@@ -84,6 +84,7 @@ tasks.register("verifyReleasePocIsolation") {
             }
             check(provider.lineSequence().any { it.contains(":grantUriPermissions(") && it.trim().endsWith("=false") }) { "Production provider must not grant URIs" }
             check(!manifest.contains("QUERY_ALL_PACKAGES"))
+            check(manifest.contains("android.permission.RECORD_AUDIO")) { "Production recording permission missing" }
             ZipFile(apk).use { zip ->
                 check(zip.entries().asSequence().none {
                     it.name.endsWith(".tflite") || it.name.endsWith(".onnx") ||
@@ -173,6 +174,7 @@ tasks.register(taskName) {
 registerAnimationReport("reportAnimationVerification", "5A", "tools/animation/verification-evidence.txt")
 registerAnimationReport("reportAnimatedEditorVerification", "5B", "tools/animation/phase-5b-verification.txt")
 registerAnimationReport("reportAudioVerification", "6A", "tools/audio/phase-6a-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportSoundEditorVerification", "6B", "tools/audio/phase-6b-verification.txt", "assets/audio_poc/")
 
 // Host-only technical POC-04: no binaries, fixtures or extra dependencies enter Android variants.
 tasks.register<JavaExec>("evaluateStickerAudio") {

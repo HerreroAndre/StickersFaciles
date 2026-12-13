@@ -17,7 +17,8 @@ data class ExportEdit(val items: List<ExportEditItem>, val name: String, val pub
 data class ExportProgress(val completed: Int = 0, val total: Int = 0, val position: Int? = null)
 
 class ExportRepository(private val db: LibraryDatabase, private val library: LibraryRepository, val files: ExportFiles,
-    private val converter: StaticExportConverter = StaticExportConverter(), private val animatedConverter: AnimatedExportConverter = AnimatedExportConverter()) {
+    private val converter: StaticExportConverter = StaticExportConverter(), private val animatedConverter: AnimatedExportConverter = AnimatedExportConverter(),
+    private val soundConverter: SoundExportConverter = SoundExportConverter()) {
     private val mutex = Mutex()
     private val dao = db.exportDao()
     val bundles: Flow<List<ExportBundle>> = db.invalidationTracker.createFlow("ExportPack", "ExportSnapshot", "ExportSticker", "ExportObservation")
@@ -43,7 +44,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             ExportProfile.metadata(b.pack.externalId, b.name, b.publisher, b.stickers.size).isEmpty() &&
             b.stickers.map { it.position } == b.stickers.indices.toList() && b.stickers.map { it.filename }.distinct().size == b.stickers.size &&
         files.intact(b.snapshot, b.snapshot.icon, b.snapshot.iconBytes, b.snapshot.iconHash) &&
-            b.stickers.all { files.intact(b.snapshot, it.filename, it.bytes, it.hash) }
+            b.stickers.all { files.intact(b.snapshot, it.filename, it.bytes, it.hash) && (it.sound?.let { s -> files.intact(b.snapshot,s.name,s.bytes,s.hash) } ?: true) }
     } catch (e: CancellationException) { throw e }
     catch (_: Exception) { false }
 
@@ -51,13 +52,20 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
         buildList {
             if (b.pack.kind != b.snapshot.kind || b.snapshot.kind !in listOf("STATIC","ANIMATED")) add(null to ExportIssue.TYPE)
             ExportProfile.metadata(b.pack.externalId, b.name, b.publisher, b.stickers.size).forEach { add(null to it) }
-            if (!ExportProfile.filename(b.snapshot.icon)) add(null to ExportIssue.FILENAME)
+            if (b.snapshot.icon != "s_${b.snapshot.id}_icon.png") add(null to ExportIssue.FILENAME)
             if (!files.intact(b.snapshot, b.snapshot.icon, b.snapshot.iconBytes, b.snapshot.iconHash)) add(null to ExportIssue.INTEGRITY)
             else ExportProfile.assess(converter.facts(files.resource(b.snapshot, b.snapshot.icon), true), true).issues.forEach { add(null to it) }
             if (b.stickers.map { it.position } != b.stickers.indices.toList() || b.stickers.map { it.filename }.distinct().size != b.stickers.size)
                 add(null to ExportIssue.INTEGRITY)
             for (s in b.stickers) {
-                if (!ExportProfile.filename(s.filename)) { add(s.position to ExportIssue.FILENAME); continue }
+                s.sound?.let { sound ->
+                    try {
+                        require(sound.name.startsWith("s_${b.snapshot.id}_") && ExportProfile.filename(sound.name))
+                        soundConverter.validate(files.resource(b.snapshot,sound.name),sound)
+                    } catch(e:CancellationException) { throw e }
+                    catch(_:Exception) { add(s.position to ExportIssue.INTEGRITY) }
+                }
+                if (!ExportProfile.filename(s.filename) || !s.filename.endsWith(".webp")) { add(s.position to ExportIssue.FILENAME); continue }
                 if (!ExportProfile.emojis(ExportProfile.parseEmojis(s.emojis))) add(s.position to ExportIssue.EMOJI)
                 if (s.accessibility.length > 125) add(s.position to ExportIssue.METADATA)
                 if (!files.intact(b.snapshot, s.filename, s.bytes, s.hash)) add(s.position to ExportIssue.INTEGRITY)
@@ -102,7 +110,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                             val target = File(staged, fileName)
                             val quality = if (kind=="ANIMATED") animatedConverter.convert(source,target) else converter.convert(source, target)
                             rows += ExportSticker(snapshotId, index, sticker.id, fileName, files.hash(target), target.length(), 512, 512, emoji, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
-                                origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.asset.hash)
+                                origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,snapshotId,index))
                         } catch (e: ExportFailure) { throw ExportFailure(e.issue, request.stickers.indexOf(sticker)+1) }
                         completed++
                         progress(ExportProgress(completed, total))
@@ -174,20 +182,20 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                             files.copy(files.resource(previous.first, previous.second.filename), target); previous.second.quality
                         } else if (b.animated) animatedConverter.convert(source,target) else converter.convert(source, target)
                         ExportSticker(sid, index, sticker.id, name, files.hash(target), target.length(), 512, 512, item.emojis, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
-                                libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == sticker.id }?.position, sticker.asset.hash)
+                                libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,sid,index))
                     } else {
                         val previous = b.history.firstOrNull { it.snapshot.id == item.snapshotId } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
                         val s = previous.stickers.firstOrNull { it.position == item.position } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
                         if (!files.intact(previous.snapshot, s.filename, s.bytes, s.hash)) throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
                         files.copy(files.resource(previous.snapshot, s.filename), target)
-                        s.copy(snapshotId = sid, position = index, filename = name, emojis = item.emojis)
+                        s.copy(snapshotId = sid, position = index, filename = name, emojis = item.emojis, sound = copySound(previous.snapshot,s.sound,staged,sid,index))
                     }
                     if (rows.any { (row.sourceStickerId != null && it.sourceStickerId == row.sourceStickerId) ||
-                        (row.sourceHash != null && it.sourceHash == row.sourceHash) || it.hash == row.hash })
+                        (row.sourceHash != null && it.sourceHash == row.sourceHash && it.sound?.hash == row.sound?.hash) || (it.hash == row.hash && it.sound?.hash == row.sound?.hash) })
                         throw ExportFailure(ExportIssue.DUPLICATE, index + 1)
                     val baseline = libraryNow.stickers.firstOrNull { it.id == row.sourceStickerId }
                     rows += row.copy(sourceOrder = libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == row.sourceStickerId }?.position,
-                        sourceName = baseline?.name, baselineHash = baseline?.asset?.hash)
+                        sourceName = baseline?.name, baselineHash = baseline?.contentHash)
                     progress(ExportProgress(index + 1, edit.items.size + 1, index + 1))
                 }
                 val iconName = "s_${sid}_icon.png"
@@ -239,6 +247,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             val version = b.history.firstOrNull { it.snapshot.id == (snapshotId ?: b.snapshot.id) } ?: throw ExportFailure(ExportIssue.INTEGRITY)
             val candidate = ExportBundle(b.pack, version.snapshot, version.stickers)
             if (b.pack.publishedSnapshot != version.snapshot.id && version.snapshot.publishedAt != null) throw ExportFailure(ExportIssue.CONFLICT)
+            SoundExportAvailability.requirePublication(candidate.hasSound)
             val currentVersion = b.current?.snapshot?.version ?: 0
             if (b.pack.publishedSnapshot != version.snapshot.id && version.snapshot.version <= currentVersion) throw ExportFailure(ExportIssue.CONFLICT)
             val errors = validate(candidate)
@@ -278,10 +287,24 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             val file = library.file(s.asset.path)
             val available = file.isFile
             val hash = if (available && s.id in baseline.map { it.id }) try { files.hash(file) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } else s.asset.hash
-            OriginItem(s.id, hash, s.name, ExportProfile.member(b.pack.kind,s), available && hash != null)
+            val soundHash=s.audio?.let { a ->
+                val f=library.file(a.path)
+                if(f.isFile) files.hash(f).takeIf { it==a.hash } else null
+            }
+            val content=if(s.audio==null) hash else hash+"|"+soundHash+"|"+s.audioOffsetMs
+            OriginItem(s.id, content, s.name, ExportProfile.member(b.pack.kind,s), available && hash != null && (s.audio==null || soundHash!=null))
         }
         val members = if (local == null) null else lib.memberships.filter { it.packId == local.id }.sortedBy { it.position }.mapNotNull { m -> actual.firstOrNull { it.id == m.stickerId } }
         ExportManagement.differences(baseline, members, version.snapshot.sourceMode, version.snapshot.originName, local?.name, actual)
+    }
+    private suspend fun prepareSound(sticker:Sticker,staged:File,snapshot:String,index:Int):ExportSound? =
+        sticker.audio?.let { soundConverter.convert(sticker,library.file(it.path),staged,"s_${snapshot}_${index.toString().padStart(3,'0')}") }
+    private suspend fun copySound(snapshot:ExportSnapshot,sound:ExportSound?,staged:File,id:String,index:Int):ExportSound? {
+        if(sound==null) return null
+        if(!files.intact(snapshot,sound.name,sound.bytes,sound.hash)) throw ExportFailure(ExportIssue.INTEGRITY)
+        val target=File(staged,"s_${id}_${index.toString().padStart(3,'0')}."+sound.name.substringAfterLast('.'))
+        files.copy(files.resource(snapshot,sound.name),target)
+        return sound.copy(name=target.name)
     }
     suspend fun observe(id: String, client: ExportClient, state: OwnPackState, result: AttemptResult, attempt: Boolean = false,
         clientVersion: String? = null, attemptedVersion: Int? = null) = withContext(Dispatchers.IO) {

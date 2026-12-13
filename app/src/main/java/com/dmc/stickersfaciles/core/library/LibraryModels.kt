@@ -6,7 +6,10 @@ import kotlinx.coroutines.flow.Flow
 
 enum class StickerType { STATIC, ANIMATED, SOUND }
 data class Asset(val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null)
-data class Sticker(val id: String, val name: String, val type: StickerType, val asset: Asset, val favorite: Boolean, val created: Long, val modified: Long)
+data class Sticker(val id: String, val name: String, val type: StickerType, val asset: Asset, val favorite: Boolean, val created: Long, val modified: Long, val audio: Asset? = null, val audioOffsetMs: Long = 0) {
+    val hasSound get() = audio != null
+    val contentHash get() = if (audio == null) asset.hash else asset.hash + "|" + audio.hash + "|" + audioOffsetMs
+}
 data class Pack(val id: String, val name: String, val created: Long, val modified: Long)
 data class Tag(val id: String, val name: String)
 data class Membership(val packId: String, val stickerId: String, val position: Int)
@@ -22,7 +25,7 @@ data class LibraryFilter(val query: String = "", val type: StickerType? = null, 
         val tagged = if (tagId == null) emptySet() else library.labels.filter { it.tagId == tagId }.map { it.stickerId }.toSet()
         val packed = if (packId == null) emptySet() else library.memberships.filter { it.packId == packId }.map { it.stickerId }.toSet()
         return library.stickers.filter { sticker ->
-            (type == null || sticker.type == type) && (!favorites || sticker.favorite) &&
+            (type == null || if (type == StickerType.SOUND) sticker.hasSound else sticker.type == type) && (!favorites || sticker.favorite) &&
                 (tagId == null || sticker.id in tagged) && (packId == null || sticker.id in packed) &&
                 (text.isEmpty() || normalize(sticker.name).contains(text) || sticker.id in relatedMatches)
         }
@@ -38,6 +41,8 @@ interface LibraryRepository {
     suspend fun import(source: String): Boolean
     suspend fun importDetailed(source: String): ImportOutcome = ImportOutcome(import(source), null)
     suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = throw UnsupportedOperationException()
+    suspend fun saveEditedWithAudio(file: java.io.File, audio: java.io.File?, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String =
+        if (audio == null) saveEdited(file, id, name, favorite, tags, packs) else throw UnsupportedOperationException()
     suspend fun reconcile(): Int
     suspend fun renameSticker(id: String, name: String)
     suspend fun favorite(ids: Set<String>, value: Boolean)

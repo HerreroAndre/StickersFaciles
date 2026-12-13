@@ -26,7 +26,7 @@ class RoomLibraryRepository(
         Library(s.stickers.map {
             val a = it.asset
             val v = it.sticker
-            Sticker(v.id, v.name, StickerType.valueOf(v.type), Asset(a.id, a.hash, a.path, a.mime, a.bytes, a.width, a.height, a.animated, a.durationMs), v.favorite, v.created, v.modified)
+            Sticker(v.id, v.name, StickerType.valueOf(v.type), Asset(a.id, a.hash, a.path, a.mime, a.bytes, a.width, a.height, a.animated, a.durationMs), v.favorite, v.created, v.modified, it.audio?.let { s -> Asset(s.id,s.hash,s.path,s.mime,s.bytes,s.width,s.height,s.animated,s.durationMs) }, v.audioOffsetMs)
         }, s.packs.map { Pack(it.id, it.name, it.created, it.modified) },
             s.tags.map { Tag(it.id, it.name) }, s.memberships.map { Membership(it.packId, it.stickerId, it.position) },
             s.labels.map { Label(it.stickerId, it.tagId) })
@@ -72,12 +72,28 @@ class RoomLibraryRepository(
             }
         }
     }
-    override suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = withContext(Dispatchers.IO) {
+    override suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String =
+        saveEditedWithAudio(file, null, id, name, favorite, tags, packs)
+    override suspend fun saveEditedWithAudio(file: java.io.File, audio: java.io.File?, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = withContext(Dispatchers.IO) {
         mediaLock.withLock {
             require(id.matches(Regex("[a-f0-9-]{36}")))
             if (dao.stickers().any { it.sticker.id == id }) return@withLock id // Retry of the same draft revision.
             val staged = store.temporary()
+            val stagedAudio = audio?.let { store.temporary() }
             try {
+                val sound = if (audio != null && stagedAudio != null) {
+                    require(audio.length() in 1..com.dmc.stickersfaciles.feature.editor.audio.AudioCapabilities.LOCAL_MAX_BYTES)
+                    val ah = audio.inputStream().use { store.stage(it, stagedAudio) }
+                    val ai = com.dmc.stickersfaciles.feature.editor.audio.AudioInspector().inspect(stagedAudio)
+                    val at = ai.tracks.single()
+                    require(!ai.hasVideo && at.mime == "audio/raw" && at.durationUs in 1..30_000_000L)
+                    var frames = 0L
+                    com.dmc.stickersfaciles.feature.editor.audio.AudioDecoder().decode(stagedAudio,at,0,at.durationUs) { block,_,_ -> frames += block.size }
+                    require(frames > 0 && kotlin.math.abs(frames * 1_000_000 / at.rate - at.durationUs) <= 80_000)
+                    val old = dao.assetByHash(ah)
+                    val ap = store.publish(stagedAudio,ah)
+                    old ?: MediaAsset(UUID.randomUUID().toString(),ah,ap,"audio/wav",audio.length(),0,0,false,at.durationUs/1000)
+                } else null
                 val hash = file.inputStream().use { store.stage(it, staged) }
                 val info = inspectMedia(staged)
                 require(info.mime in listOf("image/png", "image/jpeg", "image/webp") && (!info.animated || info.mime == "image/webp"))
@@ -93,7 +109,8 @@ class RoomLibraryRepository(
                 database.withTransaction {
                     require(tags.all { tag -> dao.tags().any { it.id == tag } } && packs.all { pack -> dao.packs().any { it.id == pack } })
                     if (existing == null) dao.insertAsset(asset)
-                    dao.insertSticker(StickerEntity(id, name.trim().take(120).ifBlank { stickerName(null, hash) }, if (info.animated) "ANIMATED" else "STATIC", asset.id, favorite, now, now))
+                    if (sound != null && dao.assetByHash(sound.hash) == null) dao.insertAsset(sound)
+                    dao.insertSticker(StickerEntity(id, name.trim().take(120).ifBlank { stickerName(null, hash) }, if (info.animated) "ANIMATED" else "STATIC", asset.id, favorite, now, now, audioId = sound?.id))
                     tags.forEach { dao.addLabel(StickerTag(id, it)) }
                     packs.forEach { pack ->
                         val next = (dao.memberships().filter { it.packId == pack }.maxOfOrNull { it.position } ?: -1) + 1
@@ -101,7 +118,7 @@ class RoomLibraryRepository(
                     }
                 }
                 id
-            } finally { staged.delete() }
+            } finally { staged.delete(); stagedAudio?.delete() }
         }
     }
     override suspend fun renameSticker(id: String, name: String) {

@@ -81,6 +81,7 @@ fun ExportManagerScreen(padding: PaddingValues, vm: ExportViewModel?, libraryVm:
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(if(b.animated) R.string.filter_animated else R.string.filter_static))
                 Text(b.name,style=MaterialTheme.typography.titleMedium)
+                            if(b.hasSound) Text(stringResource(R.string.sound_badge))
                             Text(stringResource(R.string.manage_version,b.snapshot.version,b.stickers.size))
                             Text(stringResource(if (b.pack.retiredAt!=null) R.string.manage_retired else if(b.active()) R.string.manage_published else R.string.manage_prepared))
                             if(changes(b)) Text(stringResource(R.string.manage_changes))
@@ -251,7 +252,8 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                 })))
                 ExportImage(vm?.repository?.files?.resource(viewed.snapshot,viewed.snapshot.icon),Modifier.size(96.dp))
                 TextButton(enabled=!state.busy,onClick={begin(viewed)}) { Text(stringResource(R.string.manage_edit)) }
-                TextButton(enabled=!state.busy,onClick={dialog="publish"}) { Text(stringResource(if(b.pack.retiredAt!=null) R.string.manage_republish else R.string.manage_publish)) }
+                if(viewed.stickers.any { it.sound!=null }) Text(stringResource(R.string.sound_export_pending))
+                TextButton(enabled=!state.busy && SoundExportAvailability.canPublish(viewed.stickers.any { it.sound!=null }),onClick={dialog="publish"}) { Text(stringResource(if(b.pack.retiredAt!=null) R.string.manage_republish else R.string.manage_publish)) }
                 TextButton(enabled=!state.busy,onClick={vm?.review(b.pack.id)}) { Text(stringResource(R.string.manage_refresh)) }
                 TextButton(enabled=!state.busy,onClick={vm?.revalidate(b.pack.id)}) { Text(stringResource(R.string.manage_revalidate)) }
                 TextButton(enabled=!state.busy && viewed.stickers.all { row -> library.stickers.any { it.id == row.sourceStickerId } },onClick={
@@ -268,6 +270,7 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                 Row {
                     ExportImage(vm?.repository?.files?.resource(viewed.snapshot,row.filename),Modifier.size(64.dp))
                     Text(stringResource(R.string.export_item,row.position+1,row.emojis,row.bytes))
+            if(row.sound!=null) Text(stringResource(R.string.sound_badge))
                 }
             }
             item {
@@ -334,7 +337,7 @@ private fun ExternalObservations(b:ExportBundle,vm:ExportViewModel?,busy:Boolean
         }
         if(ExportManagement.stale(o?.observed,System.currentTimeMillis())) Text(stringResource(R.string.manage_old_observation))
         TextButton(enabled=!busy,onClick={vm?.refresh(b.pack.id,client)}) { Text(stringResource(R.string.export_query)) }
-        TextButton(enabled=!busy && b.pack.publishedSnapshot!=null && b.pack.retiredAt==null && vm?.available(client)==true,onClick={requested=client.name}) { Text(stringResource(R.string.manage_retry)) }
+        TextButton(enabled=!busy && SoundExportAvailability.canPublish(b.current?.stickers?.any { it.sound!=null } ?: b.hasSound) && b.pack.publishedSnapshot!=null && b.pack.retiredAt==null && vm?.available(client)==true,onClick={requested=client.name}) { Text(stringResource(R.string.manage_retry)) }
         if(vm?.available(client)!=true) Text(stringResource(R.string.export_unavailable))
     }
     if(requested!=null) AlertDialog(onDismissRequest={requested=null},title={Text(stringResource(R.string.manage_retry))},
