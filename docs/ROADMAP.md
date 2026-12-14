@@ -1,5 +1,23 @@
 # Hoja de ruta por fases
 
+## Plan vigente — Autorización exclusiva 6C.1
+
+6C.1 implementada y habilitada; cierre automatizado correcto: 306 JVM, debug/release/aislamiento, instrumentadas solo compiladas y Lint0 errores/138 advertencias. Compatibilidad física pendiente del usuario. Informe PHASE_6C1_VALIDATION.md. Detenido en6C.1.
+
+6B revisada y aprobada documentalmente. El usuario autoriza habilitar exportación sonora para utilización y pruebas manuales; no equivale a compatibilidad física verificada. Se prioriza completar funcionalidades antes del rediseño. Testing manual a cargo del usuario durante todas las etapas; Codex ejecuta verificaciones automatizadas y compila instrumentadas sin ejecutarlas. PHASE_6C_TEST_PLAN.md conserva todos los recorridos pendientes.
+
+| Etapa | Alcance | Autorización |
+| --- | --- | --- |
+| 6C.1 | Finalización y habilitación de exportación sonora oficial | Única etapa autorizada actualmente |
+| 6C.2 | Finalización de eliminación automática del fondo | Pendiente de autorización |
+| 6C.3 | Finalización de vinculación, detección e importación WhatsApp | Pendiente de autorización |
+| 7 | Papelera, ZIP, restauración y gestión de almacenamiento | Pendiente de autorización |
+| 8A | Auditoría visual e identidad gráfica | Pendiente de autorización |
+| 8B | Rediseño UX/UI general | Pendiente de autorización |
+| 9 | Correcciones del testing manual, optimización y documentación final | Pendiente de autorización |
+
+No modificar segmentación, SAF, WorkManager ni avanzar a otras etapas en 6C.1. Los apartados siguientes son históricos: sus bloqueos de publicación y numeración 6C/6D quedan sustituidos por este plan.
+
 ## Estado vigente — Fase 6B autorizada e implementada
 6A revisada y aprobada documentalmente. 6B integra Sonido en el editor compartido, borradoresv4 compatibles y Biblioteca, y prepara snapshotsRoom6/proveedor oficial. La publicación sonora permanece bloqueada centralmente hasta POC-04 física y aprobación expresa. Grabador genérico/RECORD_AUDIO autorizados enproducción; laboratorios/ML siguendebug. Verificación final correcta: 273 JVM, debug/release/aislamiento, instrumentadas solo compiladas y Lint 0 errores/136 advertencias. Detalle en PHASE_6B_VALIDATION.md. Detenido al finalizar 6B.
 

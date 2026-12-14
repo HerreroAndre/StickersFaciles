@@ -175,6 +175,7 @@ registerAnimationReport("reportAnimationVerification", "5A", "tools/animation/ve
 registerAnimationReport("reportAnimatedEditorVerification", "5B", "tools/animation/phase-5b-verification.txt")
 registerAnimationReport("reportAudioVerification", "6A", "tools/audio/phase-6a-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportSoundEditorVerification", "6B", "tools/audio/phase-6b-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportSoundExportVerification", "6C.1", "tools/audio/phase-6c1-verification.txt", "assets/audio_poc/")
 
 // Host-only technical POC-04: no binaries, fixtures or extra dependencies enter Android variants.
 tasks.register<JavaExec>("evaluateStickerAudio") {

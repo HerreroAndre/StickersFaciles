@@ -33,7 +33,7 @@
     <string name="sound_title">Sticker sonoro</string>
     <string name="sound_description">Combina una imagen o animación con audio en una composición local.</string>
     <string name="editor_pending">Editor pendiente</string>
-    <string name="sound_export_notice">La exportación sonora a WhatsApp depende de una API oficial para terceros que aún no está disponible según la investigación inicial.</string>
+    <string name="sound_export_notice">La exportación con sonido usa el contrato oficial. Su reproducción puede variar según el cliente y sigue pendiente de comprobación.</string>
     <string name="no_linked_folders">Sin carpetas vinculadas</string>
     <string name="whatsapp_intro">En próximas fases podrás importar archivos que autorices. Por ahora no se solicitan permisos ni se consulta tu instalación de WhatsApp.</string>
     <string name="whatsapp_consumer">WhatsApp</string>

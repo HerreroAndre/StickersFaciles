@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class ExportRequest(val stickers: List<Sticker>, val name: String, val publisher: String, val emojis: Map<String, String>, val iconStickerIds: List<String>, val sourcePackId: String?)
+data class ExportRequest(val stickers: List<Sticker>, val name: String, val publisher: String, val emojis: Map<String, String>, val iconStickerIds: List<String>, val sourcePackId: String?, val soundMode: SoundExportMode = SoundExportMode.INCLUDE)
 data class ExportEditItem(val libraryId: String? = null, val snapshotId: String? = null, val position: Int? = null, val emojis: String = "😀")
 data class ExportEdit(val items: List<ExportEditItem>, val name: String, val publisher: String, val iconIndex: Int = 0, val adoptSource: Boolean = false, val iconSnapshotId: String? = null)
 data class ExportProgress(val completed: Int = 0, val total: Int = 0, val position: Int? = null)
@@ -82,7 +82,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             request.stickers.forEachIndexed { index, sticker ->
                 if (!ExportProfile.emojis(ExportProfile.parseEmojis(request.emojis[sticker.id].orEmpty()))) throw ExportFailure(ExportIssue.EMOJI, index + 1)
             }
-            val parts = ExportProfile.split(request.stickers)
+            val parts = ExportProfile.split(SoundExportPolicy.members(request.stickers, request.soundMode))
             val origin = library.library.first()
             val prepared = mutableListOf<ExportBundle>()
             val temporary = mutableListOf<File>()
@@ -100,7 +100,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                     val staged = files.temporary(); temporary += staged
                     val rows = mutableListOf<ExportSticker>()
                     for ((index, sticker) in stickers.withIndex()) {
-                        progress(ExportProgress(completed, total, request.stickers.indexOf(sticker) + 1))
+                        progress(ExportProgress(completed, total, request.stickers.indexOfFirst { it.id == sticker.id } + 1))
                         val emoji = request.emojis[sticker.id].orEmpty()
                         if (!ExportProfile.emojis(ExportProfile.parseEmojis(emoji))) throw ExportFailure(ExportIssue.EMOJI, completed + 1)
                         val fileName = "s_${snapshotId}_${index.toString().padStart(3,'0')}.webp"
@@ -111,7 +111,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                             val quality = if (kind=="ANIMATED") animatedConverter.convert(source,target) else converter.convert(source, target)
                             rows += ExportSticker(snapshotId, index, sticker.id, fileName, files.hash(target), target.length(), 512, 512, emoji, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
                                 origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,snapshotId,index))
-                        } catch (e: ExportFailure) { throw ExportFailure(e.issue, request.stickers.indexOf(sticker)+1) }
+                        } catch (e: ExportFailure) { throw ExportFailure(e.issue, request.stickers.indexOfFirst { it.id == sticker.id }+1) }
                         completed++
                         progress(ExportProgress(completed, total))
                     }
@@ -147,6 +147,45 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                 // Moved but uncommitted directories are conserved for recovery at next initialization.
                 initialized = false
             }
+        }
+    }
+
+    /** Explicit, independent visual copy. Never mutates the source pack or any historical sound. */
+    suspend fun prepareWithoutSound(id: String, snapshotId: String, mode: SoundExportMode,
+        name: String, progress: (ExportProgress) -> Unit): String = withContext(Dispatchers.IO) {
+        require(mode == SoundExportMode.WITHOUT_SOUND_CONFIRMED)
+        mutex.withLock {
+            initializeLocked()
+            val b = dao.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            val source = b.history.firstOrNull { it.snapshot.id == snapshotId } ?: throw ExportFailure(ExportIssue.INTEGRITY)
+            val visual = ExportBundle(b.pack, source.snapshot, source.stickers.map { it.copy(sound = null) })
+            validate(visual).firstOrNull()?.let { throw ExportFailure(it.second, it.first?.plus(1)) }
+            val packId = UUID.randomUUID().toString()
+            val sid = UUID.randomUUID().toString().replace("-", "")
+            ExportProfile.metadata("sf_" + packId.replace("-", ""), name, visual.publisher, visual.stickers.size)
+                .firstOrNull()?.let { throw ExportFailure(it) }
+            val stage = files.temporary()
+            try {
+                val rows = visual.stickers.mapIndexed { index, row ->
+                    currentCoroutineContext().ensureActive()
+                    progress(ExportProgress(index, visual.stickers.size + 1, index + 1))
+                    val filename = "s_${sid}_${index.toString().padStart(3,'0')}.webp"
+                    files.copy(files.resource(source.snapshot, row.filename), File(stage, filename))
+                    row.copy(snapshotId = sid, position = index, filename = filename, sound = null)
+                }
+                val icon = "s_${sid}_icon.png"
+                files.copy(files.resource(source.snapshot, source.snapshot.icon), File(stage, icon))
+                val now = System.currentTimeMillis()
+                val pack = ExportPack(packId, "sf_" + packId.replace("-", ""), b.pack.sourcePackId, name, visual.publisher, now, null, kind = b.pack.kind)
+                val snapshot = source.snapshot.copy(id = sid, packId = packId, version = 1, icon = icon,
+                    generated = now, state = "PREPARED", name = name, publishedAt = null, integrity = "VALID")
+                files.move(stage, sid)
+                validate(ExportBundle(pack, snapshot, rows)).firstOrNull()?.let { throw ExportFailure(it.second, it.first?.plus(1)) }
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) { db.withTransaction { dao.insert(pack); dao.insert(snapshot); dao.insert(rows) } }
+                progress(ExportProgress(rows.size + 1, rows.size + 1))
+                packId
+            } finally { if (stage.exists()) stage.deleteRecursively(); initialized = false }
         }
     }
 

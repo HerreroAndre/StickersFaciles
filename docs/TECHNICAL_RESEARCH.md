@@ -1,5 +1,17 @@
 # Investigación técnica — Fase 0
 
+## Revalidación 6C.1 — 2026-12-13
+
+Wiki Sticker-Sounds, issue1163, README Android, StickerContentProvider y StickerPackValidator oficiales reconsultados: se conserva el contrato sonoro 6A/6B, 10s/1.000.000bytes, Opus/Ogg preferido o AAC/MP4 sin edit lists, nombre/columna/endpoint/MIME/versionado. Límites exactos contrastados con constantes SOUND_FILE_SIZE_MAX_BYTES y SOUND_DURATION_MAX_MS. Referencias completas en PHASE_6C1_VALIDATION.md y apartado 6A inferior.
+
+El [issue1163](https://github.com/WhatsApp/stickers/issues/1163) contiene reportes de Consumer2.26.48.74 y Business2.26.48.77 con resultados distintos y un colaborador de WhatsApp reconoce despliegue gradual el11/12. Son reportes ajenos y no equivalen a reproducción propia o incompatibilidad universal por versión. Mínimo anunciado Android2.26.48.10 es orientativo; versiones mayores no garantizan disponibilidad por cliente. Se informa sin bloquear un intento autorizado y se ofrece copia explícita sin audio.
+
+La autorización6C.1 habilita la integración sin esperar prueba física; no cambia el contrato ni el estado de evidencia. physicalCompatibilityVerified permanecefalse. Opus/AAC nativos, reproducción y Consumer/Business siguen pendientes; no se añade FFmpeg/JNI/NDK ni se repite host sin necesidad.
+
+## Corrección posterior 6B — Duración y origen AAC/MP4 (2026-12-13)
+
+Logcat del usuario demuestra una pista que comienza en 128.208us y termina en 3.865.541us, con KEY_DURATION=3.865.520us y EOS real. No es un span desde la primera muestra en ese archivo. No se generaliza a todo MP4: el [extractor AOSP](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/module/extractors/mp4/MPEG4Extractor.cpp), consultado el 13/12/2026 (blob 0695ceb6747b215d8c2490825b00179ff6d5af44), obtiene KEY_DURATION de cabeceras y trata offsets/edit lists por separado; esa consulta no identifica la implementación del teléfono. Se corrobora el final mediante consulta acotada de timestamps antes de convertir a duración relativa. Metadata ya relativa y casos no corroborados permanecen intactos. No se repite investigación WhatsApp ni se habilita exportación. Cálculo/regresión JVM y limitaciones en PHASE_6B_VALIDATION.md; reproducción física del resultado aún pendiente.
+
 ## Fase 6B — Reconsulta e integración preparada
 
 Se reconsultaron wiki Sticker-Sounds, issue 1163, README Android, StickerContentProvider y StickerPackValidator oficiales (enlaces en 6A), sin cambiar el contrato documentado el 13/12/2026: sonido opcional, Opus/Ogg preferido o AAC/M4A sin edit lists, hasta 10 segundos/1.000.000 bytes, nombres hasta 128 caracteres, columna sticker_sound_file_name y endpoint stickers_asset, image_data_version superior por cambios y clientes anteriores que pueden ignorar audio. No acredita Consumer/Business físicamente.

@@ -10,7 +10,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 data class ExportUiState(val bundles: List<ExportBundle> = emptyList(), val busy: Boolean = false, val progress: ExportProgress = ExportProgress(),
-    val issue: ExportIssue? = null, val failedPosition: Int? = null, val prepared: List<String> = emptyList(), val cancelled: Boolean = false, val differences: Map<String, OriginDifference> = emptyMap(), val retirementReady: String? = null)
+    val issue: ExportIssue? = null, val failedPosition: Int? = null, val prepared: List<String> = emptyList(), val cancelled: Boolean = false, val differences: Map<String, OriginDifference> = emptyMap(), val retirementReady: String? = null, val preparedCopy: String? = null)
 data class ExportLaunch(val packId: String, val client: ExportClient, val intent: Intent)
 class ExportViewModel(val repository: ExportRepository, private val clients: ExportClients, private val saved: SavedStateHandle) : ViewModel() {
     private val mutable = MutableStateFlow(ExportUiState(prepared = saved.get<List<String>>("export.prepared") ?: emptyList()))
@@ -48,6 +48,8 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
     }
     fun cancel() { work?.cancel() }
     fun clear() { if (!state.value.busy) { saved.remove<List<String>>("export.prepared"); mutable.update { it.copy(prepared = emptyList(), issue = null, cancelled = false, progress = ExportProgress()) } } }
+    fun clientVersion(client: ExportClient) = clients.version(client)
+    fun soundClientStatus(client: ExportClient) = SoundClientCompatibility.status(clientVersion(client))
     fun available(client: ExportClient) = try { clients.available(client) } catch (_: Exception) { false }
     fun send(id: String, client: ExportClient, snapshotId: String? = null) {
         if (state.value.busy) return
@@ -95,6 +97,12 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
         repository.prepareUpdate(id, expected, edit) { p -> mutable.update { it.copy(progress = p) } }
         mutable.update { it.copy(prepared = listOf(id)) }
     }
+    fun prepareWithoutSound(id: String, snapshot: String, name: String) = action {
+        val prepared = repository.prepareWithoutSound(id, snapshot, SoundExportMode.WITHOUT_SOUND_CONFIRMED, name) { p -> mutable.update { it.copy(progress = p) } }
+        saved["export.prepared"] = listOf(prepared)
+        mutable.update { it.copy(prepared = listOf(prepared), preparedCopy = prepared) }
+    }
+    fun acknowledgeCopy() { mutable.update { it.copy(preparedCopy = null) } }
     fun restore(id: String, snapshot: String) = action {
         repository.restore(id, snapshot) { p -> mutable.update { it.copy(progress = p) } }
         mutable.update { it.copy(prepared = listOf(id)) }

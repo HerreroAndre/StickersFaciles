@@ -44,17 +44,21 @@ class AudioWorkspace(val directory: File) {
 
 /** No Room, navigation, Compose or WhatsApp client dependencies. Owns only its per-operation temporary files. */
 class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
-    private val decoder: AudioDecoder = AudioDecoder(), private val encoder: AudioEncoder = AudioEncoder()) {
+    private val decoder: AudioDecoder = AudioDecoder(), private val encoder: AudioEncoder = AudioEncoder(),
+    private val diagnostic: (String) -> Unit = {}) {
     private val mutex = Mutex()
     suspend fun process(source: File, trackIndex: Int, selection: AudioSelection, target: AudioTarget,
         workspace: AudioWorkspace, encoding: SoundEncoding? = null, progress: (AudioProgress) -> Unit = {}): AudioResult =
         withContext(Dispatchers.IO) { mutex.withLock {
             val wav = workspace.fresh("wav"); val temporary = mutableListOf(wav)
             var published: File? = null
+            var stage = "inspect"
             try {
                 val info = inspector.inspect(source)
                 val track = info.tracks.singleOrNull { it.index == trackIndex } ?: throw AudioFailure(AudioIssue.NO_AUDIO)
+                stage = "plan"
                 val plan = selection.plan(track.durationUs,target)
+                diagnostic("process fromUs=${plan.fromUs} toUs=${plan.toUs} durationUs=${plan.durationUs} trackStartUs=${track.startUs} leadUs=${plan.leadUs}")
                 if (workspace.directory.usableSpace < AudioCapabilities.LOCAL_MAX_BYTES * 3) throw AudioFailure(AudioIssue.RESOURCES)
                 val count = PcmAudio.sampleAt(plan.durationUs,AudioCapabilities.RATE)
                 val lead = PcmAudio.sampleAt(plan.leadUs,AudioCapabilities.RATE)
@@ -64,7 +68,8 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                 RandomAccessFile(wav,"rw").use { out ->
                     out.setLength(44+count*2) // Sparse/zero initialized silence, bounded to 2.88MB.
                     var next = 0L
-                    decoder.decode(source,track,plan.fromUs,plan.toUs) { samples,time,rate ->
+                    stage = "decode"
+                    decoder.decode(source,track,plan.fromUs,plan.toUs,diagnostic=diagnostic) { samples,time,rate ->
                         currentCoroutineContext().ensureActive()
                         if(samples.isNotEmpty()) {
                             val blockEnd = time + samples.size * 1_000_000L / rate
@@ -91,6 +96,8 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                             progress(AudioProgress(minOf(plan.durationUs,(lead+next)*1_000_000/AudioCapabilities.RATE),plan.durationUs))
                         }
                     }
+                    stage = "decode_coverage"
+                    diagnostic("process expectedSamples=$content endSample=$next decodedSamples=$decodedSamples")
                     if(decodedSamples == 0L || next < content- minOf(2400L,content/10)) throw AudioFailure(AudioIssue.CORRUPT)
                     val gain = PcmAudio.normalizedGain(peak,selection.gain,selection.normalize)
                     val bytes = ByteArray(AudioCapabilities.BLOCK_SAMPLES*2)
@@ -107,6 +114,7 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                         out.seek(44+position*2); out.write(bytes,0,size); position += size/2
                     }
                 }
+                stage = "waveform"
                 PcmAudio.finishWav(wav,count)
                 val waveform = waveform(wav,count)
                 var result = wav
@@ -132,11 +140,11 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                 progress(AudioProgress(plan.durationUs,plan.durationUs))
                 AudioResult(final,actualDuration,hash(final),waveform,encoding)
             } catch(e: CancellationException) { published?.delete(); throw e }
-            catch(e: AudioFailure) { published?.delete(); throw e }
-            catch(e: android.media.MediaCodec.CodecException) { published?.delete(); throw AudioFailure(AudioIssue.CODEC,e) }
+            catch(e: AudioFailure) { diagnostic("process failure stage=$stage issue=${e.issue} cause=${e.cause?.javaClass?.simpleName ?: "none"}"); published?.delete(); throw e }
+            catch(e: android.media.MediaCodec.CodecException) { diagnostic("process failure stage=$stage codecError=${e.errorCode} recoverable=${e.isRecoverable} transient=${e.isTransient}"); published?.delete(); throw AudioFailure(AudioIssue.CODEC,e) }
             catch(e: OutOfMemoryError) { published?.delete(); throw AudioFailure(AudioIssue.RESOURCES,e) }
             catch(e: java.io.IOException) { published?.delete(); throw AudioFailure(AudioIssue.RESOURCES,e) }
-            catch(e: Exception) { published?.delete(); throw AudioFailure(AudioIssue.PROCESSING,e) }
+            catch(e: Exception) { diagnostic("process failure stage=$stage exception=${e.javaClass.simpleName}"); published?.delete(); throw AudioFailure(AudioIssue.PROCESSING,e) }
             finally { temporary.forEach { it.delete() } }
         } }
 

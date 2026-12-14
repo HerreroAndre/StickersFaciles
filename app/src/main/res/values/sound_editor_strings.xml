@@ -38,8 +38,8 @@
     <string name="sound_position">Posición · %1$.2f s</string>
     <string name="sound_seek">Posición del sticker completo</string>
     <string name="sound_wa_duration">Para WhatsApp, elegí un fragmento de hasta 10 segundos, incluidos los silencios. Podés guardarlo localmente hasta 30 segundos.</string>
-    <string name="sound_export_pending">La exportación de sonido está pendiente de comprobación. Podés guardar y organizar tu sticker en Biblioteca.</string>
-    <string name="sound_export_error">La publicación sonora todavía está deshabilitada. Tu sticker local conserva su sonido.</string>
+    <string name="sound_export_pending">Podés exportar con sonido. Su reproducción en cada WhatsApp todavía requiere comprobación.</string>
+    <string name="sound_export_error">No pudimos publicar el sonido. Tu sticker local conserva su audio.</string>
     <string name="sound_error_access">No pudimos abrir este archivo. Probá con otro audio.</string>
     <string name="sound_error_no_audio">Este video no contiene sonido compatible.</string>
     <string name="sound_error_format">Este formato o variante no se puede procesar en tu dispositivo.</string>
@@ -50,4 +50,15 @@
     <string name="sound_error_processing">No pudimos preparar el sonido. Conservamos las ediciones aplicadas para que puedas reintentar.</string>
     <string name="sound_progress">Decodificado: %1$.1f de %2$.1f s</string>
     <string name="sound_processing">Preparando sonido…</string>
+    <string name="sound_export_copy">Preparar copia sin sonido</string>
+    <string name="sound_export_copy_notice">Se preparará un paquete independiente sin audio. Tu Biblioteca y las versiones anteriores conservarán su sonido. No se publicará hasta que lo confirmes.</string>
+    <string name="sound_copy_name">%1$s · sin sonido</string>
+    <string name="sound_export_duration">El sonido del sticker %1$d supera 10 segundos o su fragmento no es válido. Volvé al editor para ajustarlo; no lo recortamos automáticamente.</string>
+    <string name="sound_export_size">El sonido del sticker %1$d supera el peso permitido. Podés editarlo o preparar una copia sin sonido.</string>
+    <string name="sound_export_encoder">Este dispositivo no pudo codificar un sonido compatible. Tu sticker sigue guardado; podés reintentar o preparar una copia sin sonido.</string>
+    <string name="sound_export_format">No pudimos preparar un sonido compatible. Tu sticker sigue guardado; podés volver al editor, reintentar o preparar una copia sin sonido.</string>
+    <string name="sound_client_old">Esta versión es anterior al soporte anunciado de sonido y puede agregar el paquete sin audio. Podés actualizar WhatsApp o preparar una copia sin sonido.</string>
+    <string name="sound_client_unverified">La versión instalada no garantiza reproducción sonora. El despliegue y el resultado pueden variar entre WhatsApp y WhatsApp Business.</string>
+    <string name="sound_client_business">Hay reportes de rechazo de paquetes sonoros en WhatsApp Business. Se permite intentar el alta; también podés preparar una copia sin sonido.</string>
+    <string name="sound_client_version">Versión instalada: %1$s</string>
 </resources>

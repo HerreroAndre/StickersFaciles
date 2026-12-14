@@ -2,9 +2,9 @@
 
 Aplicación Android personal y de portafolio para organizar una biblioteca local de stickers. Kotlin, Jetpack Compose, Material 3, MVVM y un único módulo Android. Mínimo Android 10 (API 29); namespace y applicationId com.dmc.stickersfaciles.
 
-**Estado: Fase 6B implementada y verificada automáticamente: 273 JVM aprobadas, Lint 0 errores/136 advertencias y debug/release/aislamiento correctos. [Informe 6B](docs/PHASE_6B_VALIDATION.md).** Sonido opcional en el editor compartido y Biblioteca, borradores v4 compatibles y Room v6 con migración explícita. Publicación sonora definitiva bloqueada hasta POC-04 física y aprobación expresa. Originales, borradores anteriores y snapshots conservados. Grabación/reproducción/sincronización Android y compatibilidad real de clientes pendientes. Instrumentadas solo compiladas; 6C/6D/7 no iniciadas.
+**Estado: Fase 6C.1 — exportación sonora habilitada por autorización expresa para uso y pruebas manuales. 306 JVM aprobadas, Lint0 errores/138 advertencias, debug/release/aislamiento correctos. [Informe 6C.1](docs/PHASE_6C1_VALIDATION.md).** Estáticos y animados pueden tener sonido opcional y usar los mismos flujos de exportación. Disponibilidad separada de compatibilidad física, todavía no verificada. Se conservan Room v6, Biblioteca, borradores, originales y snapshots históricos. Pruebas manuales a cargo del usuario; Codex ejecuta verificaciones automatizadas y solo compila instrumentadas.
 
-Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. Las pruebas generales/manuales/visuales/instrumentadas permanecen aplazadas a Fase 6. Se conservan los borradores estáticos v1/v2, originales, importación y exportación estática; los animados usan v3 y Room migra de v4 a v5.
+Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pendiente de validación física y adopción release; SAF 3E sigue pendiente. El usuario realiza el testing manual durante las etapas; Codex compila instrumentadas sin ejecutarlas. Se conservan los borradores estáticos v1/v2, originales, importación y exportación estática; los animados usan v3 y Room migra de v4 a v5.
 
 ## Funcionalidades implementadas
 
@@ -19,7 +19,7 @@ Fase 4A aprobada. La segmentación U2NETP/LiteRT sigue exclusivamente debug, pen
 - Temas claro/oscuro/automático y colores dinámicos persistidos con DataStore, conservados de Fase 1.
 - Procesamiento local, recursos en español, sin cuentas, publicidad, servidores ni permisos generales de almacenamiento. Auto Backup desactivado.
 
-La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release la segmentación continúa pendiente; también la publicación sonora definitiva, ZIP y papelera. Los stickers con sonido local ya se editan y guardan en Biblioteca. El editor animado está implementado y su validación física sigue pendiente. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
+La eliminación automática del editor estático está disponible como experimento debug pendiente de aprobación física. En release la segmentación continúa pendiente; ZIP y papelera se reservan para Fase 7. La exportación sonora está habilitada desde 6C.1. Los stickers con sonido local ya se editan y guardan en Biblioteca. El editor animado está implementado y su validación física sigue pendiente. El filtro Sonoros está disponible sin contenido ficticio. La eliminación de stickers se reserva para la papelera de 30 días de Fase 7.
 
 ## Editor estático
 
@@ -57,15 +57,15 @@ Crear → Sticker sonoro permite elegir imagen/animación y abre el mismo editor
 
 Historial conjunto40 estados y autoguardado. Borradores sonorosv4 con hash/respaldo; anterioresv1/v2/v3 conservados y no convertidos innecesariamente. Guardar crea identidadnueva con visual yWAV independientes, deduplicación física, favorito/etiquetas/paquetes; el tipo visual sigue estático/animado. Indicador/filtro deaudio y reproducción explícita endetalle, nunca enminiaturas.
 
-Preview local mantiene la última imagen si sonidoes máslargo; si animaciónes máslarga continúa ensilencio. Repetición delciclo completo opcional. No se garantiza precisión física antes de6C ni equivalencia conloops externos.
+Preview local mantiene la última imagen si sonidoes máslargo; si animaciónes máslarga continúa ensilencio. Repetición delciclo completo opcional. No se declara precisión física comprobada ni equivalencia con loops externos.
 
-Conversión, snapshots sonorosRoom6 y proveedor oficial preparados, pero publicación/alta/exposición sonora bloqueadas por disponibilidad central sin interruptor. Exportaciones visuales anteriores disponibles. No se eliminaaudio silenciosamente paraexportar. Sin dependencias nuevas; RECORD_AUDIO genérico autorizado enrelease, POC/ML continúandebug. Informe en [PHASE_6B_VALIDATION.md](docs/PHASE_6B_VALIDATION.md), recorridos pendientes en [PHASE_6C_TEST_PLAN.md](docs/PHASE_6C_TEST_PLAN.md).
+Desde 6C.1, conversión, publicación, alta y lectura sonora están habilitadas por autorización expresa. Opus preferido; AAC alternativo solo tras validación completa y sin edit lists incompatibles. Límite 10s/1.000.000bytes, parámetros automáticos. Los flujos existentes admiten miembros con/sin audio, con tipo visual homogéneo. Copia sin sonido únicamente tras confirmación, con otra identidad externa y sin modificar Biblioteca o historia. Versiones de clientes y reportes Business son orientativos; la reproducción física sigue sin comprobarse. Sin dependencias nuevas; RECORD_AUDIO genérico autorizado enrelease, POC/ML continúandebug. Informe en [PHASE_6B_VALIDATION.md](docs/PHASE_6B_VALIDATION.md), recorridos pendientes en [PHASE_6C_TEST_PLAN.md](docs/PHASE_6C_TEST_PLAN.md).
 
 ## Motor sonoro y POC-04 (registro 6A)
 
 En debug: Crear → Laboratorio sonoro. Importar audio/video con pista compatible o grabar con permiso de micrófono solicitado al pulsar. Elegir fragmento/volumen, preparar onda real de muestras y reproducir por acción propia; sincronización mediante silencio/recorte en Más información. Formatos/límites guiados y canales/bitrate automáticos. Entrada hasta 256MiB, salida local hasta30s; perfil WhatsApp separado hasta10s/1.000.000bytes. No guarda en Biblioteca ni borradores; integración definitiva reservada para6B.
 
-POC-04 prepara dibujos y tonos propios, sin compartir grabaciones/importaciones: paquetes estático y animado homogéneos de tres miembros, tercero sin sonido; Opus obligatorio y M4A solo si supera estructura/decodificación. Solicitud de alta y consulta independientes por Consumer/Business, sin inferir reproducción por retorno del intent. El proveedor y la interfaz experimental están ausentes de release. Desde6B, el grabador genérico y RECORD_AUDIO pertenecen a producción. El proveedor de producción continúa sin publicar sonido.
+POC-04 prepara dibujos y tonos propios, sin compartir grabaciones/importaciones: paquetes estático y animado homogéneos de tres miembros, tercero sin sonido; Opus obligatorio y M4A solo si supera estructura/decodificación. Solicitud de alta y consulta independientes por Consumer/Business, sin inferir reproducción por retorno del intent. El proveedor y la interfaz experimental están ausentes de release. Desde6B, el grabador genérico y RECORD_AUDIO pertenecen a producción. El bloqueo histórico del proveedor de producción queda sustituido por la activación autorizada en 6C.1; POC-04 permanece independiente en debug.
 
 Evidencia host Opus real: 6.365bytes/1s/51 paquetes, 48.000 muestras decodificadas mediante herramientas oficiales; no acredita MediaCodec/MediaMuxer Android ni clientes. No se agregaron dependencias Android. APK finales: debug65.621.434/release5.892.478bytes. Clasificación de requisitos, recuperación, advertencias, inventario y pendientes en [PHASE_6A_VALIDATION.md](docs/PHASE_6A_VALIDATION.md); arquitectura preparada documentalmente para6B, sin implementarla.
 
@@ -137,6 +137,7 @@ La biblioteca y los medios residen en noBackupFilesDir. Los huérfanos se aparta
 
 ## Documentación
 
+- [Exportación sonora habilitada 6C.1](docs/PHASE_6C1_VALIDATION.md)
 - [Editor sonoro e integración preparada6B](docs/PHASE_6B_VALIDATION.md)
 - [Plan de testing6C, no ejecutado](docs/PHASE_6C_TEST_PLAN.md)
 - [Recuperación y validación del motor sonoro 6A](docs/PHASE_6A_VALIDATION.md)

@@ -1,6 +1,6 @@
 package com.dmc.stickersfaciles.feature.whatsapp.export.domain
 
-enum class ExportIssue { COUNT, METADATA, IDENTIFIER, FILENAME, EMOJI, TYPE, FORMAT, DIMENSIONS, SIZE, TRANSPARENCY, INTEGRITY, COMPRESSION, SPACE, PUBLICATION_LIMIT, STORAGE, CONFLICT, DUPLICATE, DURATION, SOUND_PENDING }
+enum class ExportIssue { COUNT, METADATA, IDENTIFIER, FILENAME, EMOJI, TYPE, FORMAT, DIMENSIONS, SIZE, TRANSPARENCY, INTEGRITY, COMPRESSION, SPACE, PUBLICATION_LIMIT, STORAGE, CONFLICT, DUPLICATE, DURATION, SOUND_PENDING, SOUND_DURATION, SOUND_SIZE, SOUND_ENCODER, SOUND_FORMAT }
 enum class Compatibility { VALID, CONVERSION, INTERVENTION, UNSUPPORTED, MISSING_OR_CORRUPT }
 data class ResourceFacts(val mime: String, val width: Int, val height: Int, val bytes: Long, val animated: Boolean, val transparent: Boolean, val intact: Boolean = true)
 data class Assessment(val compatibility: Compatibility, val issues: List<ExportIssue>)

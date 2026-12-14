@@ -36,6 +36,9 @@ fun ExportManagerScreen(padding: PaddingValues, vm: ExportViewModel?, libraryVm:
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable(initialPack) { mutableStateOf(initialPack) }
+    LaunchedEffect(state.preparedCopy, state.bundles) {
+        state.preparedCopy?.takeIf { id -> state.bundles.any { it.pack.id == id } }?.let { selected = it; vm?.acknowledgeCopy() }
+    }
     LaunchedEffect(library, state.bundles.map { it.snapshot.id }) { if (selected == null) vm?.compareAll() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(selected, lifecycle) {
@@ -152,11 +155,11 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
         entries=version.stickers.map { token(version.snapshot.id,it.position) }
         emojiEntries=version.stickers.map { token(version.snapshot.id,it.position)+"="+it.emojis }
         val ids=version.stickers.mapNotNull { it.sourceStickerId }.toMutableSet()
-        val hashes=version.stickers.mapNotNull { it.sourceHash }.toMutableSet()
+        val hashes=version.stickers.mapNotNull { it.baselineHash ?: it.sourceHash }.toMutableSet()
         skipped=0
         additions.forEach { id ->
             val s=library.stickers.firstOrNull { it.id==id }
-            if(s!=null && ids.add(id) && hashes.add(s.asset.hash)) entries=entries+"L|$id" else skipped++
+            if(s!=null && ids.add(id) && hashes.add(s.contentHash)) entries=entries+"L|$id" else skipped++
         }
         iconToken=null; adopting=false; editing=true; submitted=false
     }
@@ -229,7 +232,7 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
             item { Text(stringResource(R.string.manage_library),style=MaterialTheme.typography.titleMedium) }
             items(library.stickers.filter { ExportProfile.member(b.pack.kind,it) },key={"library-"+it.id}) { s ->
                 val represented=selectedItems.any { item ->
-                    item.libraryId==s.id || b.history.firstOrNull { it.snapshot.id==item.snapshotId }?.stickers?.firstOrNull { it.position==item.position }?.let { it.sourceStickerId==s.id || it.sourceHash==s.asset.hash }==true
+                    item.libraryId==s.id || b.history.firstOrNull { it.snapshot.id==item.snapshotId }?.stickers?.firstOrNull { it.position==item.position }?.let { it.sourceStickerId==s.id || (it.baselineHash ?: it.sourceHash)==s.contentHash }==true
                 }
                 TextButton(enabled=!state.busy && !represented,onClick={entries=entries+"L|${s.id}"}) { Text(s.name) }
             }
@@ -252,7 +255,10 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                 })))
                 ExportImage(vm?.repository?.files?.resource(viewed.snapshot,viewed.snapshot.icon),Modifier.size(96.dp))
                 TextButton(enabled=!state.busy,onClick={begin(viewed)}) { Text(stringResource(R.string.manage_edit)) }
-                if(viewed.stickers.any { it.sound!=null }) Text(stringResource(R.string.sound_export_pending))
+                if(viewed.stickers.any { it.sound!=null }) {
+                    Text(stringResource(R.string.sound_export_pending))
+                    SoundlessExportCopy(ExportBundle(b.pack, viewed.snapshot, viewed.stickers), vm, state.busy)
+                }
                 TextButton(enabled=!state.busy && SoundExportAvailability.canPublish(viewed.stickers.any { it.sound!=null }),onClick={dialog="publish"}) { Text(stringResource(if(b.pack.retiredAt!=null) R.string.manage_republish else R.string.manage_publish)) }
                 TextButton(enabled=!state.busy,onClick={vm?.review(b.pack.id)}) { Text(stringResource(R.string.manage_refresh)) }
                 TextButton(enabled=!state.busy,onClick={vm?.revalidate(b.pack.id)}) { Text(stringResource(R.string.manage_revalidate)) }
@@ -335,6 +341,7 @@ private fun ExternalObservations(b:ExportBundle,vm:ExportViewModel?,busy:Boolean
             Text(stringResource(R.string.manage_observed_date,date(o.observed)))
             Text(stringResource(R.string.export_client_version,o.clientVersion?:stringResource(R.string.export_version_unknown)))
         }
+        if (b.current?.stickers?.any { it.sound != null } ?: b.hasSound) SoundClientNotice(vm, client)
         if(ExportManagement.stale(o?.observed,System.currentTimeMillis())) Text(stringResource(R.string.manage_old_observation))
         TextButton(enabled=!busy,onClick={vm?.refresh(b.pack.id,client)}) { Text(stringResource(R.string.export_query)) }
         TextButton(enabled=!busy && SoundExportAvailability.canPublish(b.current?.stickers?.any { it.sound!=null } ?: b.hasSound) && b.pack.publishedSnapshot!=null && b.pack.retiredAt==null && vm?.available(client)==true,onClick={requested=client.name}) { Text(stringResource(R.string.manage_retry)) }

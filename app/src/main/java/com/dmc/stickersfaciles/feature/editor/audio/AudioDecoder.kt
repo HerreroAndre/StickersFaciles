@@ -13,7 +13,7 @@ import kotlinx.coroutines.ensureActive
 /** Sequential decode to bounded blocks; timestamps are relative to the selected audio track's first sample. */
 class AudioDecoder {
     suspend fun decode(file: File, track: AudioTrackInfo, fromUs: Long, toUs: Long,
-        consume: suspend (ShortArray, Long, Int) -> Unit) {
+        diagnostic: (String) -> Unit = {}, consume: suspend (ShortArray, Long, Int) -> Unit) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -27,8 +27,8 @@ class AudioDecoder {
                 val data = ByteBuffer.allocate(65536).order(ByteOrder.LITTLE_ENDIAN)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    data.clear(); val size = extractor.readSampleData(data, 0); if (size < 0) break
-                    if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) throw AudioFailure(AudioIssue.FORMAT)
+                    data.clear(); val size = extractor.readSampleData(data, 0)
+                    if (!hasReadableSample(size) { extractor.sampleFlags }) break
                     val time = extractor.sampleTime - track.startUs
                     data.position(0); data.limit(size)
                     if (time >= toUs) break
@@ -43,6 +43,9 @@ class AudioDecoder {
             active.configure(format, null, null, 0); active.start()
             var inputDone = false; var outputDone = false; var idle = 0
             val info = MediaCodec.BufferInfo()
+            var firstInputUs: Long? = null; var lastInputUs: Long? = null; var inputSamples = 0L
+            var firstOutputUs: Long? = null; var outputEndUs: Long? = null; var outputFrames = 0L
+            var outputEos = false
             while (!outputDone) {
                 currentCoroutineContext().ensureActive()
                 var moved = false
@@ -52,9 +55,12 @@ class AudioDecoder {
                         val buffer = requireNotNull(active.getInputBuffer(index))
                         val time = extractor.sampleTime
                         val size = if (time < 0 || time > track.startUs + toUs + 1_000_000) -1 else extractor.readSampleData(buffer,0)
-                        if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) throw AudioFailure(AudioIssue.FORMAT)
-                        if (size < 0) { active.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-                        else { active.queueInputBuffer(index,0,size,time,0); extractor.advance() }
+                        if (!hasReadableSample(size) { extractor.sampleFlags }) { active.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+                        else {
+                            if (firstInputUs == null) firstInputUs = time
+                            lastInputUs = time; inputSamples++
+                            active.queueInputBuffer(index,0,size,time,0); extractor.advance()
+                        }
                         moved = true
                     }
                 }
@@ -65,6 +71,7 @@ class AudioDecoder {
                         pcm = if (out.containsKey(MediaFormat.KEY_PCM_ENCODING)) out.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
                         require(rate in AudioCapabilities.MIN_INPUT_RATE..AudioCapabilities.MAX_INPUT_RATE && channels in 1..AudioCapabilities.MAX_CHANNELS &&
                             pcm in setOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_FLOAT))
+                        diagnostic("decode outputFormat rate=$rate channels=$channels pcm=$pcm")
                         moved = true
                     }
                     index >= 0 -> {
@@ -73,6 +80,12 @@ class AudioDecoder {
                             buffer.position(info.offset); buffer.limit(info.offset + info.size)
                             val bytesPerSample = if (pcm == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             require(info.size % (bytesPerSample * channels) == 0)
+                            val blockFrames = info.size / bytesPerSample / channels
+                            if (blockFrames > 0) {
+                                if (firstOutputUs == null) firstOutputUs = info.presentationTimeUs
+                                outputEndUs = maxOf(outputEndUs ?: Long.MIN_VALUE, info.presentationTimeUs + blockFrames * 1_000_000L / rate)
+                                outputFrames += blockFrames
+                            }
                             var frames = 0
                             while (buffer.remaining() >= bytesPerSample * channels) {
                                 val count = minOf(AudioCapabilities.BLOCK_SAMPLES, buffer.remaining() / bytesPerSample / channels)
@@ -91,7 +104,8 @@ class AudioDecoder {
                                 if (time < toUs) consume(samples, time, rate)
                                 frames += count
                             }
-                            outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || info.presentationTimeUs - track.startUs >= toUs
+                            outputEos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            outputDone = outputEos || info.presentationTimeUs - track.startUs >= toUs
                         } finally { active.releaseOutputBuffer(index, false) }
                         moved = true
                     }
@@ -99,6 +113,15 @@ class AudioDecoder {
                 idle = if (moved) 0 else idle + 1
                 if (idle > 500) throw AudioFailure(AudioIssue.CODEC)
             }
+            diagnostic("decode inputFirstUs=$firstInputUs inputLastUs=$lastInputUs inputPackets=$inputSamples inputEos=$inputDone outputFirstUs=$firstOutputUs outputEndUs=$outputEndUs outputFrames=$outputFrames outputEos=$outputEos")
         } finally { try { codec?.release() } finally { extractor.release() } }
+    }
+    companion object {
+        /** At EOS there is no current sample: never interpret its sentinel flags as encryption. */
+        internal fun hasReadableSample(size: Int, flags: () -> Int): Boolean {
+            if (size < 0) return false
+            if (flags() and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) throw AudioFailure(AudioIssue.FORMAT)
+            return true
+        }
     }
 }

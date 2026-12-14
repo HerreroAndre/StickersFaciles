@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withLock
 
 class EditorRepository(val drafts: DraftFiles, private val resolver: ContentResolver, private val library: LibraryRepository,
     private val cache: File, private val renderer: EditorRenderer = EditorRenderer(drafts::readMask),
-    val animationEngine: AnimationEngine = AnimationEngine()) {
+    val animationEngine: AnimationEngine = AnimationEngine(), private val audioDiagnostic: (String) -> Unit = {}) {
     private val inspection = Mutex()
     private var infoCache: Pair<String, AnimationInfo>? = null
     suspend fun create(uri: String? = null, stickerId: String? = null, animated: Boolean = false): EditorProject = withContext(Dispatchers.IO) {
@@ -67,7 +67,7 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
     suspend fun importSound(project: EditorProject, uri: String?, useVideo: Boolean = false): Pair<File,com.dmc.stickersfaciles.feature.editor.audio.AudioInfo> = withContext(Dispatchers.IO) {
         val workspace = soundWorkspace(project)
         val source = if (useVideo) drafts.original(project.id) else workspace.import { resolver.openInputStream(Uri.parse(requireNotNull(uri))) }.first
-        source to com.dmc.stickersfaciles.feature.editor.audio.AudioInspector().inspect(source)
+        source to com.dmc.stickersfaciles.feature.editor.audio.AudioInspector(audioDiagnostic).inspect(source)
     }
     fun soundWorkspace(project: EditorProject) = com.dmc.stickersfaciles.feature.editor.audio.AudioWorkspace(File(cache,"sound-" + project.id))
     suspend fun stageSound(project: EditorProject, file: File, track: com.dmc.stickersfaciles.feature.editor.audio.AudioTrackInfo, fromVideo: Boolean): SoundEdit = withContext(Dispatchers.IO) {
@@ -82,7 +82,9 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
     }
     suspend fun soundPreview(project: EditorProject, sound: SoundEdit,
         progress: (com.dmc.stickersfaciles.feature.editor.audio.AudioProgress) -> Unit = {}) = withContext(Dispatchers.IO) {
-        com.dmc.stickersfaciles.feature.editor.audio.AudioEngine().process(
+        com.dmc.stickersfaciles.feature.editor.audio.AudioEngine(
+            inspector=com.dmc.stickersfaciles.feature.editor.audio.AudioInspector(audioDiagnostic),
+            diagnostic=audioDiagnostic).process(
             drafts.soundFile(project,sound),sound.track.index,sound.selection,
             com.dmc.stickersfaciles.feature.editor.audio.AudioTarget.LOCAL,soundWorkspace(project),progress=progress)
     }

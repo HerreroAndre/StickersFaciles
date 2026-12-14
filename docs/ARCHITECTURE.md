@@ -1,5 +1,19 @@
 # Arquitectura
 
+## Fase 6C.1 — Sonido publicado por autorización expresa
+
+SoundExportAvailability.enabled=true autoriza las mismas rutas de preparación/publicación/alta y proveedor ya existentes; physicalCompatibilityVerified=false conserva por separado el estado de evidencia física. Sin interruptores, nuevas autoridades o cambios Room/permisos/dependencias. Los bloqueos de 6B descritos más abajo son históricos y quedan sustituidos por esta autorización.
+
+SoundExportPolicy coordina Opus preferido y fallback AAC validado; cancelación, falta de espacio/acceso interrumpen sin publicar. SoundExportConverter comprueba fuente, plan y bytes reutilizados, y cada salida pasa por estructura, contenido, límites y decodificación de AudioEngine. M4A con edit lists sigue prohibido. Preparación y Binder permanecen separados; el proveedor solo lee snapshots publicados registrados, con metadata y bytes/hash acotados.
+
+SoundExportMode.INCLUDE conserva audio por defecto. WITHOUT_SOUND_CONFIRMED requiere decisión explícita: la selección de Biblioteca se proyecta sin modificar sus objetos originales y la copia desde snapshot crea otra identidad/snapshot privado con recursos visuales nuevos, preservando sonidos históricos. Administración/navegación muestran la copia preparada sin publicarla. Huellas incluyen audio para distinguir miembros con misma imagen y voces diferentes.
+
+Room v6 y cadena de migraciones permanecen intactos. Añadir/cambiar/quitar sonido y restaurar genera una versión superior; image_data_version conserva snapshot.version. Observaciones e intents explícitos por Consumer/Business; versión instalada solo orienta y no implica playback. Informe y pruebas: PHASE_6C1_VALIDATION.md. Roadmap vigente: 6C.1,6C.2,6C.3,7,8A,8B,9; exclusivamente 6C.1 autorizada.
+
+## Ajuste temporal AAC/MP4 — Corrección posterior a 6B
+
+AudioTrackInfo.durationUs se usa como intervalo relativo al primer PTS; startUs conserva el origen del reloj del contenedor. Algunos AAC/MP4 informan un final absoluto en KEY_DURATION. Para inicio positivo, AudioInspector verifica ese caso con una consulta acotada de cola (128 avances, tres PTS, EOS y cadencia estable) y convierte únicamente si el final de muestras coincide con el informado dentro de una muestra PCM. Duraciones ya relativas o ambiguas se conservan; no se amplía la tolerancia de validación ni se recortan selecciones existentes. SoundEdit materializa el desfase entre pistas una sola vez mediante AudioPlan. Pruebas y evidencia específica en PHASE_6B_VALIDATION.md; resolución con el archivo del usuario pendiente de nuevo intento.
+
 ## Fase 6B — Sonido opcional y publicación condicionada
 
 EditorProject añade SoundEdit opcional con recurso/hash, bytes, pista y metadatos reales, selección temporal de 6A y procedencia del video. STATIC/ANIMATED describen el visual; el sonido es independiente. EditorHistory reúne receta visual, animación y sonido en 40 estados con referencias inmutables. La herramienta contextual mantiene un candidato separado hasta Aplicar; Cancelar conserva la receta aplicada.

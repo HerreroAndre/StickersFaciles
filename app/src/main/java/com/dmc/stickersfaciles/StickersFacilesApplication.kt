@@ -25,7 +25,11 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
     val editorRepository by lazy {
         com.dmc.stickersfaciles.feature.editor.EditorRepository(
             com.dmc.stickersfaciles.feature.editor.DraftFiles(File(noBackupFilesDir, "editor")),
-            contentResolver, libraryRepository, File(cacheDir, "editor-output"))
+            contentResolver, libraryRepository, File(cacheDir, "editor-output"), audioDiagnostic = { diagnostic ->
+                // Only fixed stage names and numeric codec metadata; never paths, samples or exception messages.
+                if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+                    android.util.Log.d("StickerAudio", diagnostic)
+            })
     }
     val exportRepository by lazy {
         com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportRepository(database, libraryRepository,

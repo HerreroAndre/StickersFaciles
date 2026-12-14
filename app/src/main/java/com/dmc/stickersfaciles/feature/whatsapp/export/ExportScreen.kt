@@ -55,6 +55,8 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
     var icons by rememberSaveable { mutableStateOf(listOf<String>()) }
     var emojiEntries by rememberSaveable { mutableStateOf(listOf<String>()) }
     var exclusionsConfirmed by rememberSaveable { mutableStateOf(false) }
+    var confirmWithoutSound by rememberSaveable { mutableStateOf(false) }
+    val withoutSoundName = stringResource(R.string.sound_copy_name, name).take(128)
     val ordered = selection.mapNotNull { id -> library.stickers.firstOrNull { it.id == id } }
     var chosenType by rememberSaveable { mutableStateOf<String?>(null) }
     val kind=chosenType ?: ordered.firstOrNull { it.type!=StickerType.SOUND }?.type?.name ?: "STATIC"
@@ -63,6 +65,11 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
     val parts = if (compatible.size >= 3) ExportProfile.split(compatible) else emptyList()
     fun emoji(id: String) = emojiEntries.firstOrNull { it.startsWith("$id|") }?.substringAfter('|') ?: "😀"
     LaunchedEffect(state.prepared) { if (state.prepared.isNotEmpty()) step = 4 }
+    fun prepare(mode: SoundExportMode) {
+        step = 3
+        vm?.prepare(ExportRequest(compatible, if (mode == SoundExportMode.INCLUDE) name else withoutSoundName,
+            publisher, compatible.associate { it.id to emoji(it.id) }, icons, sourcePack, mode))
+    }
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if(compatible.any { it.hasSound }) item { Text(stringResource(R.string.sound_export_pending)) }
         item { Text(stringResource(R.string.export_step, step), style = MaterialTheme.typography.titleLarge) }
@@ -111,7 +118,7 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                     }, enabled = !state.busy)
                     MediaPreview(s, libraryVm?.repository?.file(s.asset.path), false, Modifier.size(56.dp))
                     Column(Modifier.weight(1f)) { Text(s.name); Text(stringResource(typeLabel(s.type)))
-                        if(s.type==StickerType.ANIMATED) TextButton(enabled=!state.busy,onClick={onEdit(s.id)}) { Text(stringResource(R.string.edit_edit)) }
+                        if(s.type==StickerType.ANIMATED || s.hasSound) TextButton(enabled=!state.busy,onClick={onEdit(s.id)}) { Text(stringResource(R.string.edit_edit)) }
                     }
                 }
             }
@@ -144,9 +151,10 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                     ExportProfile.metadata("sf_check", if (parts.size == 1) name else "$name (${index+1}/${parts.size})", publisher, p.size).isEmpty()
                 } && compatible.all { ExportProfile.emojis(ExportProfile.parseEmojis(emoji(it.id))) }
                 Button(enabled = valid && !state.busy && vm != null, onClick = {
-                    step = 3
-                    vm?.prepare(ExportRequest(compatible, name, publisher, compatible.associate { it.id to emoji(it.id) }, icons, sourcePack))
+                    prepare(SoundExportMode.INCLUDE)
                 }) { Text(stringResource(R.string.export_prepare)) }
+                if (compatible.any { it.hasSound }) TextButton(enabled = valid && !state.busy && vm != null,
+                    onClick = { confirmWithoutSound = true }) { Text(stringResource(R.string.sound_export_copy)) }
                 TextButton(enabled = !state.busy, onClick = { step = 1 }) { Text(stringResource(R.string.navigate_back)) }
             }
         } else {
@@ -159,6 +167,11 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
             }
         }
     }
+    if (confirmWithoutSound) AlertDialog(onDismissRequest = { confirmWithoutSound = false },
+        title = { Text(stringResource(R.string.sound_export_copy)) },
+        text = { Text(stringResource(R.string.sound_export_copy_notice)) },
+        confirmButton = { TextButton(onClick = { confirmWithoutSound = false; prepare(SoundExportMode.WITHOUT_SOUND_CONFIRMED) }) { Text(stringResource(R.string.export_prepare)) } },
+        dismissButton = { TextButton(onClick = { confirmWithoutSound = false }) { Text(stringResource(R.string.cancel)) } })
 }
 private inline fun <T> List<T>.allIndexed(predicate: (Int, T) -> Boolean) = withIndex().all { predicate(it.index, it.value) }
 
@@ -196,6 +209,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
                     Text(stringResource(R.string.export_item, i+1, s.emojis, s.bytes), Modifier.weight(1f))
                 }
             }
+            if (b.hasSound) SoundlessExportCopy(b, vm, busy)
             ExportClient.entries.forEach { client ->
                 val observation = b.observations.firstOrNull { it.client == client.name }
                 val label = stringResource(if (client == ExportClient.CONSUMER) R.string.whatsapp_consumer else R.string.whatsapp_business)
@@ -206,6 +220,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
                     Text(stringResource(R.string.export_client_version, it.clientVersion ?: stringResource(R.string.export_version_unknown)))
                     Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.observed)))
                 }
+                if (b.hasSound) SoundClientNotice(vm, client)
                 val available = vm?.available(client) == true
                 TextButton(enabled = !busy && SoundExportAvailability.canPublish(b.hasSound) && b.snapshot.state != "BROKEN" && available, onClick = { confirm = client.name }) { Text(stringResource(R.string.export_to_client, label)) }
                 if (!available) Text(stringResource(R.string.export_unavailable))
@@ -233,6 +248,25 @@ fun ExportImage(file: File?, modifier: Modifier) {
     }
     image?.let { Image(it, stringResource(R.string.export_preview), modifier) }
 }
+@Composable
+fun SoundClientNotice(vm: ExportViewModel?, client: ExportClient) {
+    if (!SoundExportAvailability.physicalCompatibilityVerified) Text(stringResource(
+        if (vm?.soundClientStatus(client) == SoundClientStatus.OLDER_VERSION) R.string.sound_client_old else R.string.sound_client_unverified))
+    Text(stringResource(R.string.sound_client_version, vm?.clientVersion(client) ?: stringResource(R.string.export_version_unknown)))
+    if (client == ExportClient.BUSINESS) Text(stringResource(R.string.sound_client_business))
+}
+
+@Composable
+fun SoundlessExportCopy(b: ExportBundle, vm: ExportViewModel?, busy: Boolean) {
+    var confirm by rememberSaveable(b.snapshot.id) { mutableStateOf(false) }
+    val name = stringResource(R.string.sound_copy_name, b.name).take(128)
+    TextButton(enabled = !busy && vm != null, onClick = { confirm = true }) { Text(stringResource(R.string.sound_export_copy)) }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.sound_export_copy)) }, text = { Text(stringResource(R.string.sound_export_copy_notice)) },
+        confirmButton = { TextButton(onClick = { confirm = false; vm?.prepareWithoutSound(b.pack.id, b.snapshot.id, name) }) { Text(stringResource(R.string.export_prepare)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } })
+}
+
 fun stateLabel(value: String?) = when(value) { "ADDED" -> R.string.export_added; "NOT_ADDED" -> R.string.export_not_added; "UNAVAILABLE" -> R.string.export_unavailable; else -> R.string.export_unknown }
 fun resultLabel(value: String) = when(value) {
     "PENDING" -> R.string.export_pending; "REJECTED" -> R.string.export_rejected; "CANCELLED" -> R.string.export_cancelled_external
@@ -246,6 +280,10 @@ fun exportIssueMessage(issue:ExportIssue,position:Int):String = if(issue==Export
 
 fun issueLabel(value: ExportIssue) = when(value) {
     ExportIssue.SOUND_PENDING -> R.string.sound_export_error
+    ExportIssue.SOUND_DURATION -> R.string.sound_export_duration
+    ExportIssue.SOUND_SIZE -> R.string.sound_export_size
+    ExportIssue.SOUND_ENCODER -> R.string.sound_export_encoder
+    ExportIssue.SOUND_FORMAT -> R.string.sound_export_format
     ExportIssue.DURATION -> R.string.anim_export_duration
     ExportIssue.COUNT -> R.string.export_error_count
     ExportIssue.METADATA, ExportIssue.IDENTIFIER, ExportIssue.FILENAME -> R.string.export_error_metadata

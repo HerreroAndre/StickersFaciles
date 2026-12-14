@@ -93,9 +93,10 @@ class SoundEditorTest {
         assertEquals(a.hash,s.contentHash);assertNotEquals(s.contentHash,s.copy(audio=a.copy(hash="b")).contentHash)
     }
     @Test fun publicationGateAllowsPreviousVisualExports() { assertTrue(SoundExportAvailability.canPublish(false));SoundExportAvailability.requirePublication(false) }
-    @Test fun publicationGateCannotBeEnabledByClientVersion() {
-        assertFalse(SoundExportAvailability.enabled);assertFalse(SoundExportAvailability.canPublish(true))
-        try { SoundExportAvailability.requirePublication(true);fail() } catch(e:ExportFailure) { assertEquals(ExportIssue.SOUND_PENDING,e.issue) }
+    @Test fun authorizedPublicationDoesNotClaimPhysicalCompatibility() {
+        assertTrue(SoundExportAvailability.enabled);assertTrue(SoundExportAvailability.canPublish(true))
+        SoundExportAvailability.requirePublication(true)
+        assertFalse(SoundExportAvailability.physicalCompatibilityVerified)
     }
     @Test fun officialSoundRoutesAreStrict() {
         val base="/stickers_asset/sf_pack/s_"+"a".repeat(32)+"_001"

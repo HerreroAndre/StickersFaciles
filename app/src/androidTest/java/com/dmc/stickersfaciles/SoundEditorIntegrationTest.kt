@@ -42,13 +42,75 @@ class SoundEditorIntegrationTest {
         finally { bitmap.recycle() }
         return f
     }
-    private fun audio(root:File):File {
-        val f=File(root,"tone.wav")
+    private fun audio(root:File, amplitude:Int=5000):File {
+        val f=File(root,"tone-$amplitude.wav")
         RandomAccessFile(f,"rw").use { o ->
             o.setLength(44);o.seek(44)
-            repeat(48000) { i -> val v=(kotlin.math.sin(i*2*Math.PI*440/48000)*5000).toInt();o.write(v and 255);o.write(v shr 8 and 255) }
+            repeat(48000) { i -> val v=(kotlin.math.sin(i*2*Math.PI*440/48000)*amplitude).toInt();o.write(v and 255);o.write(v shr 8 and 255) }
         }
         PcmAudio.finishWav(f,48000);return f
+    }
+    private fun animated(root:File,color:Int):File {
+        val file=File(root,"animated-$color.webp")
+        com.dmc.stickersfaciles.feature.editor.animation.AnimatedWebp.Writer(file,64,64,0,1_000_000).use { writer ->
+            repeat(2) { phase ->
+                val bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+                try {
+                    android.graphics.Canvas(bitmap).drawCircle(24f+phase*8,32f,16f,android.graphics.Paint().apply { this.color=color })
+                    val bytes=java.io.ByteArrayOutputStream()
+                    val format=if(android.os.Build.VERSION.SDK_INT>=30) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP
+                    assertTrue(bitmap.compress(format,100,bytes))
+                    writer.add(bytes.toByteArray(),500)
+                } finally { bitmap.recycle() }
+            }
+            writer.finish()
+        }
+        return file
+    }
+    @Test fun animatedAudioChangesAndRemovalCreateVersionsAndRestoreFrozenSound()=fixture { _,lib,_,repo,root ->
+        assumeTrue(AudioEncoder().available(SoundEncoding.OPUS))
+        val a=audio(root)
+        val visuals=listOf(Color.RED,Color.BLUE,Color.GREEN).map { animated(root,it) }
+        visuals.forEachIndexed { index,v ->
+            lib.saveEditedWithAudio(v,if(index<2) a else null,UUID.randomUUID().toString(),"Animado",false,emptySet(),emptySet())
+        }
+        val members=lib.library.first().stickers
+        val id=repo.prepare(ExportRequest(members,"Animados","Editor",members.associate { it.id to "😀" },emptyList(),null)) {}.single()
+        val first=repo.bundle(id)!!
+        assertTrue(first.animated);assertEquals(2,first.stickers.count { it.sound!=null })
+        repo.publish(id)
+        val old=first.stickers.first { it.sound!=null }
+        val original=members.first { it.id==old.sourceStickerId }
+        val oldSound=old.sound!!
+        val oldHash=AudioEngine.hash(repo.files.resource(first.snapshot,oldSound.name))
+        val replacement=UUID.randomUUID().toString()
+        lib.saveEditedWithAudio(lib.file(original.asset.path),audio(root,8000),replacement,"Otra voz",false,emptySet(),emptySet())
+        fun edits(b:ExportBundle, libraryId:String)=ExportEdit(b.stickers.map { row ->
+            if(row.position==old.position) ExportEditItem(libraryId=libraryId,emojis=row.emojis)
+            else ExportEditItem(snapshotId=b.snapshot.id,position=row.position,emojis=row.emojis)
+        },"Animados","Editor",iconSnapshotId=b.snapshot.id)
+        val secondId=repo.prepareUpdate(id,first.snapshot.id,edits(first,replacement)) {}
+        val second=repo.bundle(id)!!
+        assertEquals(2,second.snapshot.version);assertEquals(first.pack.externalId,second.pack.externalId)
+        assertNotEquals(oldSound.hash,second.stickers[old.position].sound!!.hash)
+        repo.publish(id,secondId)
+        val silent=UUID.randomUUID().toString()
+        lib.saveEdited(lib.file(original.asset.path),silent,"Silencioso",false,emptySet(),emptySet())
+        val thirdId=repo.prepareUpdate(id,secondId,edits(second,silent)) {}
+        val third=repo.bundle(id)!!
+        assertNull(third.stickers[old.position].sound);assertEquals(3,third.snapshot.version)
+        repo.publish(id,thirdId)
+        val restoredId=repo.restore(id,first.snapshot.id) {}
+        val restored=repo.bundle(id)!!
+        assertEquals(4,restored.snapshot.version);assertEquals(oldSound.hash,restored.stickers[old.position].sound!!.hash)
+        repo.publish(id,restoredId)
+        assertEquals(oldHash,AudioEngine.hash(repo.files.resource(first.snapshot,oldSound.name)))
+        repo.observe(id,ExportClient.CONSUMER,OwnPackState.ADDED,AttemptResult.RETURNED,clientVersion="2.26.48.74")
+        repo.observe(id,ExportClient.BUSINESS,OwnPackState.UNKNOWN,AttemptResult.REJECTED,clientVersion="2.26.48.77")
+        val observations=repo.bundle(id)!!.observations
+        assertEquals("ADDED",observations.first { it.client=="CONSUMER" }.knownState)
+        assertEquals("REJECTED",observations.first { it.client=="BUSINESS" }.result)
+        assertFalse(SoundExportAvailability.physicalCompatibilityVerified)
     }
     @Test fun consistentSaveRetriesPhysicalDedupAndRelations()=fixture { db,lib,_,_,root ->
         val v=visual(root);val a=audio(root);val original=AudioEngine.hash(a)
@@ -95,7 +157,7 @@ class SoundEditorIntegrationTest {
         assertNull(vm.state.value.project?.sound);assertNull(vm.state.value.soundTool)
         withContext(Dispatchers.Main) { vm.cancel() }
     }
-    @Test fun privateOrArtificiallyPublishedSoundIsNeverServed()=fixture { db,_,_,repo,root ->
+    @Test fun privateOrMalformedSoundIsNeverPublished()=fixture { db,_,_,repo,root ->
         val id=UUID.randomUUID().toString();val sid=UUID.randomUUID().toString().replace("-","")
         val stage=repo.files.temporary()
         val icon="s_"+sid+"_icon.png";File(stage,icon).writeBytes(byteArrayOf(1))
@@ -110,9 +172,8 @@ class SoundEditorIntegrationTest {
         val snapshot=ExportSnapshot(sid,id,1,icon,AudioEngine.hash(File(stage,icon)),1,1,"PREPARED","Fixture","Editor",integrity="VALID")
         repo.files.move(stage,sid)
         db.exportDao().insert(pack);db.exportDao().insert(snapshot);db.exportDao().insert(rows)
-        try { repo.publish(id);fail("must remain blocked") } catch(e:ExportFailure) { assertEquals(ExportIssue.SOUND_PENDING,e.issue) }
-        // Even bypassing the repository in a synthetic DB cannot bypass the provider gate.
-        db.exportDao().markPublished(sid,1);db.exportDao().publishVersion(id,sid,"Fixture","Editor",1)
+        try { repo.publish(id);fail("malformed resources") } catch(e:ExportFailure) { assertEquals(ExportIssue.INTEGRITY,e.issue) }
+        assertNull(repo.bundle(id)!!.pack.publishedSnapshot)
         val provider=ProductionStickerProvider(db,repo.files)
         provider.attachInfo(context,ProviderInfo().apply { authority=ExportProfile.AUTHORITY;exported=true })
         provider.query(Uri.parse("content://"+ExportProfile.AUTHORITY+"/metadata"),null,null,null,null).use { assertEquals(0,it.count) }
@@ -120,7 +181,7 @@ class SoundEditorIntegrationTest {
         catch(_:java.io.FileNotFoundException) {}
         assertTrue(File(repo.files.directory(sid),soundName).exists())
     }
-    @Test fun nativePreparationIsPrivateAndKeepsOptionalSounds()=fixture { _,lib,_,repo,root ->
+    @Test fun nativePreparationPublicationAndHistoryKeepOptionalSounds()=fixture { db,lib,_,repo,root ->
         assumeTrue(AudioEncoder().available(SoundEncoding.OPUS))
         val a=audio(root)
         listOf(Color.RED,Color.BLUE,Color.GREEN).forEachIndexed { index,color ->
@@ -130,11 +191,50 @@ class SoundEditorIntegrationTest {
         val id=repo.prepare(ExportRequest(stickers,"Privado","Editor",stickers.associate { it.id to "😀" },emptyList(),null)) {} .single()
         val b=repo.bundle(id)!!
         assertEquals(2,b.stickers.count { it.sound!=null });assertNull(b.pack.publishedSnapshot)
-        try { repo.publish(id);fail() } catch(e:ExportFailure) { assertEquals(ExportIssue.SOUND_PENDING,e.issue) }
+        val provider = ProductionStickerProvider(db,repo.files).also {
+            it.attachInfo(context, ProviderInfo().apply { authority=ExportProfile.AUTHORITY;exported=true })
+        }
+        val sound = b.stickers.first { it.sound != null }.sound!!
+        val soundUri = Uri.parse("content://"+ExportProfile.AUTHORITY+"/stickers_asset/"+b.pack.externalId+"/"+sound.name)
+        assertThrows(java.io.FileNotFoundException::class.java) { provider.openFile(soundUri,"r") }
+        assertThrows(java.io.FileNotFoundException::class.java) { provider.getType(soundUri) }
+        repo.publish(id)
+        provider.query(Uri.parse("content://"+ExportProfile.AUTHORITY+"/stickers/"+b.pack.externalId),null,null,null,null).use {
+            assertEquals(3,it.count)
+            val column = it.getColumnIndexOrThrow("sticker_sound_file_name")
+            var sounds=0;var silent=0
+            while(it.moveToNext()) { if(it.isNull(column)) silent++ else sounds++ }
+            assertEquals(2,sounds);assertEquals(1,silent)
+        }
+        assertEquals(sound.mime,provider.getType(soundUri))
+        provider.openAssetFile(soundUri,"r").use { assertEquals(sound.bytes,it.length) }
+        assertThrows(IllegalArgumentException::class.java) { provider.openFile(soundUri,"w") }
+        assertThrows(UnsupportedOperationException::class.java) { provider.delete(soundUri,null,null) }
+        val visualCopyId=repo.prepareWithoutSound(id,b.snapshot.id,SoundExportMode.WITHOUT_SOUND_CONFIRMED,"Sin sonido") {}
+        val visualCopy=repo.bundle(visualCopyId)!!
+        assertNotEquals(b.pack.externalId,visualCopy.pack.externalId);assertFalse(visualCopy.hasSound)
+        assertEquals(2,repo.bundle(id)!!.stickers.count { it.sound!=null })
+        repo.publish(visualCopyId)
+        provider.openAssetFile(soundUri,"r").use { assertEquals(sound.bytes,it.length) }
         assertTrue(stickers.all { lib.file(it.asset.path).exists() })
         val sid=repo.restore(id,b.snapshot.id) {}
         val restored=repo.bundle(id)!!
         assertTrue(restored.snapshot.version>b.snapshot.version);assertEquals(sid,restored.snapshot.id)
         assertEquals(2,restored.stickers.count { it.sound!=null })
+        val privateRestored = restored.stickers.first { it.sound != null }.sound!!
+        val restoredUri=Uri.parse("content://"+ExportProfile.AUTHORITY+"/stickers_asset/"+b.pack.externalId+"/"+privateRestored.name)
+        assertThrows(java.io.FileNotFoundException::class.java) { provider.openFile(restoredUri,"r") }
+        repo.publish(id,sid)
+        provider.openAssetFile(restoredUri,"r").use { assertEquals(privateRestored.bytes,it.length) }
+        provider.openAssetFile(soundUri,"r").use { assertEquals(sound.bytes,it.length) }
+        val originalAudio=stickers.first { it.hasSound }.audio!!
+        assertThrows(IllegalArgumentException::class.java) {
+            provider.openFile(Uri.parse("content://"+ExportProfile.AUTHORITY+"/stickers_asset/"+b.pack.externalId+"/"+originalAudio.path),"r")
+        }
+        val storedSound=repo.files.resource(b.snapshot,sound.name)
+        val bytes=storedSound.readBytes()
+        storedSound.writeBytes(bytes.copyOf().also { it[it.lastIndex]=(it.last().toInt() xor 1).toByte() })
+        assertThrows(java.io.FileNotFoundException::class.java) { provider.openFile(soundUri,"r") }
+        assertEquals(originalAudio.hash,AudioEngine.hash(lib.file(originalAudio.path)))
     }
 }
