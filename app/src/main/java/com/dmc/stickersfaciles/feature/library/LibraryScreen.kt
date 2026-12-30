@@ -32,10 +32,21 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
     var organize by remember { mutableStateOf(false) }
     var tags by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> vm?.import(uris.map { it.toString() }) }
+    val snackbar = remember { SnackbarHostState() }
+    val undo = vm?.trashUndo?.collectAsStateWithLifecycle()?.value
+    val movedMessage = stringResource(R.string.trash_moved)
+    val undoLabel = stringResource(R.string.trash_undo)
+    LaunchedEffect(undo) {
+        undo?.let { token ->
+            if(token.generations.isNotEmpty() && snackbar.showSnackbar(movedMessage,undoLabel,withDismissAction = true) == SnackbarResult.ActionPerformed) vm?.undoTrash(token)
+            vm?.dismissUndo(token)
+        }
+    }
     val library = state.library
     val visible = remember(library, query, typeName, favorites, tagId, packId) {
         LibraryFilter(query, StickerType.entries.firstOrNull { it.name == typeName }, favorites, tagId, packId).apply(library)
     }
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(columns = GridCells.Adaptive(128.dp), modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -77,6 +88,7 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { selected = emptyList() }) { Text(stringResource(R.string.selection_count, selected.size)) }
                 TextButton(onClick = { onExport(selected, "", null) }) { Text(stringResource(R.string.export_action)) }
+                TextButton(onClick = { vm?.trash(selected.toSet()); selected = emptyList() }) { Text(stringResource(R.string.trash_move)) }
                 TextButton(onClick = { organize = true }) { Text(stringResource(R.string.organize)) }
                 TextButton(onClick = { vm?.action { favorite(selected.toSet(), true) } }) { Text(stringResource(R.string.favorite)) }
                 TextButton(onClick = { vm?.action { favorite(selected.toSet(), false) } }) { Text(stringResource(R.string.unfavorite)) }
@@ -90,6 +102,8 @@ fun LibraryScreen(padding: PaddingValues, onCreate: () -> Unit, vm: LibraryViewM
                     if (selected.isEmpty()) detail = sticker.id else selected = if (sticker.id in selected) selected - sticker.id else selected + sticker.id
                 }, onLongClick = { selected = if (sticker.id in selected) selected - sticker.id else selected + sticker.id })
             }
+    }
+    SnackbarHost(snackbar,Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(padding))
     }
     if (tags) TagsDialog(library, vm) { tags = false }
     if (organize) OrganizeDialog(selected.toSet(), library, vm) { organize = false }

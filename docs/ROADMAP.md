@@ -1,6 +1,20 @@
 # Hoja de ruta por fases
 
-## Plan vigente — Autorización exclusiva 6C.4
+## Plan vigente — Autorización exclusiva 7A
+
+6C.4 aprobada documentalmente:448JVM y cierre automático correcto; pendientes físicos conservados. 7A implementa papelera30d, restauración, eliminación segura y mantenimiento diferido, con Room7 y migración explícita. Informe PHASE_7A_VALIDATION.md y evidencia tools/phase-7a-verification.txt. Las pruebas manuales quedan a cargo del usuario.
+
+| Etapa | Estado y autorización |
+| --- | --- |
+| 7A | Única autorizada: papelera, restauración y eliminación segura; cierre automatizado en informe7A |
+| 7B y resto de7 | No autorizados; ZIP, restauración general y gestión adicional de almacenamiento pendientes |
+| 8A | Auditoría visual e identidad; no autorizada |
+| 8B | Rediseño general UX/UI; no autorizado |
+| 9 | Correcciones, optimización y documentación final; no autorizada |
+
+No ejecutar otra etapa sin aprobación expresa. Conservar pendientes de PHASE_6C_TEST_PLAN.md; no se declaran realizados por compilar. Detenerse al finalizar7A.
+
+## Plan histórico — Autorización exclusiva 6C.4
 
 Cierre automático de6C.3 comprobado antes de iniciar:415JVM, debug/release/aislamiento correctos, instrumentadas solo compiladas, Lint0errores/133advertencias. Correcciones del usuario conservadas; incidentes físicos de exportación y selector pendientes de evidencia.
 

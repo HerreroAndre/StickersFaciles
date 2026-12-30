@@ -1,5 +1,15 @@
 # Arquitectura
 
+## Fase 7A — Papelera y reclamación conservadora
+
+Room7 amplía StickerEntity con deletedAt/trashGeneration e índice y MediaAsset con pendingDeleteAt/pendingDeleteReason. MIGRATION_6_7 preserva cadena y esquemas1–6; NULL significa activo. DAO y LibraryFilter excluyen eliminados de Biblioteca y nuevos paquetes; joins se conservan pero no se muestran. Restauración verifica tamaño/hash de ambos recursos y conserva identidad/relaciones vigentes. Deshacer valida generación. Conflictos de reimportación viajan por el repositorio existente hacia revisión explícita de Papelera, también en Compartir/candidatos.
+
+RoomLibraryRepository serializa operaciones de medios con mediaLock. Borrado definitivo usa transacción/CAS para quitar identidad y marcar assets sin referencias visualId/audioId, incluidos otros eliminados. No presume transacción conjunta con disco. La reclamación física solo ocurre durante inicialización del singleton, antes de exponer Library/File: protege lectores y estados de historial que usan File sin leases. Revalida refs y exportaciones; LibraryMediaAudit inspecciona borradores/previous/descartados/recuperación de forma acotada. Incertidumbre, corrupción o referencias históricas desconocidas retienen bytes con motivo. Solo originals/hash canónico marcado con tamaño/hash esperado puede borrarse; desaparición tras unlink es reintentable. Sin purgas generales. Snapshots/directorios ajenos nunca se tocan.
+
+Papelera reutiliza StickerTile silencioso, Material3, ViewModel y navegación de Ajustes. Expiración30d con reloj inyectable se revisa en apertura y trabajo periódico único24h KEEP mediante WorkerFactory existente; trabajos de sincronización intactos. Si un recurso está dañado, expiración automática conserva metadata para reparar o eliminar por decisión explícita. ExportRepository solo añade comprobación de selección activa inicial/en commit al preparar nuevos paquetes; snapshots y su administración siguen independientes. Motores, proveedor, permisos, dependencias y formatos de borradores1–5 conservados. Detalle, límites y pruebas en PHASE_7A_VALIDATION.md.
+
+Los apartados anteriores por número de fase se conservan a continuación como historia.
+
 ## Fase 6C.4 — Fuentes accesibles y recepción compartida
 
 AccessibleDocuments compone SafDocuments e IndexedDocuments detrás del DocumentSource existente. IndexedSources acepta únicamente dos descriptores exactos por cliente; no representan concesiones. MediaStore usa Images por volumen, RELATIVE_PATH exacto y parámetros vinculados. Sin DATA ni exploración recursiva. SourceLinkAccess conserva prioridad de fuente/grants previos y diferencia cliente instalado de acceso. Contextual images: API29–32 READ_EXTERNAL_STORAGE acotado por maxSdk32,33 READ_MEDIA_IMAGES,34+ selección parcial explícita. La UI ofrece permiso solo al pulsar; los accesos parciales no habilitan periodicidad.

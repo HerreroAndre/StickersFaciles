@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 enum class StickerType { STATIC, ANIMATED, SOUND }
 data class Asset(val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null)
-data class Sticker(val id: String, val name: String, val type: StickerType, val asset: Asset, val favorite: Boolean, val created: Long, val modified: Long, val audio: Asset? = null, val audioOffsetMs: Long = 0) {
+data class Sticker(val id: String, val name: String, val type: StickerType, val asset: Asset, val favorite: Boolean, val created: Long, val modified: Long, val audio: Asset? = null, val audioOffsetMs: Long = 0, val deletedAt: Long? = null) {
     val hasSound get() = audio != null
     val contentHash get() = if (audio == null) asset.hash else asset.hash + "|" + audio.hash + "|" + audioOffsetMs
 }
@@ -25,7 +25,7 @@ data class LibraryFilter(val query: String = "", val type: StickerType? = null, 
         val tagged = if (tagId == null) emptySet() else library.labels.filter { it.tagId == tagId }.map { it.stickerId }.toSet()
         val packed = if (packId == null) emptySet() else library.memberships.filter { it.packId == packId }.map { it.stickerId }.toSet()
         return library.stickers.filter { sticker ->
-            (type == null || if (type == StickerType.SOUND) sticker.hasSound else sticker.type == type) && (!favorites || sticker.favorite) &&
+            sticker.deletedAt == null && (type == null || if (type == StickerType.SOUND) sticker.hasSound else sticker.type == type) && (!favorites || sticker.favorite) &&
                 (tagId == null || sticker.id in tagged) && (packId == null || sticker.id in packed) &&
                 (text.isEmpty() || normalize(sticker.name).contains(text) || sticker.id in relatedMatches)
         }
@@ -34,10 +34,18 @@ data class LibraryFilter(val query: String = "", val type: StickerType? = null, 
 fun normalize(value: String): String = Normalizer.normalize(value.trim().replace(Regex("\\s+"), " "), Normalizer.Form.NFKC).lowercase(Locale.ROOT)
 fun stickerName(source: String?, hash: String): String = source?.substringBeforeLast('.')?.trim()?.take(120)?.takeIf { it.isNotBlank() } ?: "Sticker ${hash.take(8)}"
 
-data class ImportOutcome(val created: Boolean, val hash: String?)
+data class ImportOutcome(val created: Boolean, val hash: String?, val trashedIds: Set<String> = emptySet())
 
 interface LibraryRepository {
     val library: Flow<Library>
+    val trash: Flow<List<Sticker>> get() = kotlinx.coroutines.flow.flowOf(emptyList())
+    val trashConflicts: Flow<Set<String>> get() = kotlinx.coroutines.flow.flowOf(emptySet())
+    fun dismissTrashConflict() {}
+    suspend fun moveToTrash(ids: Set<String>): TrashToken = throw UnsupportedOperationException()
+    suspend fun restoreTrash(ids: Set<String>, expected: TrashToken? = null): TrashResult = throw UnsupportedOperationException()
+    suspend fun deleteTrash(ids: Set<String>): TrashResult = throw UnsupportedOperationException()
+    suspend fun maintainTrash(): TrashResult = TrashResult()
+    suspend fun repairTrashMedia(source: String): Boolean = false
     suspend fun import(source: String): Boolean
     suspend fun importDetailed(source: String): ImportOutcome = ImportOutcome(import(source), null)
     suspend fun saveEdited(file: java.io.File, id: String, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>): String = throw UnsupportedOperationException()

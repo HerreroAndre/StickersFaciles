@@ -26,7 +26,7 @@ Fecha de registro: 2026-12-04. Fuente del alcance: solicitud del usuario para la
 | LIB-07 | Detectar duplicados por SHA-256 de contenido. No confundir con similitud visual. |
 | LIB-08 | Sin límites artificiales de cantidad en biblioteca ni paquetes locales; sujetos al espacio y recursos físicos. |
 | LIB-09 | Reproducir animaciones y sonidos únicamente al pulsar, incluidas vistas previas. |
-| LIB-10 | Papelera con conservación de 30 días y restauración durante ese período. |
+| LIB-10 | Papelera con conservación de 30 días y restauración durante ese período. Mantenimiento persistente diferido por Android, sin garantía de un instante exacto; recursos compartidos/inciertos se conservan. Si faltan o están corruptos, preservar metadatos para reparación o eliminación explícita. Reimportación ofrece recuperación explícita, sin restaurar silenciosamente. |
 | LIB-11 | Eliminar un paquete elimina sus relaciones, no sus stickers de la biblioteca. |
 
 ## Editor

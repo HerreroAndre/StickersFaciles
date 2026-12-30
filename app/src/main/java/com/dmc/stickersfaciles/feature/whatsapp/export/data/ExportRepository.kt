@@ -92,6 +92,10 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             }
             val parts = ExportProfile.split(SoundExportPolicy.members(request.stickers, request.soundMode))
             val origin = library.library.first()
+            val activeIds = origin.stickers.filter { it.deletedAt == null }.map { it.id }.toSet()
+            request.stickers.forEachIndexed { index, sticker ->
+                if(sticker.deletedAt != null || sticker.id !in activeIds) throw ExportFailure(ExportIssue.CONFLICT,index + 1)
+            }
             val prepared = mutableListOf<ExportBundle>()
             val temporary = mutableListOf<File>()
             val total = request.stickers.size + parts.size
@@ -149,6 +153,11 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                 // Once commit starts it completes or rolls back; cancellation never leaves partial DB packs.
                 withContext(NonCancellable) {
                     db.withTransaction {
+                        // Recheck in the commit transaction: a concurrent move to trash cannot create a new export.
+                        val stillActive = db.libraryDao().stickers().map { it.sticker.id }.toSet()
+                        request.stickers.forEachIndexed { index, sticker ->
+                            if(sticker.id !in stillActive) throw ExportFailure(ExportIssue.CONFLICT,index + 1)
+                        }
                         prepared.forEach { dao.insert(it.pack); dao.insert(it.snapshot); dao.insert(it.stickers) }
                     }
                 }

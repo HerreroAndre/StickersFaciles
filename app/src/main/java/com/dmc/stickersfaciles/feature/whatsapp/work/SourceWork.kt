@@ -103,6 +103,7 @@ class SourceWorkerFactory(private val app: StickersFacilesApplication) : WorkerF
     override fun createWorker(context: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? = when (workerClassName) {
         SourceScanWorker::class.java.name -> SourceScanWorker(context, workerParameters, app)
         SourcePeriodicWorker::class.java.name -> SourcePeriodicWorker(context, workerParameters, app)
+        com.dmc.stickersfaciles.feature.trash.TrashMaintenanceWorker::class.java.name -> com.dmc.stickersfaciles.feature.trash.TrashMaintenanceWorker(context,workerParameters,app)
         else -> null
     }
 }

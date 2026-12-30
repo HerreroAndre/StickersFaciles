@@ -22,6 +22,7 @@ import com.dmc.stickersfaciles.navigation.StickersFacilesApp
 import com.dmc.stickersfaciles.ui.theme.StickersFacilesTheme
 
 class MainActivity : ComponentActivity() {
+    private var trashRequest by androidx.compose.runtime.mutableIntStateOf(0)
     private var candidateRequest by androidx.compose.runtime.mutableIntStateOf(0)
     override fun onStart() {
         super.onStart()
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if(intent.action == com.dmc.stickersfaciles.feature.trash.REVIEW_TRASH_ACTION) { trashRequest++; intent.action = null }
         if (intent.action == com.dmc.stickersfaciles.feature.whatsapp.data.SourceNotifications.REVIEW_ACTION) {
             candidateRequest++
             intent.action = null
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if(intent?.action == com.dmc.stickersfaciles.feature.trash.REVIEW_TRASH_ACTION) { trashRequest++; intent.action = null }
         if (intent?.action == com.dmc.stickersfaciles.feature.whatsapp.data.SourceNotifications.REVIEW_ACTION) {
             candidateRequest++
             intent.action = null
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     candidateImages = images,
                     notificationsAllowed = app.sourceNotifications::allowed,
                     candidateRequest = candidateRequest,
+                    trashRequest = trashRequest,
                     sharedDraft = app.sharedDraft.collectAsStateWithLifecycle().value,
                     onSharedDraftOpened = { app.sharedDraft.compareAndSet(it, null) },
                     dynamicColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_repair">Reparar un archivo con una copia idéntica</string>
+    <string name="trash_repaired">Se reparó el archivo. Ahora podés volver a intentar la restauración.</string>
+    <string name="trash_title">Papelera</string>
+    <string name="trash_notice">Los stickers permanecen en la papelera durante 30 días antes de eliminarse definitivamente.</string>
+    <string name="trash_retained">Los archivos que sigan en uso se conservarán. La liberación de espacio puede demorarse para proteger las ediciones en curso.</string>
+    <string name="trash_move">Mover a la papelera</string>
+    <string name="trash_moved">Se movieron stickers a la papelera.</string>
+    <string name="trash_undo">Deshacer</string>
+    <string name="trash_restore">Restaurar</string>
+    <string name="trash_restore_all">Restaurar todo</string>
+    <string name="trash_empty_action">Vaciar papelera</string>
+    <string name="trash_delete_forever">Eliminar definitivamente</string>
+    <string name="trash_delete_notice">Esta acción no se puede deshacer. Se eliminarán los stickers elegidos de la papelera; los archivos que sigan en uso se conservarán.</string>
+    <string name="trash_empty">La papelera está vacía.</string>
+    <string name="trash_count">Elementos en la papelera: %1$d</string>
+    <string name="trash_expired">Plazo cumplido; pendiente de revisión.</string>
+    <string name="trash_restore_error">No pudimos recuperar algunos stickers. Sus datos siguen en la papelera. Podés volver a importar el archivo original para reparar sus medios y reintentar.</string>
+    <plurals name="trash_result_count">
+        <item quantity="one">Operación completada para %d elemento.</item>
+        <item quantity="other">Operación completada para %d elementos.</item>
+    </plurals>
+    <string name="trash_import_conflict">Este contenido está en la papelera. Podés revisarlo y restaurarlo sin crear otra copia.</string>
+    <string name="trash_review">Revisar papelera</string>
+    <string name="trash_error">No pudimos completar la operación. Tus datos se conservaron para reintentar.</string>
+    <plurals name="trash_days_count">
+        <item quantity="one">Queda %d día</item>
+        <item quantity="other">Quedan %d días</item>
+    </plurals>
+</resources>

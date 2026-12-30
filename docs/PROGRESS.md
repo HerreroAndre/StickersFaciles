@@ -1,5 +1,19 @@
 # Progreso del proyecto
 
+## Cierre Fase 7A — 30/12
+
+Secuencia completa final correcta: assembleDebug/testDebugUnitTest/assembleDebugAndroidTest/verifyReleasePocIsolation/lintDebug/reportTrashVerification, --offline --console=plain, medianteMCP. 476JVM (448previas+28),0fallos/errores/omitidas; debug/release/aislamiento correctos. Dieciocho nuevas instrumentadas solo compiladas, ninguna ejecutada. Lint0errores/132advertencias frente a133previas, sin supresiones. APKdebug67133465/release32122005bytes. Evidencia tools/phase-7a-verification.txt; informe PHASE_7A_VALIDATION.md con auditoría, decisiones, criterios y recorridos pendientes.
+
+Room7/MIGRATION_6_7 y esquema7; esquemas1–6 intactos. Papelera30d/restauración/reimportación explícita/UI/mantenimiento único implementados. Reclamación física diferida al inicio seguro y conservadora ante referencias inciertas; medios dañados retienen metadatos para recuperar. Control de selecciones exportadoras antiguas al iniciar y en commit; snapshots/conversores/proveedor intactos. Reintentar Papelera vuelve a suscribirse tras un fallo de consulta; procedencia sonora histórica desconocida también retiene recursos conservadoramente. Git diff --check correcto, staging vacío, permisos/versiones/.gitignore/modelos/motores/borradores y evidencia anterior sin diferencias. Sin emuladores, instalaciones, instrumentadas ejecutadas, WhatsApp automático, commits/merge/push, ZIP o purga global. Testing manual pendiente del usuario. Consulta adicional shell de metadatos sin respuesta: orquestación cancelada, sin sesiones shell activas ni procesos/cachés del IDE alterados; reporte7A regenerado correctamente con --rerun-tasks y evidencia releída. Secuencia final y diffcheck correctos. Detenido al finalizar7A;7B no iniciada.
+
+## Fase 7A — Registro intermedio de implementación, 30/12
+
+Autorización exclusiva para papelera, restauración y eliminación segura. Inicio en feature/phase-6 con árbol limpio y commit del usuario15ca29a conservado; base448JVM, Room6, Lint0errores/133advertencias. Implementados marcado lógico, consultas activas, UI de Papelera en Ajustes, deshacer por generación, restauración verificada, conflictos de reimportación, Room7/MIGRATION_6_7 y diario de liberación diferida. Auditoría conservadora de Biblioteca, audio, borradores/respaldos/historial vivo, recuperación y snapshots; sin purga global. Eliminación física únicamente al inicializar el repositorio antes de exponer medios al proceso, para proteger lectores en curso.
+
+Verificación intermedia real:476JVM (448+28),0fallos/omitidas; debug/release/aislamiento correctos, instrumentadas solo compiladas, Lint0errores/132advertencias. Se corrigieron tres advertencias nuevas antes de este resultado y una anterior de URI pasó a KTX; sin supresiones. Pruebas de persistencia ampliadas posteriormente para sonidos distintos, concurrencia y snapshots; secuencia final en curso. El cierre definitivo y sus tamaños se registrarán en PHASE_7A_VALIDATION.md y tools/phase-7a-verification.txt. No dispositivos, instrumentadas ejecutadas, ZIP, limpieza global ni7B.
+
+Los apartados siguientes son registros históricos; sus límites de fase y cifras no sustituyen la autorización actual.
+
 ## Cierre final6C.4 — 30/12
 
 Secuencia completa solicitada más reportSourceImportVerification terminada correctamente tras los últimos controles:448JVM aprobadas (415 anteriores+33),0fallos/errores/omitidas; debug/release/aislamiento correctos,14 nuevas instrumentadas y suite anterior solo compiladas. Lint0errores/133advertencias, igual al cierre6C.3, sin supresiones. APKdebug67120421/release31909593bytes; evidencia tools/phase-6c4-verification.txt. Staging vacío; git diff --check correcto (código0, sin salida), sin bytes nulos/U+FFFD en Kotlin/XML/Java de app/src. Git comprobó sin diferencias modelos/motores/proveedor/exportaciones/Room/esquemas/WorkManager/evidencia6C.3/.gitignore.

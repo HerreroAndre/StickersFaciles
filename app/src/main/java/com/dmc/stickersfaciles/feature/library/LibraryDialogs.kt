@@ -99,6 +99,7 @@ fun StickerDialog(sticker: Sticker, library: Library, vm: LibraryViewModel?, onE
             TextButton(onClick = { vm?.action { favorite(setOf(sticker.id), !sticker.favorite) } }) {
                 Text(stringResource(if (sticker.favorite) R.string.unfavorite else R.string.favorite))
             }
+            TextButton(onClick = { playing = false; vm?.trash(setOf(sticker.id)); onDismiss() }) { Text(stringResource(R.string.trash_move)) }
             TextButton(onClick = { rename = true }) { Text(stringResource(R.string.rename)) }
             TextButton(onClick = { organize = true; playing = false }) { Text(stringResource(R.string.organize)) }
             if (onEdit != null && sticker.type in listOf(StickerType.STATIC,StickerType.ANIMATED)) TextButton(onClick = { playing = false; onDismiss(); onEdit() }) { Text(stringResource(R.string.edit_edit)) }

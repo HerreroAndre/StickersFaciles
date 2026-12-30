@@ -5,13 +5,13 @@ import com.dmc.stickersfaciles.feature.whatsapp.export.data.*
 import com.dmc.stickersfaciles.feature.whatsapp.data.*
 
 @Entity(indices = [Index(value = ["hash"], unique = true), Index(value = ["path"], unique = true)])
-data class MediaAsset(@PrimaryKey val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null)
+data class MediaAsset(@PrimaryKey val id: String, val hash: String, val path: String, val mime: String, val bytes: Long, val width: Int, val height: Int, val animated: Boolean, val durationMs: Long? = null, val pendingDeleteAt: Long? = null, val pendingDeleteReason: String? = null)
 
 @Entity(foreignKeys = [
     ForeignKey(entity = MediaAsset::class, parentColumns = ["id"], childColumns = ["visualId"], onDelete = ForeignKey.RESTRICT),
     ForeignKey(entity = MediaAsset::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.RESTRICT)
-], indices = [Index("visualId"), Index("audioId")])
-data class StickerEntity(@PrimaryKey val id: String, val name: String, val type: String, val visualId: String, val favorite: Boolean, val created: Long, val modified: Long, val audioId: String? = null, val audioOffsetMs: Long = 0)
+], indices = [Index("visualId"), Index("audioId"), Index("deletedAt")])
+data class StickerEntity(@PrimaryKey val id: String, val name: String, val type: String, val visualId: String, val favorite: Boolean, val created: Long, val modified: Long, val audioId: String? = null, val audioOffsetMs: Long = 0, val deletedAt: Long? = null, @ColumnInfo(defaultValue = "0") val trashGeneration: Long = 0)
 
 @Entity data class PackEntity(@PrimaryKey val id: String, val name: String, val created: Long, val modified: Long)
 @Entity(indices = [Index(value = ["normalized"], unique = true)])
@@ -38,8 +38,12 @@ data class LibrarySnapshot(
 
 @Dao
 abstract class LibraryDao {
-    @Transaction @Query("SELECT * FROM StickerEntity ORDER BY created DESC, id")
+    @Transaction @Query("SELECT * FROM StickerEntity WHERE deletedAt IS NULL ORDER BY created DESC, id")
     abstract suspend fun stickers(): List<StickerWithAsset>
+    @Transaction @Query("SELECT * FROM StickerEntity ORDER BY created DESC, id")
+    abstract suspend fun allStickers(): List<StickerWithAsset>
+    @Transaction @Query("SELECT * FROM StickerEntity WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, id")
+    abstract suspend fun trashedStickers(): List<StickerWithAsset>
     @Query("SELECT * FROM PackEntity ORDER BY name COLLATE NOCASE, id") abstract suspend fun packs(): List<PackEntity>
     @Query("SELECT * FROM TagEntity ORDER BY normalized") abstract suspend fun tags(): List<TagEntity>
     @Query("SELECT * FROM PackSticker ORDER BY position, stickerId") abstract suspend fun memberships(): List<PackSticker>
@@ -47,6 +51,16 @@ abstract class LibraryDao {
     @Transaction open suspend fun snapshot() = LibrarySnapshot(stickers(), packs(), tags(), memberships(), labels())
     @Query("SELECT * FROM MediaAsset WHERE hash = :hash") abstract suspend fun assetByHash(hash: String): MediaAsset?
     @Query("SELECT * FROM MediaAsset") abstract suspend fun assets(): List<MediaAsset>
+    @Query("SELECT COUNT(*) FROM StickerEntity WHERE visualId = :assetId OR audioId = :assetId") abstract suspend fun assetReferences(assetId: String): Int
+    @Query("SELECT id FROM StickerEntity WHERE visualId = :assetId AND deletedAt IS NOT NULL") abstract suspend fun trashedVisual(assetId: String): List<String>
+    @Query("SELECT EXISTS(SELECT 1 FROM StickerEntity WHERE visualId = :assetId AND deletedAt IS NULL)") abstract suspend fun activeVisual(assetId: String): Boolean
+    @Query("UPDATE StickerEntity SET deletedAt = :time, trashGeneration = trashGeneration + 1 WHERE id = :id AND deletedAt IS NULL") abstract suspend fun trash(id: String, time: Long)
+    @Query("UPDATE StickerEntity SET deletedAt = NULL, trashGeneration = trashGeneration + 1 WHERE id = :id AND deletedAt IS NOT NULL AND trashGeneration = :generation") abstract suspend fun restore(id: String, generation: Long): Int
+    @Query("DELETE FROM StickerEntity WHERE id = :id AND deletedAt IS NOT NULL AND trashGeneration = :generation") abstract suspend fun deleteTrashed(id: String, generation: Long): Int
+    @Query("UPDATE MediaAsset SET pendingDeleteAt = :time, pendingDeleteReason = CASE WHEN :time IS NULL THEN NULL ELSE 'WAITING_SAFE_START' END WHERE id = :id") abstract suspend fun pendingDelete(id: String, time: Long?)
+    @Query("UPDATE MediaAsset SET pendingDeleteReason = :reason WHERE id = :id") abstract suspend fun retentionReason(id: String, reason: String)
+    @Query("DELETE FROM MediaAsset WHERE id = :id AND pendingDeleteAt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM StickerEntity WHERE visualId = :id OR audioId = :id)") abstract suspend fun deleteUnreferencedAsset(id: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM ExportSticker WHERE hash = :hash OR sourceHash = :hash OR sound_hash = :hash OR sound_sourceHash = :hash OR baselineHash = :hash OR sourceHash IS NULL OR (sound_name IS NOT NULL AND sound_sourceHash IS NULL))") abstract suspend fun snapshotReferences(hash: String): Boolean
     @Insert abstract suspend fun insertAsset(asset: MediaAsset)
     @Insert abstract suspend fun insertSticker(sticker: StickerEntity)
     @Query("UPDATE StickerEntity SET name = :name, modified = :time WHERE id = :id") abstract suspend fun rename(id: String, name: String, time: Long)
@@ -63,7 +77,7 @@ abstract class LibraryDao {
     @Query("UPDATE PackEntity SET modified = :time WHERE id = :id") abstract suspend fun touchPack(id: String, time: Long)
 }
 
-@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 6, exportSchema = true)
+@Database(entities = [MediaAsset::class, StickerEntity::class, PackEntity::class, PackSticker::class, TagEntity::class, StickerTag::class, SourceRow::class, CandidateRow::class, ContentRow::class, OptionsRow::class, ExportPack::class, ExportSnapshot::class, ExportSticker::class, ExportObservation::class], version = 7, exportSchema = true)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun syncDao(): SyncDao

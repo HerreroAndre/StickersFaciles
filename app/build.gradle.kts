@@ -204,6 +204,7 @@ registerAnimationReport("reportSoundExportVerification", "6C.1", "tools/audio/ph
 registerAnimationReport("reportBackgroundRemovalVerification", "6C.2", "tools/segmentation/phase-6c2-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportExportAuditVerification", "6C.3", "tools/animation/phase-6c3-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportSourceImportVerification", "6C.4", "tools/phase-6c4-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportTrashVerification", "7A", "tools/phase-7a-verification.txt", "assets/audio_poc/")
 
 tasks.register<JavaExec>("evaluateExportWebp") {
     notCompatibleWithConfigurationCache("Explicit bounded export RIFF/libwebp evaluation.")

@@ -150,6 +150,10 @@ class RoomSyncRepository(
                     val source = dao.source(row.sourceId) ?: error("Source removed")
                     documents.access(source.uri)
                     val outcome = library.importDetailed(row.uri)
+                    if(outcome.trashedIds.isNotEmpty()) {
+                        result = result.copy(done = result.done + 1, failures = result.failures + 1)
+                        return@withLock
+                    }
                     val actualHash = requireNotNull(outcome.hash)
                     database.withTransaction {
                         val content = dao.content(actualHash) ?: ContentRow(actualHash)

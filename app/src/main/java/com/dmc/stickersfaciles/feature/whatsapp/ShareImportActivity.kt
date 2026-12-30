@@ -41,6 +41,8 @@ class ShareImportActivity : ComponentActivity() {
         receive(intent)
         setContent {
             val state by vm.state.collectAsStateWithLifecycle()
+            val repository = (application as StickersFacilesApplication).libraryRepository
+            val conflicts by repository.trashConflicts.collectAsStateWithLifecycle(initialValue = emptySet())
             val image = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri != null) vm.edit(uri.toString()) }
             LaunchedEffect(state.draft) {
                 state.draft?.let {
@@ -52,6 +54,18 @@ class ShareImportActivity : ComponentActivity() {
             val preferences by (application as StickersFacilesApplication).preferencesRepository.preferences
                 .collectAsStateWithLifecycle(com.dmc.stickersfaciles.core.settings.AppPreferences())
             StickersFacilesTheme(darkTheme = preferences.theme.isDark(androidx.compose.foundation.isSystemInDarkTheme()), dynamicColor = preferences.dynamicColors) {
+            if(conflicts.isNotEmpty()) AlertDialog(
+                onDismissRequest = repository::dismissTrashConflict,
+                title = { Text(stringResource(R.string.trash_title)) },
+                text = { Text(stringResource(R.string.trash_import_conflict)) },
+                confirmButton = { TextButton(onClick = {
+                    repository.dismissTrashConflict()
+                    startActivity(Intent(this@ShareImportActivity,MainActivity::class.java)
+                        .setAction(com.dmc.stickersfaciles.feature.trash.REVIEW_TRASH_ACTION)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    finish()
+                }) { Text(stringResource(R.string.trash_review)) } },
+                dismissButton = { TextButton(onClick = repository::dismissTrashConflict) { Text(stringResource(R.string.cancel)) } })
                 Scaffold { padding ->
                     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {

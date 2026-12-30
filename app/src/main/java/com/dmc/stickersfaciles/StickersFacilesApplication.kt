@@ -19,10 +19,11 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
     val sharedDraft = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val database: LibraryDatabase by lazy {
         Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
-            .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_5_6).build()
+            .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_5_6, MIGRATION_6_7).build()
     }
     val libraryRepository: LibraryRepository by lazy {
-        RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver)
+        RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver, coldCleanup = true,
+            retention = LibraryMediaAudit(File(noBackupFilesDir,"editor"),File(noBackupFilesDir,"media/recovery"))::reason)
     }
     val editorRepository by lazy {
         com.dmc.stickersfaciles.feature.editor.EditorRepository(
@@ -53,6 +54,12 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportDiagnostics.configure(this)
+        applicationScope.launch {
+            try {
+                com.dmc.stickersfaciles.feature.trash.scheduleTrashMaintenance(this@StickersFacilesApplication)
+                libraryRepository.maintainTrash()
+            } catch(e: CancellationException) { throw e } catch(_: Exception) { /* Retry on next open. */ }
+        }
         applicationScope.launch { try { syncRepository.initialize() } catch (_: Exception) { /* Reintentable al abrir la integración. */ } }
         applicationScope.launch {
             try {
@@ -62,6 +69,7 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
         }
     }
     fun reviewSourcesOnOpen() {
+        applicationScope.launch { try { libraryRepository.maintainTrash() } catch(e: CancellationException) { throw e } catch(_: Exception) {} }
         applicationScope.launch {
             try { syncRepository.initialize(); syncRepository.onOpen() } catch (_: Exception) {}
         }

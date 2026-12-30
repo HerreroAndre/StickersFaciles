@@ -62,7 +62,8 @@ class SharedImportViewModel(private val imports: SharedImports) : ViewModel() {
                     ensureActive()
                     summary = try {
                         val result = imports.import(file)
-                        summary.copy(imported = summary.imported + if(result.created) 1 else 0, duplicates = summary.duplicates + if(result.created) 0 else 1)
+                        if(result.trashedIds.isNotEmpty()) summary.copy(failures = summary.failures + 1)
+                        else summary.copy(imported = summary.imported + if(result.created) 1 else 0, duplicates = summary.duplicates + if(result.created) 0 else 1)
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { summary.copy(failures = summary.failures + 1) }
                     summary = summary.copy(done = index + 1)

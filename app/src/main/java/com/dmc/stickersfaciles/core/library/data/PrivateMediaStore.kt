@@ -58,6 +58,25 @@ class PrivateMediaStore(private val root: File) {
         val base = root.absoluteFile.toPath().normalize()
         return base.resolve(path).normalize().also { require(it.startsWith(base)) }.toFile()
     }
+    suspend fun intact(asset: MediaAsset): Boolean {
+        val target = file(asset.path)
+        if(!target.isFile || target.length() != asset.bytes || Files.isSymbolicLink(target.toPath())) return false
+        return target.inputStream().use { input ->
+            copyAndHash(input, object : java.io.OutputStream() {
+                override fun write(value: Int) {}
+                override fun write(buffer: ByteArray, offset: Int, length: Int) {}
+            })
+        } == asset.hash
+    }
+    suspend fun deleteMarkedOriginal(asset: MediaAsset): Boolean {
+        if(asset.pendingDeleteAt == null) return false
+        if(asset.path != "originals/" + asset.hash || !asset.hash.matches(Regex("[a-f0-9]{64}"))) return false
+        val target = file(asset.path)
+        if(target.canonicalFile != target.absoluteFile || Files.isSymbolicLink(target.toPath())) return false
+        if(!target.exists()) return true
+        if(!intact(asset)) return false
+        return target.delete()
+    }
     fun temporary(): File { prepare(); return File.createTempFile("import-", ".part", File(root, "temporary")) }
     suspend fun stage(input: InputStream, target: File): String =
         FileOutputStream(target).use { output ->
