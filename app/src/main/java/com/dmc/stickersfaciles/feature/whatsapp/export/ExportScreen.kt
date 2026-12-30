@@ -31,13 +31,15 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ExportLauncher(vm: ExportViewModel?) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        vm?.returned(r.resultCode == Activity.RESULT_CANCELED, r.data?.hasExtra("validation_error") == true)
+        val validationError=runCatching { r.data?.getStringExtra("validation_error") }.getOrNull()
+        vm?.returned(r.resultCode == Activity.RESULT_CANCELED, validationError!=null,
+            validationError=validationError,returnCode=r.resultCode)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, lifecycle) {
         if (vm != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.launches.collect { launch ->
-                try { launcher.launch(launch.intent) } catch (_: Exception) { vm.returned(false, false, true) }
+                try { launcher.launch(launch.intent);vm.intentLaunched(launch.client) } catch (_: Exception) { vm.returned(false, false, true) }
             }
         }
     }
@@ -47,7 +49,7 @@ fun ExportLauncher(vm: ExportViewModel?) {
 fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: ExportViewModel?, initial: List<String>, initialName: String, sourcePack: String?, onAddTo: (String, List<String>) -> Unit = { _, _ -> }, onEdit: (String)->Unit = {}) {
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: Library()
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: ExportUiState()
-    var selection by rememberSaveable { mutableStateOf(initial) }
+    var selection by rememberSaveable(sourcePack, initial) { mutableStateOf(initial) }
     var step by rememberSaveable { mutableIntStateOf(1) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     val initialPublisher = stringResource(R.string.app_name)
@@ -56,16 +58,19 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
     var emojiEntries by rememberSaveable { mutableStateOf(listOf<String>()) }
     var exclusionsConfirmed by rememberSaveable { mutableStateOf(false) }
     var confirmWithoutSound by rememberSaveable { mutableStateOf(false) }
+    var lastMode by rememberSaveable { mutableStateOf(SoundExportMode.INCLUDE.name) }
     val withoutSoundName = stringResource(R.string.sound_copy_name, name).take(128)
-    val ordered = selection.mapNotNull { id -> library.stickers.firstOrNull { it.id == id } }
+    val candidates = ExportProfile.candidates(library, sourcePack)
+    val ordered = selection.mapNotNull { id -> candidates.firstOrNull { it.id == id } }
     var chosenType by rememberSaveable { mutableStateOf<String?>(null) }
     val kind=chosenType ?: ordered.firstOrNull { it.type!=StickerType.SOUND }?.type?.name ?: "STATIC"
     val compatible = ordered.filter { ExportProfile.member(kind,it) }
     val excluded = ordered.filter { it !in compatible }
-    val parts = if (compatible.size >= 3) ExportProfile.split(compatible) else emptyList()
+    val parts = if (compatible.size >= ExportProfile.MIN_MEMBERS) ExportProfile.split(compatible) else emptyList()
     fun emoji(id: String) = emojiEntries.firstOrNull { it.startsWith("$id|") }?.substringAfter('|') ?: "😀"
     LaunchedEffect(state.prepared) { if (state.prepared.isNotEmpty()) step = 4 }
     fun prepare(mode: SoundExportMode) {
+        lastMode=mode.name
         step = 3
         vm?.prepare(ExportRequest(compatible, if (mode == SoundExportMode.INCLUDE) name else withoutSoundName,
             publisher, compatible.associate { it.id to emoji(it.id) }, icons, sourcePack, mode))
@@ -76,7 +81,10 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
         item {
             if (state.issue != null) {
                 Text(exportIssueMessage(state.issue, state.failedPosition ?: 0), color = MaterialTheme.colorScheme.error)
-                TextButton(enabled = !state.busy, onClick = { vm?.retryCatalog() }) { Text(stringResource(R.string.retry)) }
+                TextButton(enabled = !state.busy, onClick = { if(step==3) prepare(SoundExportMode.valueOf(lastMode)) else vm?.retryCatalog() }) { Text(stringResource(R.string.retry)) }
+                compatible.getOrNull((state.failedPosition ?: 0)-1)?.let { failed ->
+                    TextButton(enabled=!state.busy,onClick={onEdit(failed.id)}) { Text(stringResource(R.string.export_edit_selection)) }
+                }
             }
             if (state.cancelled) Text(stringResource(R.string.export_cancelled))
             if (state.busy) {
@@ -88,17 +96,19 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
         }
         if (step == 1) {
             item {
-                Text(stringResource(R.string.anim_export_selected, selection.size, compatible.size, excluded.size))
+                Text(stringResource(R.string.anim_export_selected, ordered.size, compatible.size, excluded.size))
                 Row {
                     listOf("STATIC","ANIMATED").forEach { type -> FilterChip(kind==type,{chosenType=type;exclusionsConfirmed=false},label={Text(stringResource(if(type=="ANIMATED") R.string.filter_animated else R.string.filter_static))}) }
                 }
                 if(ordered.any { it.type==StickerType.STATIC } && ordered.any { it.type==StickerType.ANIMATED }) Text(stringResource(R.string.anim_export_mixed))
-                Text(stringResource(R.string.export_selection_help))
+                Text(stringResource(if(sourcePack == null) R.string.export_selection_help else R.string.export_pack_selection_help))
+                if(sourcePack != null && candidates.isEmpty()) Text(stringResource(R.string.export_pack_empty))
                 if (excluded.isNotEmpty()) {
                     Text(excluded.joinToString { it.name })
                     Row { Checkbox(exclusionsConfirmed, { exclusionsConfirmed = it }); Text(stringResource(R.string.anim_export_exclusion)) }
                 }
-                if (compatible.size < 3) Text(stringResource(R.string.anim_export_minimum))
+                if (compatible.size < ExportProfile.MIN_MEMBERS) Text(stringResource(R.string.anim_export_minimum))
+                if (compatible.size in 1..2) Text(stringResource(R.string.export_small_pack_notice))
                 Text(stringResource(R.string.manage_add_existing))
                 state.bundles.filter { it.pack.kind==kind }.forEach { b ->
                     val base = b.current?.stickers ?: b.stickers
@@ -108,9 +118,9 @@ fun ExportScreen(padding: PaddingValues, libraryVm: LibraryViewModel?, vm: Expor
                     }
                     if (base.size + additions.size > 30) Text(stringResource(R.string.manage_overflow))
                 }
-                Button(enabled = compatible.size >= 3 && (excluded.isEmpty() || exclusionsConfirmed) && !state.busy, onClick = { step = 2 }) { Text(stringResource(R.string.export_configure)) }
+                Button(enabled = compatible.size >= ExportProfile.MIN_MEMBERS && (excluded.isEmpty() || exclusionsConfirmed) && !state.busy, onClick = { step = 2 }) { Text(stringResource(R.string.export_configure)) }
             }
-            items(library.stickers, key = { it.id }) { s ->
+            items(candidates, key = { it.id }) { s ->
                 Row {
                     Checkbox(s.id in selection, { checked ->
                         selection = if (checked) selection + s.id else selection - s.id
@@ -222,7 +232,7 @@ fun ExportCard(b: ExportBundle, vm: ExportViewModel?, busy: Boolean, initiallyEx
                 }
                 if (b.hasSound) SoundClientNotice(vm, client)
                 val available = vm?.available(client) == true
-                TextButton(enabled = !busy && SoundExportAvailability.canPublish(b.hasSound) && b.snapshot.state != "BROKEN" && available, onClick = { confirm = client.name }) { Text(stringResource(R.string.export_to_client, label)) }
+                TextButton(enabled = !busy && SoundExportAvailability.canPublish(b.hasSound) && b.snapshot.state != "BROKEN" && available, onClick = { ExportDiagnostics.record(ExportDiagnostic(ExportStage.ADD_CONFIRMATION,animated=b.animated,sound=b.hasSound,selected=b.stickers.size,client=client));confirm = client.name }) { Text(stringResource(R.string.export_to_client, label)) }
                 if (!available) Text(stringResource(R.string.export_unavailable))
                 TextButton(enabled = !busy && b.snapshot.state == "PUBLISHED", onClick = { vm?.refresh(b.pack.id, client) }) { Text(stringResource(R.string.export_query)) }
             }
@@ -279,6 +289,13 @@ fun exportIssueMessage(issue:ExportIssue,position:Int):String = if(issue==Export
     else stringResource(issueLabel(issue),position)
 
 fun issueLabel(value: ExportIssue) = when(value) {
+    ExportIssue.ICON -> R.string.export_error_icon
+    ExportIssue.CLIENT_REJECTED -> R.string.export_rejected
+    ExportIssue.CLIENT_UNAVAILABLE -> R.string.export_unavailable
+    ExportIssue.CLIENT_INTENT -> R.string.export_intent_unavailable
+    ExportIssue.FORMAT -> R.string.export_error_format
+    ExportIssue.DIMENSIONS -> R.string.export_error_dimensions
+    ExportIssue.TRANSPARENCY -> R.string.export_error_transparency
     ExportIssue.SOUND_PENDING -> R.string.sound_export_error
     ExportIssue.SOUND_DURATION -> R.string.sound_export_duration
     ExportIssue.SOUND_SIZE -> R.string.sound_export_size

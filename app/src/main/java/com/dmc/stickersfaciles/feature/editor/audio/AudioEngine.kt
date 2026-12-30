@@ -120,13 +120,16 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                 var result = wav
                 var actualDuration = count * 1_000_000 / AudioCapabilities.RATE
                 if (encoding != null) {
+                    stage = "encoder_availability"
                     if(!encoder.available(encoding)) throw AudioFailure(AudioIssue.CODEC)
                     val rates = if(encoding == SoundEncoding.OPUS) listOf(32000,24000) else listOf(64000,48000)
                     var accepted: File? = null
                     for(rate in rates) {
                         val file = workspace.fresh(encoding.extension); temporary += file
-                        encoder.encode(wav,file,encoding,rate)
+                        stage = "encode"
+                        encoder.encode(wav,file,encoding,rate,diagnostic)
                         if(target == AudioTarget.WHATSAPP && file.length() > AudioCapabilities.WHATSAPP_MAX_BYTES) continue
+                        stage = "encoded_validation"
                         actualDuration = validate(file,encoding,target,plan.durationUs)
                         accepted = file; break
                     }
@@ -150,19 +153,42 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
 
     suspend fun validate(file: File, encoding: SoundEncoding, target: AudioTarget, expectedUs: Long? = null): Long {
         currentCoroutineContext().ensureActive()
+        var validationStage = "extension"
+        try {
         if(file.extension != encoding.extension) throw AudioFailure(AudioIssue.FORMAT)
+        validationStage = "container"
         val structuralUs = if(encoding == SoundEncoding.OPUS) SoundContainer.opus(file).durationUs else { SoundContainer.m4a(file); null }
+        validationStage = "inspect"
         val info = inspector.inspect(file)
+        validationStage = "track"
         require(!info.hasVideo && info.tracks.size == 1 && info.tracks.single().mime == encoding.mime)
         val track = info.tracks.single()
         val duration = structuralUs ?: track.durationUs
+        validationStage = "duration"
+        diagnostic("validate facts encoding=${encoding.name} structuralUs=${structuralUs ?: -1} trackUs=${track.durationUs} expectedUs=${expectedUs ?: -1} bytes=${file.length()}")
         val limit = if(target == AudioTarget.WHATSAPP) AudioCapabilities.WHATSAPP_MAX_US else AudioCapabilities.LOCAL_MAX_US
         if(duration !in 1..limit) throw AudioFailure(AudioIssue.DURATION)
         if(expectedUs != null && kotlin.math.abs(duration-expectedUs) > 80_000) throw AudioFailure(AudioIssue.DURATION)
         // Bound the full-decode pass even when an Ogg granule disagrees with extractor metadata.
         if(kotlin.math.abs(track.durationUs-duration) > 80_000) throw AudioFailure(AudioIssue.CORRUPT)
         if(file.length() > (if(target == AudioTarget.WHATSAPP) AudioCapabilities.WHATSAPP_MAX_BYTES else AudioCapabilities.LOCAL_MAX_BYTES)) throw AudioFailure(AudioIssue.TOO_LARGE)
-        if(target == AudioTarget.WHATSAPP) SoundProfile.validate(file.name,file.length(),duration)
+        if(target == AudioTarget.WHATSAPP) {
+            SoundProfile.validate(file.name,file.length(),duration)
+            if(encoding==SoundEncoding.AAC) {
+                // The official importer reads M4A duration with this API, not MediaExtractor alone.
+                val metadataMs=withContext(Dispatchers.IO) {
+                    val reader=android.media.MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(file.absolutePath)
+                        reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    } catch(_:Exception) { null }
+                    finally { reader.release() }
+                }
+                diagnostic("validate AAC metadataDurationMs="+(metadataMs ?: -1))
+                SoundProfile.aacMetadataDurationMs(metadataMs)
+            }
+        }
+        validationStage = "decode"
         var samples = 0L; var decodedTo = 0L
         decoder.decode(file,track,0,track.durationUs) { block,time,rate ->
             samples += block.size
@@ -170,6 +196,16 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
         }
         if(samples == 0L || decodedTo < duration - 80_000) throw AudioFailure(AudioIssue.CORRUPT)
         return duration
+        } catch (e: SoundContainer.OpusFailure) {
+            diagnostic("validate rejected encoding=${encoding.name} stage=$validationStage check=${e.check} page=${e.page}")
+            throw AudioFailure(AudioIssue.CORRUPT, e)
+        } catch (e: AudioFailure) {
+            diagnostic("validate rejected encoding=${encoding.name} stage=$validationStage issue=${e.issue}")
+            throw e
+        } catch (e: IllegalArgumentException) {
+            diagnostic("validate rejected encoding=${encoding.name} stage=$validationStage exception=IllegalArgumentException")
+            throw AudioFailure(AudioIssue.FORMAT, e)
+        }
     }
     private suspend fun waveform(wav: File,count: Long): List<Float> {
         val wave = AudioWaveform(count)

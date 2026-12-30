@@ -27,7 +27,7 @@
     <string name="manage_latest">Volver a la preparación más reciente</string>
     <string name="manage_edit">Preparar modificación</string>
     <string name="manage_edit_notice">Se generará una versión privada nueva. La publicación vigente y sus archivos permanecen hasta tu confirmación.</string>
-    <string name="manage_edit_count">%1$d seleccionados · entre 3 y 30 por paquete</string>
+    <string name="manage_edit_count">%1$d seleccionados · entre 1 y 30 por paquete</string>
     <string name="manage_proposal">Propuesta: versión %1$d</string>
     <string name="manage_change_preview">%1$d incorporados · %2$d retirados · Orden modificado: %3$s · Metadatos modificados: %4$s</string>
     <string name="manage_yes">sí</string>

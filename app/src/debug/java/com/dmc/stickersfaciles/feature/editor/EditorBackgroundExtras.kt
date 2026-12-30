@@ -24,6 +24,16 @@ import com.dmc.stickersfaciles.feature.editor.experimental.*
 
 @Composable
 fun EditorBackgroundExtras(vm: EditorViewModel) {
+    com.dmc.stickersfaciles.feature.editor.segmentation.BackgroundRemovalControls(vm)
+    val project=vm.state.collectAsStateWithLifecycle().value.project
+    var experiment by remember(project?.id) { mutableStateOf(false) }
+    if(project?.animation==null) {
+        TextButton(onClick={experiment=!experiment}) { Text(stringResource(R.string.background_debug)) }
+        if(experiment) BackgroundExperimentControls(vm)
+    }
+}
+@Composable
+private fun BackgroundExperimentControls(vm: EditorViewModel) {
     val context = LocalContext.current.applicationContext
     val editorState = vm.state.collectAsStateWithLifecycle().value
     val id = editorState.project?.id ?: return

@@ -36,8 +36,8 @@ class SoundExportPolicyTest {
         assertNotNull(original.audio);assertNull(copy.audio);assertEquals(0L, copy.audioOffsetMs)
         assertEquals(original.asset, copy.asset);assertEquals(original.favorite, copy.favorite);assertEquals(original.type, copy.type)
     }
-    @Test fun officialSoundBoundaryAccepted() { assertTrue(SoundExportPolicy.metadata(name, "audio/ogg", 1_000_000, 10_000_000, hash)) }
-    @Test fun excessBytesRejected() { assertFalse(SoundExportPolicy.metadata(name, "audio/ogg", 1_000_001, 10_000_000, hash)) }
+    @Test fun officialSoundBoundaryAccepted() { assertTrue(SoundExportPolicy.metadata(name, "audio/ogg", 262_144, 10_000_000, hash)) }
+    @Test fun excessBytesRejected() { assertFalse(SoundExportPolicy.metadata(name, "audio/ogg", 262_145, 10_000_000, hash)) }
     @Test fun excessDurationRejected() { assertFalse(SoundExportPolicy.metadata(name, "audio/ogg", 1, 10_000_001, hash)) }
     @Test fun m4aRequiresMp4Mime() {
         assertTrue(SoundExportPolicy.metadata(name.removeSuffix("opus") + "m4a", "audio/mp4", 1, 1, hash))

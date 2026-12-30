@@ -14,6 +14,7 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
         try {
             val info=engine.inspect(file)
             if (info.kind != AnimationKind.WEBP) return@withContext listOf(ExportIssue.FORMAT)
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.VALIDATE,animated=true,width=info.width,height=info.height,frames=info.frames.size,durationMs=info.durationUs/1000,outputBytes=file.length()))
             val errors=AnimatedWhatsAppProfile.validate(AnimatedWebp.inspect(file),file.length())
             if (errors.isNotEmpty()) return@withContext errors.map(::issue)
             openFrameReader(file,info,512).use { reader ->
@@ -40,6 +41,7 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
     suspend fun convert(source: File, target: File): Int = withContext(Dispatchers.Default) {
         try {
             val info=engine.inspect(source)
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.INSPECT,animated=true,width=info.width,height=info.height,frames=info.frames.size,durationMs=info.durationUs/1000,inputBytes=source.length()))
             if (info.durationUs > AnimationCapabilities.WHATSAPP_MAX_DURATION_MS*1000) throw ExportFailure(ExportIssue.DURATION)
             if (info.kind==AnimationKind.WEBP && issues(source).isEmpty()) {
                 source.inputStream().use { input -> FileOutputStream(target).use { out ->
@@ -47,13 +49,23 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
                 } }
                 return@withContext -1
             }
-            val result=engine.process(source,info,AnimationSelection(0,info.durationUs),AnimationTarget.WHATSAPP,directory=target.parentFile!!)
+            var lastAttempt=0
+            val result=engine.process(source,info,AnimationSelection(0,info.durationUs),AnimationTarget.WHATSAPP,directory=target.parentFile!!) { p ->
+                if(p.attempt!=lastAttempt) {
+                    lastAttempt=p.attempt
+                    ExportDiagnostics.record(ExportDiagnostic(ExportStage.CONVERT,animated=true,attempt=p.attempt,frames=p.total))
+                }
+            }
             try {
                 sourceCopy(result.file,target)
-                if (Build.VERSION.SDK_INT>=30 && result.attempts==1) -1
-                else listOf(90,80,70)[(result.attempts-if(Build.VERSION.SDK_INT>=30) 2 else 1).coerceIn(0,2)]
+                ExportDiagnostics.record(ExportDiagnostic(ExportStage.CONVERT,animated=true,outputBytes=target.length(),frames=result.info.frames.size,durationMs=result.info.durationMs(),attempt=result.attempts))
+                AnimationEncodingPolicy.attempts(Build.VERSION.SDK_INT,AnimationTarget.WHATSAPP)[result.attempts-1].quality
             } finally { result.file.delete() }
-        } catch (e: AnimationFailure) { throw ExportFailure(issue(e.issue)) }
+        } catch (e: CancellationException) { throw e }
+        catch (e: AnimationFailure) { throw ExportFailure(issue(e.issue)) }
+        catch (e: ExportFailure) { throw e }
+        catch (_: OutOfMemoryError) { throw ExportFailure(ExportIssue.SPACE) }
+        catch (_: Exception) { throw ExportFailure(ExportIssue.INTEGRITY) }
     }
     private suspend fun sourceCopy(source:File,target:File) {
         source.inputStream().use { input -> FileOutputStream(target).use { out ->
@@ -75,7 +87,7 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
         AnimationIssue.TOO_LARGE -> ExportIssue.SIZE
         AnimationIssue.INACCESSIBLE -> ExportIssue.STORAGE
         AnimationIssue.RESOURCES -> ExportIssue.COMPRESSION
-        AnimationIssue.FORMAT -> ExportIssue.FORMAT
+        AnimationIssue.FORMAT,AnimationIssue.CODEC -> ExportIssue.FORMAT
         else -> ExportIssue.INTEGRITY
     }
 }

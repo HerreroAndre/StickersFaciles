@@ -5,12 +5,12 @@
     <string name="export_selection">%1$d seleccionados · %2$d estáticos · %3$d excluidos</string>
     <string name="export_selection_help">Selecciona o completa desde Biblioteca. El orden de selección se conserva. Puedes elegir un subconjunto o dividir automáticamente sin cambiar el paquete local.</string>
     <string name="export_confirm_exclusion">Confirmo excluir los animados y sonoros indicados.</string>
-    <string name="export_insufficient">Faltan stickers: selecciona al menos tres estáticos de Biblioteca o vuelve para cancelar. No se genera contenido de relleno.</string>
+    <string name="export_insufficient">Seleccioná al menos un sticker del tipo elegido. No se genera contenido de relleno.</string>
     <string name="export_existing_pending">Selecciona un destino existente o prepara un paquete nuevo independiente. Toda modificación requiere revisión y publicación explícita.</string>
     <string name="export_configure">Revisar configuración y división</string>
     <string name="export_name">Nombre del paquete (hasta 128 caracteres)</string>
     <string name="export_publisher">Editor o publisher (hasta 128 caracteres)</string>
-    <string name="export_split">Vista previa: %1$d paquetes de 3 a 30 stickers, en el orden mostrado.</string>
+    <string name="export_split">Vista previa: %1$d paquetes de 1 a 30 stickers, en el orden mostrado.</string>
     <string name="export_icon_help">Elige un sticker como icono en cada parte. Inicialmente se usa el primero de cada una. Los iconos se adaptan a 96 × 96 sin recortar.</string>
     <string name="export_emojis">De 1 a 3 emojis, separados por comas</string>
     <string name="export_quality_notice">Se conserva todo el contenido y el original. La adaptación puede añadir margen transparente. Revisa cada imagen preparada: la compresión con pérdida puede reducir detalles.</string>
@@ -46,7 +46,7 @@
     <string name="export_intent_unavailable">El cliente no ofrece la acción oficial de agregar paquetes.</string>
     <string name="export_queried">Estado consultado; puede cambiar fuera de la aplicación.</string>
     <string name="export_returned">Retorno observado. El retorno por sí solo no confirma el alta.</string>
-    <string name="export_error_count">Selecciona entre 3 y 30 stickers por parte, sin repetir elementos.</string>
+    <string name="export_error_count">Seleccioná entre 1 y 30 stickers por parte, sin repetir elementos.</string>
     <string name="export_error_metadata">Revisa nombre, editor y metadatos. Son obligatorios, sin caracteres de control y con un máximo de 128 caracteres.</string>
     <string name="export_error_emoji">Revisa los emojis del elemento %1$d: entre uno y tres, separados por comas.</string>
     <string name="export_error_type">El elemento %1$d no corresponde al tipo de este paquete. Prepará estáticos y animados por separado.</string>

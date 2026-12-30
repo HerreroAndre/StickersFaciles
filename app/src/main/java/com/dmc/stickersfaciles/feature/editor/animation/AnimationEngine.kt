@@ -24,7 +24,8 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
     }
     /** Destination must be a NEW file belonging to the caller. No source/original is ever written. */
     suspend fun process(source: File, info: AnimationInfo, selection: AnimationSelection, target: AnimationTarget,
-        transform: FrameTransform = FrameTransform(), directory: File, renderFrame: (suspend (Bitmap) -> Bitmap)? = null, progress: (AnimationProgress) -> Unit = {}): AnimationResult = processing.withLock { withContext(Dispatchers.Default) {
+        transform: FrameTransform = FrameTransform(), directory: File, renderFrame: (suspend (Bitmap) -> Bitmap)? = null,
+        renderTimedFrame: (suspend (Bitmap, Int, Long) -> Bitmap)? = null, progress: (AnimationProgress) -> Unit = {}): AnimationResult = processing.withLock { withContext(Dispatchers.Default) {
         transform.validate()
         val plan = try { AnimationTimeline.plan(info, selection, target) }
         catch (e: IllegalArgumentException) { throw AnimationFailure(AnimationIssue.DURATION, e) }
@@ -34,13 +35,13 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
         val temp = File(directory, output.name + ".part")
         val limit = if (target == AnimationTarget.WHATSAPP) AnimationCapabilities.WHATSAPP_MAX_BYTES else AnimationCapabilities.LOCAL_MAX_BYTES
         // Few bounded choices; first preserve timing, then hold selected frames longer. Never change selected duration/speed.
-        val lossless = if (Build.VERSION.SDK_INT >= 30) listOf(-1 to if (target == AnimationTarget.WHATSAPP) 8 else 1) else emptyList()
-        val attempts = lossless + if (target == AnimationTarget.WHATSAPP) listOf(90 to 8, 80 to 50, 70 to 84) else listOf(95 to 1)
+        val attempts = AnimationEncodingPolicy.attempts(Build.VERSION.SDK_INT,target)
         try {
             for ((attempt, settings) in attempts.withIndex()) {
                 ensureActive()
-                val selected = AnimationTimeline.reduce(plan, settings.second, AnimationCapabilities.MAX_OUTPUT_FRAMES)
+                val selected = AnimationTimeline.reduce(plan, settings.minimumFrameMs, AnimationCapabilities.MAX_OUTPUT_FRAMES)
                 if (selected.size < 2) throw AnimationFailure(AnimationIssue.DURATION)
+                progress(AnimationProgress(0,selected.size,attempt+1))
                 val rendering = if (target == AnimationTarget.WHATSAPP) transform.copy(maxSide = AnimationCapabilities.WHATSAPP_SIDE, square = true) else transform
                 try {
                     openFrameReader(source, info, AnimationCapabilities.LOCAL_MAX_SIDE).use { reader ->
@@ -50,9 +51,9 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                                 ensureActive()
                                 val decoded = reader.frame(frame.sourceIndex, frame.sourceTimeUs)
                                 val bitmap = try {
-                                    if (renderFrame == null) AnimationFrameTransform.render(decoded, rendering)
+                                    if (renderFrame == null && renderTimedFrame == null) AnimationFrameTransform.render(decoded, rendering)
                                     else {
-                                        val edited = renderFrame(decoded)
+                                        val edited = if (renderTimedFrame != null) renderTimedFrame(decoded, frame.sourceIndex, frame.sourceTimeUs) else requireNotNull(renderFrame)(decoded)
                                         if (target == AnimationTarget.WHATSAPP) try { AnimationFrameTransform.render(edited, rendering.copy(crop = com.dmc.stickersfaciles.feature.editor.EditCrop(), angle = 0f, flipX = false, flipY = false)) } finally { edited.recycle() }
                                         else edited
                                     }
@@ -62,12 +63,12 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                                     if (writer == null) writer = AnimatedWebp.Writer(temp, bitmap.width, bitmap.height, selection.loops, AnimationCapabilities.LOCAL_MAX_BYTES)
                                     val encoded = ByteArrayOutputStream()
                                     val format = if (Build.VERSION.SDK_INT >= 30) {
-                                        if (settings.first == -1) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
+                                        if (settings.quality == -1) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
                                     } else {
                                         @Suppress("DEPRECATION") val compatible = Bitmap.CompressFormat.WEBP
                                         compatible
                                     }
-                                    if (!bitmap.compress(format, if (settings.first == -1) 100 else settings.first, encoded)) throw AnimationFailure(AnimationIssue.CORRUPT)
+                                    if (!bitmap.compress(format, if (settings.quality == -1) 100 else settings.quality, encoded)) throw AnimationFailure(AnimationIssue.CORRUPT)
                                     try { requireNotNull(writer).add(encoded.toByteArray(), frame.durationMs) }
                                     catch (e: AnimatedWebp.SizeLimitException) { throw AnimationFailure(AnimationIssue.TOO_LARGE, e) }
                                     // Cut an oversized WhatsApp attempt early, before more decoding/compression.
@@ -103,12 +104,11 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                     return@withContext AnimationResult(output, checked, attempt + 1, selected.size < plan.size)
                 } catch (e: AnimationFailure) {
                     if (e.issue != AnimationIssue.TOO_LARGE || attempt == attempts.lastIndex) {
-                        if (e.issue == AnimationIssue.TOO_LARGE) throw AnimationFailure(AnimationIssue.SHORTEN_SELECTION, e)
                         throw e
                     }
                 } finally { temp.delete() }
             }
-            throw AnimationFailure(AnimationIssue.SHORTEN_SELECTION)
+            throw AnimationFailure(AnimationIssue.TOO_LARGE)
         } catch (e: CancellationException) { output.delete(); throw e }
         catch (e: AnimationFailure) { throw e }
         catch (e: OutOfMemoryError) { throw AnimationFailure(AnimationIssue.RESOURCES, e) }

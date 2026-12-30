@@ -1,0 +1,15 @@
+Offline background segmentation — U2NETP / U-2-Net
+Xuebin Qin and contributors, https://github.com/xuebinqin/U-2-Net
+Code and released models: Apache License 2.0; owner clarification https://github.com/xuebinqin/U-2-Net/issues/208
+Upstream dataset terms remain distinct and are not certified by this application.
+Converted TFLite artifact: https://huggingface.co/wasi-master/u2netp-tflite (Apache-2.0 declared).
+Publisher identifies an unmodified conversion from abhimanyu666/u2nettflite using onnx2tf.
+No conversion was performed by Stickers Faciles and numerical parity is not certified here.
+SHA-256 558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58; 4575464 bytes.
+onnx2tf conversion tool: MIT, Copyright (c) 2022 Katsuya Hyodo, https://github.com/PINTO0309/onnx2tf
+The conversion tool is not bundled. Its license does not replace the model/weight license.
+Apache License text is packaged as LICENSE-U2NETP.txt beside the verified generated model.
+LiteRT 2.1.0, Google AI Edge, Apache License 2.0, https://github.com/google-ai-edge/LiteRT
+CPU only; runtime includes unused OpenCL libraries. arm64-v8a/x86_64 inference only.
+No image, video or sound leaves the device. No model/runtime is downloaded on the device.
+Static production and animated experimental availability do not prove physical inference, quality or performance.

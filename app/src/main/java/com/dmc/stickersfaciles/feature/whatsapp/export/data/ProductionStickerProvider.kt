@@ -8,6 +8,11 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.dmc.stickersfaciles.StickersFacilesApplication
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportDiagnostic
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportStage
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportSoundFormat
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportIssue
+import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportAssetKind
 import com.dmc.stickersfaciles.feature.whatsapp.export.domain.ExportProfile
 import com.dmc.stickersfaciles.feature.whatsapp.export.domain.SoundExportAvailability
 import com.dmc.stickersfaciles.feature.whatsapp.export.domain.SoundExportPolicy
@@ -30,7 +35,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
             if (b.pack.kind != b.snapshot.kind || b.snapshot.kind !in listOf("STATIC","ANIMATED")) return@filter false
             val icon = files.resource(b.snapshot, b.snapshot.icon)
             b.snapshot.iconBytes in 1..ExportProfile.ICON_BYTES && icon.isFile && icon.length() == b.snapshot.iconBytes &&
-                b.stickers.all { s -> files.resource(b.snapshot, s.filename).let { file -> file.isFile && file.length() == s.bytes } && (s.sound?.let { sound -> SoundExportPolicy.metadata(sound.name,sound.mime,sound.bytes,sound.durationUs,sound.hash) && files.resource(b.snapshot,sound.name).let { it.isFile && it.length()==sound.bytes } } ?: true) }
+                b.stickers.all { s -> files.resource(b.snapshot, s.filename).let { file -> file.isFile && file.length() == s.bytes } && (s.sound?.let { sound -> SoundExportPolicy.metadata(sound.name,sound.mime,sound.bytes,sound.durationUs,sound.hash,historical=true) && files.resource(b.snapshot,sound.name).let { it.isFile && it.length()==sound.bytes } } ?: true) }
         }
     }
     private fun bundle(id: String) = published().firstOrNull { it.pack.externalId == id } ?: throw FileNotFoundException("Published pack unavailable")
@@ -38,11 +43,12 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val b=database.exportDao().historical(id, filename) ?: throw FileNotFoundException("Published resource unavailable")
         if(!SoundExportAvailability.canPublish(b.hasSound) || b.pack.kind != b.snapshot.kind || b.snapshot.kind !in listOf("STATIC","ANIMATED")) throw FileNotFoundException("Publication unavailable")
         b.stickers.firstNotNullOfOrNull { it.sound?.takeIf { s -> s.name == filename } }?.let {
-            if (!SoundExportPolicy.metadata(it.name,it.mime,it.bytes,it.durationUs,it.hash)) throw FileNotFoundException("Invalid sound metadata")
+            if (!SoundExportPolicy.metadata(it.name,it.mime,it.bytes,it.durationUs,it.hash,historical=true)) throw FileNotFoundException("Invalid sound metadata")
         }
         b
     }
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.PROVIDER_QUERY))
         require(selection == null && selectionArgs == null && sortOrder == null)
         val path = route(uri)
         require(path[0] != "stickers_asset")
@@ -53,6 +59,7 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val cursor = MatrixCursor(chosen.toTypedArray())
         val bundles = published().filter { path.size == 1 || it.pack.externalId == path[1] }
         for (b in bundles) {
+            ExportDiagnostics.record(ExportDiagnostic(if(metadata) ExportStage.PROVIDER_METADATA else ExportStage.PROVIDER_STICKERS,animated=b.animated,sound=b.hasSound,valid=b.stickers.size))
             if (metadata) {
                 val row = listOf(b.pack.externalId, b.name, b.publisher, b.snapshot.icon,
                     "", "", "", "", "", "", b.snapshot.version.toString(), 0, if (b.animated) 1 else 0)
@@ -62,9 +69,11 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
                 cursor.addRow(chosen.map { row[columns.indexOf(it)] })
             }
         }
+        ExportDiagnostics.record(ExportDiagnostic(if(metadata) ExportStage.PROVIDER_METADATA else ExportStage.PROVIDER_STICKERS,valid=cursor.count))
         return cursor
     }
     override fun getType(uri: Uri): String {
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.PROVIDER_TYPE))
         val path = route(uri)
         return when (path[0]) {
             "metadata" -> {
@@ -84,15 +93,28 @@ class ProductionStickerProvider(private val injectedDatabase: com.dmc.stickersfa
         val path = route(uri)
         require(path[0] == "stickers_asset")
         val b = historical(path[1], path[2])
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.PROVIDER_OPEN,animated=b.animated,sound=b.hasSound))
         val name = path[2]
         val s = b.stickers.firstOrNull { it.filename == name }
         val sound = b.stickers.firstNotNullOfOrNull { it.sound?.takeIf { s -> s.name==name } }
         val bytes = sound?.bytes ?: if (name == b.snapshot.icon) b.snapshot.iconBytes else s?.bytes ?: throw FileNotFoundException("Unregistered resource")
         val hash = sound?.hash ?: if (name == b.snapshot.icon) b.snapshot.iconHash else requireNotNull(s).hash
-        // Bounded by immutable snapshot type, including sound <=1,000,000 bytes. No decoding on Binder.
-        if (!runBlocking(Dispatchers.IO) { files.intact(b.snapshot, name, bytes, hash) })
-            throw FileNotFoundException("Resource integrity failure")
-        return ParcelFileDescriptor.open(files.resource(b.snapshot, name), ParcelFileDescriptor.MODE_READ_ONLY)
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.PROVIDER_OPEN,animated=b.animated,outputBytes=bytes,resource=if(sound!=null) ExportAssetKind.SOUND else if(name==b.snapshot.icon) ExportAssetKind.ICON else ExportAssetKind.VISUAL))
+        val resource=if(sound!=null) ExportAssetKind.SOUND else if(name==b.snapshot.icon) ExportAssetKind.ICON else ExportAssetKind.VISUAL
+        val member=b.stickers.firstOrNull { it.filename==name || it.sound?.name==name }?.position?.plus(1)
+        // Same integrity/allowlist checks as before. Descriptor success is distinct from a client's full read.
+        try {
+            if (!runBlocking(Dispatchers.IO) { files.intact(b.snapshot, name, bytes, hash) })
+                throw FileNotFoundException("Resource integrity failure")
+            val descriptor=ParcelFileDescriptor.open(files.resource(b.snapshot, name), ParcelFileDescriptor.MODE_READ_ONLY)
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.PROVIDER_OPENED,animated=b.animated,
+                member=member,outputBytes=bytes,resource=resource,durationMs=sound?.durationUs?.div(1000),
+                soundFormat=when(sound?.mime) { "audio/ogg"->ExportSoundFormat.OGG_OPUS; "audio/mp4"->ExportSoundFormat.AAC_MP4; else->null }))
+            return descriptor
+        } catch(e:Exception) {
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,member=member,resource=resource,issue=ExportIssue.INTEGRITY))
+            throw e
+        }
     }
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
         val descriptor = openFile(uri, mode)

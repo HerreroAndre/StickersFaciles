@@ -54,7 +54,7 @@ fun EditorCanvas(state: EditorUiState, tool: Int, selected: String?, brush: Floa
             var start = sourceAt(down.position)
             var end = start
             var multi = false
-            val canEdit = !state.busy && !state.rendering
+            val canEdit = !state.busy && !state.rendering && (tool != 3 || p.animation == null)
             val currentLayer = r.layers.firstOrNull { it.id == selected }
             val cropCorner = if (tool == 0) listOf(
                 EditPoint(latestCrop.left, latestCrop.top), EditPoint(latestCrop.right, latestCrop.top),

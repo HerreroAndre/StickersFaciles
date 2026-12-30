@@ -1,0 +1,22 @@
+phase=6C.2
+runtime=com.google.ai.edge.litert:litert:2.1.0; bundled CPU; 2 threads
+android.inference=NOT_EXECUTED
+android.quality=NOT_MEASURED
+android.ram=NOT_MEASURED
+animated.status=EXPERIMENTAL; per-source-frame inference; quality pending
+segmentation.budget=120 selected source frames; 16 MiB mask resources
+baseline.phase=6C.1; baseline.debug.bytes=64695750; baseline.release.bytes=6198482
+APK debug bytes=66605817 deltaFrom6C1=1910067
+MODEL debug bytes=4575464 compressedBytes=4575464 sha256=558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+NATIVE debug lib/arm64-v8a/libLiteRt.so bytes=5104832 compressedBytes=5104832
+NATIVE debug lib/arm64-v8a/libLiteRtOpenClAccelerator.so bytes=2675520 compressedBytes=2675520
+NATIVE debug lib/x86_64/libLiteRt.so bytes=6918696 compressedBytes=6918696
+NATIVE debug lib/x86_64/libLiteRtOpenClAccelerator.so bytes=3308656 compressedBytes=3308656
+NATIVE_TOTAL debug bytes=18007704; OpenCL packaged but not used
+APK release bytes=31691465 deltaFrom6C1=25492983
+MODEL release bytes=4575464 compressedBytes=4575464 sha256=558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58
+NATIVE release lib/arm64-v8a/libLiteRt.so bytes=5104832 compressedBytes=5104832
+NATIVE release lib/arm64-v8a/libLiteRtOpenClAccelerator.so bytes=2675520 compressedBytes=2675520
+NATIVE release lib/x86_64/libLiteRt.so bytes=6918696 compressedBytes=6918696
+NATIVE release lib/x86_64/libLiteRtOpenClAccelerator.so bytes=3308656 compressedBytes=3308656
+NATIVE_TOTAL release bytes=18007704; OpenCL packaged but not used

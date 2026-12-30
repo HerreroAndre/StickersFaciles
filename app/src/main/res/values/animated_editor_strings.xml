@@ -44,5 +44,5 @@
     <string name="anim_export_mixed">WhatsApp necesita paquetes de un solo tipo. Elegí qué tipo preparar; podés volver y preparar el otro por separado.</string>
     <string name="anim_export_selected">%1$d seleccionados · %2$d compatibles · %3$d de otro tipo</string>
     <string name="anim_export_exclusion">Confirmo preparar solo el tipo elegido; los otros elementos se conservan en Biblioteca.</string>
-    <string name="anim_export_minimum">Completá al menos tres del mismo tipo, elegí un paquete compatible existente o volvé para cancelar.</string>
+    <string name="anim_export_minimum">Seleccioná al menos un sticker del mismo tipo, elegí un paquete compatible existente o volvé para cancelar.</string>
 </resources>

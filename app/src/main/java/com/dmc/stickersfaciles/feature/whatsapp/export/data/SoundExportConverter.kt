@@ -8,7 +8,7 @@ import java.io.File
 import kotlinx.coroutines.*
 
 /** Private preparation, always validated before a resource can enter a published snapshot. */
-class SoundExportConverter(private val engine: AudioEngine = AudioEngine()) {
+class SoundExportConverter(private val engine: AudioEngine = AudioEngine(diagnostic=ExportDiagnostics::audioEngine)) {
     suspend fun convert(sticker: Sticker, source: File, directory: File, basename: String): ExportSound {
         return try {
         require(ExportProfile.filename("$basename.opus"))
@@ -26,6 +26,7 @@ class SoundExportConverter(private val engine: AudioEngine = AudioEngine()) {
             else -> null
         }
         if (encoding != null && sticker.audioOffsetMs == 0L && source.length() <= AudioCapabilities.WHATSAPP_MAX_BYTES) {
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.SOUND_REUSE,soundFormat=format(encoding),inputBytes=source.length()))
             val target = File(directory, basename + "." + encoding.extension)
             require(!target.exists())
             var accepted = false
@@ -37,11 +38,12 @@ class SoundExportConverter(private val engine: AudioEngine = AudioEngine()) {
                 accepted = true
                 return sound
             } catch (e: CancellationException) { throw e }
-            catch (_: AudioFailure) { /* Re-encode; the original remains immutable. */ }
-            catch (_: IllegalArgumentException) { /* Container/decoder validation rejected reuse. */ }
+            catch (e: AudioFailure) { failed(encoding,e.issue) }
+            catch (_: IllegalArgumentException) { failed(encoding,AudioIssue.FORMAT) }
             finally { if (!accepted) target.delete() }
         }
-        val (chosen, result) = SoundExportPolicy.encode { codec ->
+        val (chosen, result) = SoundExportPolicy.encode(onFailure=::failed) { codec ->
+            ExportDiagnostics.record(ExportDiagnostic(ExportStage.SOUND_ATTEMPT,soundFormat=format(codec)))
             codec to engine.process(source, track.index, selection, AudioTarget.WHATSAPP, AudioWorkspace(directory), codec)
         }
         try {
@@ -54,14 +56,22 @@ class SoundExportConverter(private val engine: AudioEngine = AudioEngine()) {
       catch (e: AudioFailure) { throw ExportFailure(SoundExportPolicy.issue(e)) }
     }
 
+    private fun format(encoding:SoundEncoding)=if(encoding==SoundEncoding.OPUS) ExportSoundFormat.OGG_OPUS else ExportSoundFormat.AAC_MP4
+    private fun failed(encoding:SoundEncoding,issue:AudioIssue) {
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.SOUND_ATTEMPT_FAILED,soundFormat=format(encoding),audioIssue=issue))
+    }
     private fun descriptor(file: File, duration: Long, encoding: SoundEncoding, sourceHash: String) =
         ExportSound(file.name, AudioEngine.hash(file), file.length(),
-            if (encoding == SoundEncoding.OPUS) "audio/ogg" else "audio/mp4", duration, sourceHash)
+            if (encoding == SoundEncoding.OPUS) "audio/ogg" else "audio/mp4", duration, sourceHash).also {
+                ExportDiagnostics.record(ExportDiagnostic(ExportStage.SOUND_READY,soundFormat=format(encoding),durationMs=duration/1000,outputBytes=it.bytes))
+            }
 
-    suspend fun validate(file: File, sound: ExportSound) {
-        require(SoundExportPolicy.metadata(sound.name, sound.mime, sound.bytes, sound.durationUs, sound.hash))
+    suspend fun validate(file: File, sound: ExportSound, historical:Boolean=false) {
+        if(sound.bytes>(if(historical) SoundExportPolicy.HISTORICAL_MAX_BYTES else AudioCapabilities.WHATSAPP_MAX_BYTES)) throw ExportFailure(ExportIssue.SOUND_SIZE)
+        if(sound.durationUs !in 1..AudioCapabilities.WHATSAPP_MAX_US) throw ExportFailure(ExportIssue.SOUND_DURATION)
+        require(SoundExportPolicy.metadata(sound.name, sound.mime, sound.bytes, sound.durationUs, sound.hash,historical))
         require(AudioEngine.hash(file) == sound.hash && file.length() == sound.bytes)
         val encoding = if (sound.mime == "audio/ogg") SoundEncoding.OPUS else SoundEncoding.AAC
-        engine.validate(file, encoding, AudioTarget.WHATSAPP, sound.durationUs)
+        engine.validate(file, encoding, if(historical) AudioTarget.LOCAL else AudioTarget.WHATSAPP, sound.durationUs)
     }
 }

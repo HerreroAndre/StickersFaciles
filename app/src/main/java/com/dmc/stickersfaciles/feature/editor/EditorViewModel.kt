@@ -16,12 +16,14 @@ data class EditorUiState(val drafts: List<DraftEntry> = emptyList(), val project
     val recovered: Boolean = false, val rendering: Boolean = false, val canUndo: Boolean = false, val canRedo: Boolean = false, val savedId: String? = null, val playing: Boolean = false, val positionUs: Long = 0,
     val thumbnails: List<Pair<Long, Bitmap>> = emptyList(), val progress: AnimationProgress? = null,
     val animationIssue: AnimationIssue? = null, val soundTool: SoundToolState? = null,
-    val audioIssue: AudioIssue? = null, val soundPositionUs: Long = 0, val soundRepeat: Boolean = false)
+    val audioIssue: AudioIssue? = null, val soundPositionUs: Long = 0, val soundRepeat: Boolean = false,
+    val pendingBackgroundSelection: AnimatedEdit? = null)
 class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle(),
     private val soundPlayer: AudioPlayback? = null, private val recorder: AudioRecorder? = null) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state = _state.asStateFlow()
     private var history: EditorHistory? = null
+    private var backgroundPreviewProject: EditorProject? = null
     private var soundWork: Job? = null
     @Volatile private var soundGeneration = 0L
     private var playback: Job? = null
@@ -61,6 +63,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         activate(project); _state.update { it.copy(recovered = backup) }
     }
     private fun activate(project: EditorProject) {
+        backgroundPreviewProject = null
         cropPreview = false
         saved["draft"] = project.id
         cancelSoundTool()
@@ -80,6 +83,8 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     fun undo() { if (!state.value.busy) { history?.undo(); changed() } }
     fun redo() { if (!state.value.busy) { history?.redo(); changed() } }
     private fun changed() {
+        backgroundPreviewProject = null
+        _state.update { it.copy(pendingBackgroundSelection = null) }
         cancelSoundTool()
         val p = state.value.project ?: return
         val edit = history?.current ?: return
@@ -152,6 +157,37 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         } } }
         _state.update { it.copy(savedId = id, busy = false) }; onSaved(id)
     }
+    fun backgroundProcessor(cpu: com.dmc.stickersfaciles.feature.editor.segmentation.U2NetCpu) = repository.backgroundProcessor(cpu)
+    fun showBackgroundPreview(source: EditorProject, recipe: EditRecipe): Boolean {
+        val current = state.value.project ?: return false
+        if (current.id != source.id || current.revision != source.revision || state.value.busy) return false
+        val candidate = source.copy(recipe = recipe)
+        candidate.validate()
+        backgroundPreviewProject = candidate
+        _state.update { it.copy(positionUs = source.animation?.selection?.startUs ?: 0, soundPositionUs = 0, error = false) }
+        render(candidate)
+        return true
+    }
+    fun clearBackgroundPreview() {
+        if (backgroundPreviewProject == null) return
+        backgroundPreviewProject = null; pause()
+        state.value.project?.let(::render)
+    }
+    fun acceptBackground(source: EditorProject, recipe: EditRecipe): Boolean {
+        val p = state.value.project ?: return false
+        if (state.value.busy || p.id != source.id || p.revision != source.revision) return false
+        p.copy(recipe = recipe).validate()
+        backgroundPreviewProject = null
+        change(recipe)
+        return state.value.project?.recipe == recipe
+    }
+    fun confirmBackgroundSelection(accept:Boolean) {
+        val next = state.value.pendingBackgroundSelection ?: return
+        _state.update { it.copy(pendingBackgroundSelection = null) }
+        if (!accept) return
+        history?.current?.let { history?.commit(it.copy(animation = next, visual = it.visual.copy(temporalMask = null))) }
+        _state.update { it.copy(positionUs = next.selection.startUs) };changed()
+    }
     fun originalForTool(id: String) = repository.drafts.original(id)
     suspend fun maskPreview(project: EditorProject, mask: SoftMask): Pair<EditMaskRef, Bitmap> {
         val ref = withContext(Dispatchers.IO) { repository.drafts.saveMask(project.id, mask) }
@@ -172,6 +208,11 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         try {
             val next=a.copy(selection=a.selection.copy(startUs=startUs,endUs=endUs,speedPermille=speed))
             next.validate()
+            val mask=p.recipe.temporalMask
+            if(mask!=null && !mask.covers(startUs,endUs)) {
+                _state.update { it.copy(pendingBackgroundSelection=next) }
+                return
+            }
             history?.current?.let { history?.commit(it.copy(animation = next)) }
             _state.update { it.copy(positionUs=startUs) }; changed()
         } catch (_: IllegalArgumentException) { _state.update { it.copy(error=true,animationIssue=AnimationIssue.DURATION) } }
@@ -188,12 +229,14 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         val p=state.value.project ?: return
         val a=p.animation ?: return
         if (state.value.busy) return
-        _state.update { it.copy(positionUs=timeUs.coerceIn(0,a.durationUs-1)) }
-        render(p)
+        val bounded=if(p.recipe.temporalMask==null) timeUs.coerceIn(0,a.durationUs-1)
+            else timeUs.coerceIn(a.selection.startUs,a.selection.endUs-1)
+        _state.update { it.copy(positionUs=bounded) }
+        render(backgroundPreviewProject ?: p)
     }
     fun pause() { playbackGeneration++; playback?.cancel(); soundPlayer?.stop(); _state.update { it.copy(playing=false) } }
     fun play() {
-        val p=state.value.project ?: return
+        val p=backgroundPreviewProject ?: state.value.project ?: return
         if (p.sound != null) { playSound(p); return }
         val a=p.animation ?: return
         if (state.value.busy) return
@@ -214,7 +257,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
                             for (frame in plan) {
                                 ensureActive()
                                 val source=withContext(Dispatchers.Default) { reader.frame(frame.sourceIndex,frame.sourceTimeUs) }
-                                val image=try { repository.renderFrame(p,source,true) } finally { source.recycle() }
+                                val image=try { repository.renderFrame(p,source,true,frame.sourceTimeUs) } finally { source.recycle() }
                                 ensureActive()
                                 if (!isActive || token!=playbackGeneration || state.value.project?.id != p.id || state.value.project?.revision != p.revision) { image.recycle();return@launch }
                                 withContext(Dispatchers.Main.immediate) {
@@ -427,7 +470,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
                                 if(frame.index!=lastVisual) {
                                     val bitmap=frames.withLock {
                                         val source=withContext(Dispatchers.Default) { requireNotNull(reader).frame(frame.index,frame.timestampUs) }
-                                        try { repository.renderFrame(p,source,true) } finally { source.recycle() }
+                                        try { repository.renderFrame(p,source,true,visual) } finally { source.recycle() }
                                     }
                                     ensureActive()
                                     if(token==playbackGeneration && state.value.project?.id==p.id) _state.update { it.copy(preview=bitmap,positionUs=visual) }

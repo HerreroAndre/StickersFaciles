@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_remove">Eliminar fondo</string>
+    <string name="background_review">Revisá el resultado, compará y aplicá si te sirve. Después podés retocar con Borrar y Restaurar. El original y el sonido se conservan.</string>
+    <string name="background_animated_review">Resultado animado experimental: revisá todo el fragmento antes de aplicar. Puede variar entre fotogramas; la calidad y el rendimiento aún requieren comprobación. Se conservan los tiempos y el sonido.</string>
+    <string name="background_preparing">Preparando el procesamiento local…</string>
+    <string name="background_progress">Fotogramas: %1$d de %2$d procesados</string>
+    <string name="background_preview">Vista previa del resultado de fondo</string>
+    <string name="background_compare">Comparar con el original</string>
+    <string name="background_unavailable">La eliminación automática no está disponible en este dispositivo. Podés continuar con el editor y las herramientas manuales.</string>
+    <string name="background_processing_image">Procesando la imagen…</string>
+    <string name="background_model">No pudimos verificar el modelo local. Podés continuar editando sin eliminación automática.</string>
+    <string name="background_resources">No hay memoria suficiente para procesar este fragmento. Probá con uno más corto.</string>
+    <string name="background_storage">No hay espacio suficiente para guardar las máscaras. El borrador anterior se conserva.</string>
+    <string name="background_budget">Este fragmento tiene demasiados fotogramas para eliminar su fondo en este dispositivo. Elegí uno más corto; no cambiamos su velocidad ni su duración.</string>
+    <string name="background_stale">La edición cambió durante el procesamiento. Volvé a procesar el fragmento actual.</string>
+    <string name="background_failed">No pudimos eliminar el fondo. Podés reintentar o continuar con la edición anterior.</string>
+    <string name="background_manual_animation">Los retoques manuales sobre sujetos en movimiento todavía no están disponibles. Podés comparar, conservar el original o volver a procesar.</string>
+    <string name="background_selection_notice">La nueva selección incluye fotogramas sin máscara. Podés continuar con el fondo original y volver a procesar, o cancelar para conservar la selección y las máscaras anteriores.</string>
+    <string name="background_selection_accept">Continuar con fondo original</string>
+</resources>

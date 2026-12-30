@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_error_icon">No pudimos preparar el icono estático del paquete. Probá elegir otro sticker como icono y reintentá.</string>
+    <string name="export_error_format">El sticker número %1$d no contiene un formato visual válido para este paquete. Volvé al editor o cambiá la selección.</string>
+    <string name="export_error_dimensions">El sticker número %1$d no pudo adaptarse al tamaño requerido. Volvé al editor y reintentá.</string>
+    <string name="export_error_transparency">El sticker número %1$d no pudo conservar la transparencia necesaria. Volvé al editor y reintentá.</string>
+    <string name="export_edit_selection">Volver a editar la selección</string>
+    <string name="export_pack_selection_help">Se muestran únicamente los stickers vinculados a este paquete. El orden de selección se conserva.</string>
+    <string name="export_pack_empty">Este paquete no tiene stickers disponibles para exportar.</string>
+    <string name="export_small_pack_notice">WhatsApp documenta un mínimo de 3 stickers. Podés intentar añadir este paquete, pero el cliente podría rechazarlo.</string>
+</resources>

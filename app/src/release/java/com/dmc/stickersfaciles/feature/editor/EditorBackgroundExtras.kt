@@ -7,5 +7,5 @@ import com.dmc.stickersfaciles.R
 
 @Composable
 fun EditorBackgroundExtras(vm: EditorViewModel) {
-    Text(stringResource(R.string.edit_auto_pending))
+    com.dmc.stickersfaciles.feature.editor.segmentation.BackgroundRemovalControls(vm)
 }

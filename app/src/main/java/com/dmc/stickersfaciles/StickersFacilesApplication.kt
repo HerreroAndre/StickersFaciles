@@ -48,6 +48,7 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
         get() = Configuration.Builder().setWorkerFactory(SourceWorkerFactory(this)).build()
     override fun onCreate() {
         super.onCreate()
+        com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportDiagnostics.configure(this)
         applicationScope.launch { try { syncRepository.initialize() } catch (_: Exception) { /* Reintentable al abrir la integración. */ } }
         applicationScope.launch {
             try {

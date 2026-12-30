@@ -18,10 +18,11 @@ data class EditRecipe(
     val crop: EditCrop = EditCrop(), val angle: Float = 0f, val flipX: Boolean = false, val flipY: Boolean = false,
     val width: Int = 1024, val height: Int = 1024, val strokes: List<MaskStroke> = emptyList(),
     val layers: List<EditLayer> = emptyList(), val border: Float = 0f, val borderColor: Int = -1,
-    val mask: EditMaskRef? = null
+    val mask: EditMaskRef? = null, val temporalMask: TemporalMaskRef? = null
 ) {
     fun validate() {
-        mask?.validate()
+        mask?.validate(); temporalMask?.validate()
+        require(mask == null || temporalMask == null)
         require(crop.valid() && angle.isFinite() && angle in -360f..360f)
         require(width in 16..4096 && height in 16..4096 && width.toLong() * height <= MAX_PIXELS)
         require(border.isFinite() && border in 0f..0.08f && layers.size <= 32 && strokes.size <= 512)
@@ -47,6 +48,8 @@ data class EditorProject(val id: String, val name: String, val originalHash: Str
         require(sourceWidth in 1..100_000 && sourceHeight in 1..100_000 && revision >= 0)
         require(mime in if (animation == null) listOf("image/png", "image/jpeg", "image/webp") else listOf("image/gif", "image/webp", "video/mp4"))
         recipe.validate()
+        require(recipe.temporalMask == null || animation != null)
+        recipe.temporalMask?.let { require(it.covers(requireNotNull(animation).selection.startUs, animation.selection.endUs) && it.endUs <= animation.durationUs) }
         animation?.validate()
         sound?.validate()
         if(sound?.fromVideo==true) require(animation!=null && mime=="video/mp4" && sound.hash==originalHash)

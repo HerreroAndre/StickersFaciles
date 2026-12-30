@@ -9,4 +9,5 @@
     <string name="seg_info">Modelo local U2NETP. Resultado experimental: revisa bordes y retoca antes de guardar.</string>
     <string name="seg_start">Procesar imagen</string>
     <string name="seg_diagnostics">Diagnóstico técnico</string>
+    <string name="background_debug">Diagnóstico experimental de fondo · debug</string>
 </resources>

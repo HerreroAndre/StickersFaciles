@@ -82,7 +82,7 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
             if (p.animation!=null && vm!=null) Column(Modifier.heightIn(max=if(tool==8) 280.dp else 170.dp).verticalScroll(rememberScrollState())) { AnimatedTimeline(p,state,vm,tool) }
             if(p.sound!=null && vm!=null) SoundPlaybackControls(p,state,vm)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                val tools=(if(p.animation==null) (0..7).toList() else listOf(8,9,0,1,4,5,6)+if(advancedTools) listOf(2,7) else emptyList()) + 10
+                val tools=(if(p.animation==null) (0..7).toList() else listOf(8,9,0,1,3,4,5,6)+if(advancedTools) listOf(2,7) else emptyList()) + 10
                 val labels=listOf(R.string.edit_crop, R.string.edit_rotate, R.string.edit_dimensions, R.string.edit_background,
                     R.string.edit_text, R.string.edit_emojis, R.string.edit_border, R.string.edit_layers,R.string.anim_duration,R.string.anim_speed,R.string.sound_tool)
                 tools.forEach { index ->
@@ -106,11 +106,17 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
                     tool = -1; vm?.showCrop(false)
                 }, brush, soft, restore, { brush = it }, { soft = it }, { restore = it }, { selected = it }, { vm?.change(it) })
                 if (tool == 10 && vm != null) SoundControls(p,state,vm)
-                if (tool == 3 && vm != null && p.animation == null) EditorBackgroundExtras(vm)
+                if (tool == 3 && vm != null) EditorBackgroundExtras(vm)
             }
         } else if (!state.busy) Text(stringResource(R.string.edit_no_project))
         }
     }
+    if (state.pendingBackgroundSelection != null) AlertDialog(
+        onDismissRequest={vm?.confirmBackgroundSelection(false)},
+        title={Text(stringResource(R.string.edit_background))},
+        text={Text(stringResource(R.string.background_selection_notice))},
+        confirmButton={TextButton(onClick={vm?.confirmBackgroundSelection(true)}) { Text(stringResource(R.string.background_selection_accept)) }},
+        dismissButton={TextButton(onClick={vm?.confirmBackgroundSelection(false)}) { Text(stringResource(R.string.cancel)) }})
     if (save && p != null) {
         var name by remember(p.id) { mutableStateOf(p.name) }
         var saveOptions by remember(p.id) { mutableStateOf(false) }

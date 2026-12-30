@@ -54,7 +54,7 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
     if (resetMask) AlertDialog(onDismissRequest = { resetMask = false },
         title = { Text(stringResource(R.string.edit_reset)) },
         text = { Text(stringResource(R.string.edit_mask_reset_confirm)) },
-        confirmButton = { TextButton(onClick = { onChange(r.copy(mask = null, strokes = emptyList())); resetMask = false }) { Text(stringResource(R.string.edit_apply)) } },
+        confirmButton = { TextButton(onClick = { onChange(r.copy(mask = null, temporalMask = null, strokes = emptyList())); resetMask = false }) { Text(stringResource(R.string.edit_apply)) } },
         dismissButton = { TextButton(onClick = { resetMask = false }) { Text(stringResource(R.string.cancel)) } })
     val layer = r.layers.firstOrNull { it.id == selected }
     fun update(l: EditLayer) = onChange(r.copy(layers = r.layers.map { if (it.id == l.id) l else it }))
@@ -112,13 +112,15 @@ fun EditorControls(p: EditorProject, tool: Int, selected: String?, crop: EditCro
                     onClick = { onChange(r.copy(width = w, height = h)) }) { Text(stringResource(R.string.edit_apply)) }
             }
             3 -> {
-                Text(stringResource(R.string.edit_mask_hint))
-                Row {
-                    FilterChip(!restore, { onRestore(false) }, label = { Text(stringResource(R.string.edit_erase)) })
-                    FilterChip(restore, { onRestore(true) }, label = { Text(stringResource(R.string.edit_restore)) })
-                }
-                EditorSlider(R.string.edit_brush, brush, .005f..0.2f, onBrush)
-                EditorSlider(R.string.edit_softness, softness, 0f..1f, onSoftness)
+                if (p.animation == null) {
+                    Text(stringResource(R.string.edit_mask_hint))
+                    Row {
+                        FilterChip(!restore, { onRestore(false) }, label = { Text(stringResource(R.string.edit_erase)) })
+                        FilterChip(restore, { onRestore(true) }, label = { Text(stringResource(R.string.edit_restore)) })
+                    }
+                    EditorSlider(R.string.edit_brush, brush, .005f..0.2f, onBrush)
+                    EditorSlider(R.string.edit_softness, softness, 0f..1f, onSoftness)
+                } else Text(stringResource(R.string.background_manual_animation))
                 TextButton(onClick = { resetMask = true }) { Text(stringResource(R.string.edit_keep_background)) }
 
             }

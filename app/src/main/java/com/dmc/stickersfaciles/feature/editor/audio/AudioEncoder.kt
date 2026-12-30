@@ -10,7 +10,7 @@ import java.io.RandomAccessFile
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Native encoders are discovered at runtime. Ogg muxing is supplied by Android API29+, never hand-written. */
+/** Native codecs/muxers are discovered at runtime. Owned Ogg output is finalized per RFC7845 after codec EOS. */
 class AudioEncoder {
     fun available(encoding: SoundEncoding): Boolean = MediaCodecList(MediaCodecList.REGULAR_CODECS)
         .findEncoderForFormat(format(encoding, if (encoding == SoundEncoding.OPUS) 32000 else 64000)) != null
@@ -19,11 +19,12 @@ class AudioEncoder {
         setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192)
         if (encoding == SoundEncoding.AAC) setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
     }
-    suspend fun encode(wav: File, output: File, encoding: SoundEncoding, bitrate: Int) {
+    suspend fun encode(wav: File, output: File, encoding: SoundEncoding, bitrate: Int, diagnostic: (String) -> Unit = {}) {
         val format = format(encoding,bitrate)
         val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format) ?: throw AudioFailure(AudioIssue.CODEC)
         val codec = MediaCodec.createByCodecName(name)
         var muxer: MediaMuxer? = null; var started = false
+        var pcmSamples = 0L
         try {
             val mux = MediaMuxer(output.path, if (encoding == SoundEncoding.OPUS) MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = mux
@@ -31,6 +32,7 @@ class AudioEncoder {
             RandomAccessFile(wav,"r").use { input ->
                 input.seek(44)
                 val sampleCount = (input.length()-44)/2
+                pcmSamples = sampleCount
                 var sent = 0L; var inputDone = false; var done = false; var track = -1; var idle = 0
                 val info = MediaCodec.BufferInfo()
                 val bytes = ByteArray(8192)
@@ -78,6 +80,12 @@ class AudioEncoder {
             try { codec.release() } finally {
                 try { if (started) runCatching { muxer?.stop() } } finally { muxer?.release() }
             }
+        }
+        if(encoding == SoundEncoding.OPUS) {
+            // Codecs were fully drained, muxer and descriptor released; only this new temporary is owned here.
+            val context = currentCoroutineContext()
+            val result = SoundContainer.finishNativeOpus(output, pcmSamples) { context.ensureActive() }
+            diagnostic("encode OGG finalized samples=$pcmSamples durationUs=${result.durationUs} packets=${result.packets}")
         }
     }
 }

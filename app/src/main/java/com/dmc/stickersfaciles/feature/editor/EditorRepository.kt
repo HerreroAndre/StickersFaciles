@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
 class EditorRepository(val drafts: DraftFiles, private val resolver: ContentResolver, private val library: LibraryRepository,
     private val cache: File, private val renderer: EditorRenderer = EditorRenderer(drafts::readMask),
     val animationEngine: AnimationEngine = AnimationEngine(), private val audioDiagnostic: (String) -> Unit = {}) {
+    @Volatile private var temporalCache: Triple<String,String,TemporalMasks>? = null
     private val inspection = Mutex()
     private var infoCache: Pair<String, AnimationInfo>? = null
     suspend fun create(uri: String? = null, stickerId: String? = null, animated: Boolean = false): EditorProject = withContext(Dispatchers.IO) {
@@ -88,6 +89,8 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
             drafts.soundFile(project,sound),sound.track.index,sound.selection,
             com.dmc.stickersfaciles.feature.editor.audio.AudioTarget.LOCAL,soundWorkspace(project),progress=progress)
     }
+    fun backgroundProcessor(cpu: com.dmc.stickersfaciles.feature.editor.segmentation.U2NetCpu) =
+        com.dmc.stickersfaciles.feature.editor.segmentation.BackgroundProcessor(drafts,animationEngine,cpu)
     suspend fun animationInfo(project: EditorProject): AnimationInfo = withContext(Dispatchers.IO) {
         inspection.withLock {
             infoCache?.takeIf { it.first == project.id }?.second ?: run {
@@ -98,18 +101,31 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
             }
         }
     }
-    suspend fun renderFrame(project: EditorProject, bitmap: Bitmap, preview: Boolean): Bitmap = withContext(Dispatchers.Default) {
+    suspend fun renderFrame(project: EditorProject, bitmap: Bitmap, preview: Boolean, sourceTimeUs: Long? = null): Bitmap = withContext(Dispatchers.Default) {
         val scale = if (preview) minOf(1.0,384.0/maxOf(project.recipe.width,project.recipe.height)) else 1.0
         val r=project.recipe
         val rendering=if (preview) project.copy(recipe=r.copy(width=maxOf(16,(r.width*scale).toInt()),height=maxOf(16,(r.height*scale).toInt()))) else project
-        renderer.renderFrame(bitmap,rendering,false)
+        val mask=project.recipe.temporalMask?.let { ref ->
+            val cached=temporalCache?.takeIf { it.first==project.id && it.second==ref.hash }?.third
+                ?: drafts.readTemporal(project.id,ref).also { masks ->
+                    val sourceInfo=animationInfo(project)
+                    masks.frames.forEach { frame ->
+                        val actual=sourceInfo.frames.getOrNull(frame.index) ?: error("Invalid frame reference")
+                        require(actual.index==frame.index && actual.timestampUs==frame.startUs && actual.timestampUs+actual.durationUs==frame.endUs)
+                    }
+                    temporalCache=Triple(project.id,ref.hash,masks)
+                }
+            require(cached.sourceHash==project.originalHash)
+            cached.at(requireNotNull(sourceTimeUs))
+        }
+        renderer.renderFrame(bitmap,rendering,false,mask)
     }
     suspend fun preview(project: EditorProject, timeUs: Long = project.animation?.selection?.startUs ?: 0): Bitmap = withContext(Dispatchers.Default) {
         if (project.animation == null) renderer.render(drafts.original(project.id),project,true)
         else {
             val info=animationInfo(project)
             val bitmap=animationEngine.preview(drafts.original(project.id),info,timeUs.coerceIn(0,info.durationUs-1),384)
-            try { renderFrame(project,bitmap,true) } finally { bitmap.recycle() }
+            try { renderFrame(project,bitmap,true,timeUs) } finally { bitmap.recycle() }
         }
     }
     suspend fun save(project: EditorProject, name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>,
@@ -118,7 +134,7 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
         check(cache.isDirectory || cache.mkdirs())
         val result = if (project.animation != null) {
             animationEngine.process(drafts.original(project.id),animationInfo(project),project.animation.selection,
-                AnimationTarget.LOCAL,directory=cache,renderFrame={ renderFrame(project,it,false) },progress=progress).file
+                AnimationTarget.LOCAL,directory=cache,renderTimedFrame={ bitmap,_,time -> renderFrame(project,bitmap,false,time) },progress=progress).file
         } else {
             File.createTempFile("editor-", ".png", cache).also { file ->
                 try {

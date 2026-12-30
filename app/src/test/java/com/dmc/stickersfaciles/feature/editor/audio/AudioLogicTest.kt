@@ -46,8 +46,8 @@ class AudioLogicTest {
         a.append(samples); b.append(samples.copyOfRange(0,1));b.append(samples.copyOfRange(1,6));assertEquals(a.values(),b.values())
     }
     @Test fun waveformIgnoresExtraSamples() { val w=AudioWaveform(1,1);w.append(shortArrayOf(0,32767));assertEquals(listOf(0f),w.values()) }
-    @Test fun officialByteAndTimeBoundaries() { SoundProfile.validate("tone.opus",1_000_000,10_000_000) }
-    @Test fun oneExtraByteRejected() { issue(AudioIssue.TOO_LARGE) { SoundProfile.validate("tone.opus",1_000_001,1_000_000) } }
+    @Test fun officialByteAndTimeBoundaries() { SoundProfile.validate("tone.opus",262_144,10_000_000) }
+    @Test fun oneExtraByteRejected() { issue(AudioIssue.TOO_LARGE) { SoundProfile.validate("tone.opus",262_145,1_000_000) } }
     @Test fun oneExtraMicrosecondRejected() { issue(AudioIssue.DURATION) { SoundProfile.validate("tone.m4a",100,10_000_001) } }
     @Test fun namesRejectTraversalAndEncoding() { listOf("../tone.opus","a..opus","%2f.opus","a/b.opus","x\\a.opus","x.mp3","a".repeat(124)+".opus").forEach { assertFalse(it,SoundProfile.safeName(it)) } }
     @Test fun namesAllowExactBoundary() { assertTrue(SoundProfile.safeName("a".repeat(123)+".opus")) }

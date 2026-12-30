@@ -63,7 +63,7 @@ tasks.register("verifyReleasePocIsolation") {
             ".poc.stickers", ".permission.POC_WRITE", "lab_",
             "WhatsAppLabActivity", "PocStickerProvider",
             "com/dmc/stickersfaciles/feature/editor/experimental/",
-            "com/google/ai/edge/litert/", "seg_open", "StickerSegmentation",
+            "seg_open", "BackgroundExperimentViewModel",
             "com/dmc/stickersfaciles/feature/editor/animation/lab/",
             "AnimationLabViewModel", "animlab_",
             "com/dmc/stickersfaciles/feature/editor/audio/lab/",
@@ -86,25 +86,41 @@ tasks.register("verifyReleasePocIsolation") {
             check(!manifest.contains("QUERY_ALL_PACKAGES"))
             check(manifest.contains("android.permission.RECORD_AUDIO")) { "Production recording permission missing" }
             ZipFile(apk).use { zip ->
-                check(zip.entries().asSequence().none {
-                    it.name.endsWith(".tflite") || it.name.endsWith(".onnx") ||
-                        it.name.contains("litert", true) || it.name.contains("tensorflowlite", true) ||
-                        it.name.startsWith("assets/segmentation/") || it.name.startsWith("assets/animation_poc/") ||
-                        it.name.startsWith("assets/audio_poc/")
-                }) { "Segmentation model/runtime leaked into release" }
+                val models = zip.entries().asSequence().filter { it.name.endsWith(".tflite") || it.name.endsWith(".onnx") }.toList()
+                check(models.map { it.name } == listOf("assets/segmentation/u2netp.tflite")) { "Unexpected production model" }
+                val model = models.single()
+                check(model.size == 4_575_464L)
+                val modelHash = MessageDigest.getInstance("SHA-256").digest(zip.getInputStream(model).use { it.readBytes() })
+                    .joinToString("") { "%02x".format(it) }
+                check(modelHash == "558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58")
+                val approvedAssets = setOf("u2netp.tflite", "model.properties", "LICENSE-U2NETP.txt", "NOTICE.txt")
+                check(zip.entries().asSequence().filter { it.name.startsWith("assets/segmentation/") && !it.isDirectory }
+                    .all { it.name.removePrefix("assets/segmentation/") in approvedAssets })
+                check(zip.getEntry("assets/segmentation/LICENSE-U2NETP.txt") != null && zip.getEntry("assets/segmentation/NOTICE.txt") != null)
+                val native = mapOf(
+                    "lib/arm64-v8a/libLiteRt.so" to 5_104_832L,
+                    "lib/x86_64/libLiteRt.so" to 6_918_696L,
+                    "lib/arm64-v8a/libLiteRtOpenClAccelerator.so" to 2_675_520L,
+                    "lib/x86_64/libLiteRtOpenClAccelerator.so" to 3_308_656L)
+                val runtime = zip.entries().asSequence().filter { it.name.startsWith("lib/") && (it.name.contains("litert",true) || it.name.contains("tensorflowlite",true)) }.toList()
+                check(runtime.map { it.name }.toSet() == native.keys && runtime.all { it.size == native[it.name] }) { "Unexpected production runtime/ABI" }
+                check(zip.entries().asSequence().none { it.name.startsWith("assets/animation_poc/") || it.name.startsWith("assets/audio_poc/") || it.name.contains("corpus",true) }) { "Experimental fixture leaked into release" }
+                var opusFinalizerPresent = false
                 zip.entries().asSequence().filter {
                     it.name == "AndroidManifest.xml" || it.name == "resources.arsc" || it.name.matches(Regex("classes[0-9]*\\.dex"))
                 }.forEach { entry ->
                     val bytes = zip.getInputStream(entry).use { it.readBytes() }
                     val text = String(bytes, Charsets.ISO_8859_1)
                     val utf16 = String(bytes, Charsets.UTF_16LE)
+                    if (entry.name.endsWith(".dex") && text.contains("finishNativeOpus")) opusFinalizerPresent = true
                     forbidden.forEach { token ->
                         check(!text.contains(token) && !utf16.contains(token)) { "Experimental content in release: ${entry.name}: $token" }
                     }
                 }
+                check(opusFinalizerPresent) { "Production Opus finalizer missing from release APK" }
             }
         }
-        logger.lifecycle("Release POC isolation verified; production provider contract and permissions verified.")
+        logger.lifecycle("Release POC isolation verified; production provider, Opus finalizer and permissions verified.")
     }
 }
 
@@ -176,6 +192,61 @@ registerAnimationReport("reportAnimatedEditorVerification", "5B", "tools/animati
 registerAnimationReport("reportAudioVerification", "6A", "tools/audio/phase-6a-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportSoundEditorVerification", "6B", "tools/audio/phase-6b-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportSoundExportVerification", "6C.1", "tools/audio/phase-6c1-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportBackgroundRemovalVerification", "6C.2", "tools/segmentation/phase-6c2-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportExportAuditVerification", "6C.3", "tools/animation/phase-6c3-verification.txt", "assets/audio_poc/")
+
+tasks.register<JavaExec>("evaluateExportWebp") {
+    notCompatibleWithConfigurationCache("Explicit bounded export RIFF/libwebp evaluation.")
+    dependsOn("compileDebugJavaWithJavac")
+    workingDir(rootProject.projectDir)
+    classpath=files(tasks.named<JavaCompile>("compileDebugJavaWithJavac").flatMap { it.destinationDirectory })
+    mainClass.set(rootProject.file("tools/animation/RunExportEvaluation.java").absolutePath)
+    val captured=ByteArrayOutputStream()
+    standardOutput=captured;errorOutput=captured;isIgnoreExitValue=true
+    doLast {
+        val message=captured.toString(Charsets.UTF_8)
+        logger.lifecycle(message.takeLast(12000))
+        check(executionResult.get().exitValue==0) { message.takeLast(12000) }
+    }
+}
+
+tasks.register("reportProductionSegmentationArtifacts") {
+    notCompatibleWithConfigurationCache("Explicit production model artifact evidence.")
+    mustRunAfter("assembleDebug", "verifyReleasePocIsolation")
+    doLast {
+        val lines = mutableListOf(
+            "phase=6C.2", "runtime=com.google.ai.edge.litert:litert:2.1.0; bundled CPU; 2 threads",
+            "android.inference=NOT_EXECUTED", "android.quality=NOT_MEASURED", "android.ram=NOT_MEASURED",
+            "animated.status=EXPERIMENTAL; per-source-frame inference; quality pending",
+            "segmentation.budget=120 selected source frames; 16 MiB mask resources",
+            "baseline.phase=6C.1; baseline.debug.bytes=64695750; baseline.release.bytes=6198482"
+        )
+        for (variant in listOf("debug", "release")) {
+            val apks = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variant").listFiles().orEmpty().filter { it.extension == "apk" }
+            check(apks.size == 1)
+            val apk = apks.single()
+            val baseline = if (variant == "debug") 64695750L else 6198482L
+            lines += "APK $variant bytes=" + apk.length() + " deltaFrom6C1=" + (apk.length() - baseline)
+            ZipFile(apk).use { zip ->
+                val model = requireNotNull(zip.getEntry("assets/segmentation/u2netp.tflite"))
+                val hash = zip.getInputStream(model).use { input ->
+                    MessageDigest.getInstance("SHA-256").digest(input.readBytes()).joinToString("") { "%02x".format(it) }
+                }
+                check(model.size == 4575464L && hash == "558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58")
+                lines += "MODEL $variant bytes=" + model.size + " compressedBytes=" + model.compressedSize + " sha256=" + hash
+                var nativeBytes = 0L
+                zip.entries().asSequence().filter { it.name.startsWith("lib/") && it.name.contains("LiteRt", true) && it.name.endsWith(".so") }.sortedBy { it.name }.forEach {
+                    nativeBytes += it.size
+                    lines += "NATIVE $variant " + it.name + " bytes=" + it.size + " compressedBytes=" + it.compressedSize
+                }
+                lines += "NATIVE_TOTAL $variant bytes=" + nativeBytes + "; OpenCL packaged but not used"
+            }
+        }
+        val report = lines.joinToString("\n", postfix="\n")
+        rootProject.file("tools/segmentation/phase-6c2-artifacts.txt").writeText(report)
+        logger.lifecycle(report)
+    }
+}
 
 // Host-only technical POC-04: no binaries, fixtures or extra dependencies enter Android variants.
 tasks.register<JavaExec>("evaluateStickerAudio") {
@@ -192,6 +263,16 @@ tasks.register<JavaExec>("evaluateStickerAudio") {
         logger.lifecycle(message.takeLast(12000))
         check(executionResult.get().exitValue == 0) { message.takeLast(12000) }
     }
+}
+
+// Explicit, offline, host-only regression for native Ogg EOS finalization; never runs on a device.
+tasks.register<JavaExec>("evaluateOpusFinalization") {
+    notCompatibleWithConfigurationCache("Explicit bounded host Ogg finalization evaluation.")
+    dependsOn("compileDebugKotlin")
+    workingDir(rootProject.projectDir)
+    classpath = files(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) +
+        configurations.getByName("debugRuntimeClasspath").filter { it.extension == "jar" }
+    mainClass.set(rootProject.file("tools/audio/RunOpusFinalizationEvaluation.java").absolutePath)
 }
 
 // Explicit report: never resolves or executes the desktop ONNX evaluation.
@@ -339,17 +420,18 @@ abstract class DebugSegmentationAssets : DefaultTask() {
         check(result.exitValue == 0) { captured.toString(Charsets.UTF_8).takeLast(12000) }
     }
 }
-val prepareDebugSegmentationAssets = tasks.register<DebugSegmentationAssets>("prepareDebugSegmentationAssets") {
+val prepareSegmentationAssets = tasks.register<DebugSegmentationAssets>("prepareSegmentationAssets") {
     preparer.set(rootProject.layout.projectDirectory.file("tools/segmentation/PrepareDebugModel.java"))
     projectRoot.set(rootProject.layout.projectDirectory)
-    outputDirectory.set(layout.buildDirectory.dir("generated/debugSegmentationAssets"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/segmentationAssets"))
 }
-androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
-    variant.sources.assets?.addGeneratedSourceDirectory(prepareDebugSegmentationAssets) { it.outputDirectory }
+tasks.register("prepareDebugSegmentationAssets") { dependsOn(prepareSegmentationAssets) } // Historical entry point.
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareSegmentationAssets) { it.outputDirectory }
 }
 
 dependencies {
-    debugImplementation("com.google.ai.edge.litert:litert:2.1.0")
+    implementation("com.google.ai.edge.litert:litert:2.1.0")
     implementation(libs.gifdecoder)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.room.runtime)

@@ -172,7 +172,8 @@ class SoundEditorIntegrationTest {
         val snapshot=ExportSnapshot(sid,id,1,icon,AudioEngine.hash(File(stage,icon)),1,1,"PREPARED","Fixture","Editor",integrity="VALID")
         repo.files.move(stage,sid)
         db.exportDao().insert(pack);db.exportDao().insert(snapshot);db.exportDao().insert(rows)
-        try { repo.publish(id);fail("malformed resources") } catch(e:ExportFailure) { assertEquals(ExportIssue.INTEGRITY,e.issue) }
+        assertTrue(repo.validate(requireNotNull(repo.bundle(id))).any { it.first==0 && it.second==ExportIssue.SOUND_FORMAT })
+        try { repo.publish(id);fail("malformed resources") } catch(e:ExportFailure) { assertEquals(ExportIssue.ICON,e.issue) }
         assertNull(repo.bundle(id)!!.pack.publishedSnapshot)
         val provider=ProductionStickerProvider(db,repo.files)
         provider.attachInfo(context,ProviderInfo().apply { authority=ExportProfile.AUTHORITY;exported=true })

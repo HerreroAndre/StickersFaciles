@@ -49,6 +49,21 @@ class AudioEngineTest {
             Unit
         } finally { workspace.directory.deleteRecursively() }
     }
+    @Test fun nativeOpusFractionalEndingsKeepPcmDurationAndOriginal()=runBlocking {
+        assumeTrue(AudioEncoder().available(SoundEncoding.OPUS))
+        val workspace=workspace()
+        try {
+            val source=fixture(workspace.directory);val original=AudioEngine.hash(source)
+            for(end in listOf(17_000L,1_927_229L,1_999_999L)) {
+                val result=AudioEngine().process(source,0,AudioSelection(0,end),AudioTarget.WHATSAPP,workspace,SoundEncoding.OPUS)
+                val expected=PcmAudio.sampleAt(end,AudioCapabilities.RATE)*1_000_000/AudioCapabilities.RATE
+                assertEquals(expected,result.durationUs)
+                assertEquals(expected,SoundContainer.opus(result.file).durationUs)
+                AudioEngine().validate(result.file,SoundEncoding.OPUS,AudioTarget.WHATSAPP,expected)
+                assertEquals(original,AudioEngine.hash(source))
+            }
+        } finally { workspace.directory.deleteRecursively() }
+    }
     @Test fun realAacEncodeDecodeAndEditListEvaluation()= runBlocking {
         assumeTrue(AudioEncoder().available(SoundEncoding.AAC))
         val workspace=workspace()
@@ -65,12 +80,18 @@ class AudioEngineTest {
             assertTrue("AAC must actually decode",decoded>0)
             val structure=runCatching { SoundContainer.m4a(encoded) }
             if(structure.isSuccess) {
+                val reader=android.media.MediaMetadataRetriever()
+                val metadataMs=try {
+                    reader.setDataSource(encoded.absolutePath)
+                    reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally { reader.release() }
+                assertTrue(SoundProfile.aacMetadataDurationMs(metadataMs)>0)
                 AudioEngine().validate(encoded,SoundEncoding.AAC,AudioTarget.WHATSAPP,2_000_000)
             } else {
                 // A native M4A can decode yet be ineligible for WhatsApp because of edit lists.
                 assertEquals("Edit lists are incompatible",structure.exceptionOrNull()?.message)
                 try { AudioEngine().validate(encoded,SoundEncoding.AAC,AudioTarget.WHATSAPP);fail("edit list") }
-                catch(e:IllegalArgumentException) { assertEquals("Edit lists are incompatible",e.message) }
+                catch(e:AudioFailure) { assertEquals(AudioIssue.FORMAT,e.issue);assertEquals("Edit lists are incompatible",e.cause?.message) }
             }
             Unit
         } finally { workspace.directory.deleteRecursively() }

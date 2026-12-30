@@ -1,0 +1,14 @@
+phase=6C.2
+date=2026-12-14
+command=:app:evaluateSegmentationModel --offline --console=plain
+runtime=onnxruntime-java-1.23.2 CPU HOST_ONLY
+model=existing u2netp.onnx reference; not the bundled TFLite artifact
+status=FAILED_BEFORE_SESSION_CREATION
+error=java.lang.UnsatisfiedLinkError; onnxruntime.dll initialization failure
+location=RunOnnxEvaluation.java:33
+inference.executed=false
+tensor.outputs=NONE
+quality.metrics=NOT_MEASURED
+android.litert.inference=NOT_EXECUTED
+system.dependencies.modified=false
+previous.evidence=RETAINED

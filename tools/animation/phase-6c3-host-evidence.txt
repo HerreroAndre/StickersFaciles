@@ -1,0 +1,11 @@
+phase=6C.3
+date=2026-12-15
+fixtures=synthetic own graphics; no personal media
+libwebp=1.6.0; archive SHA256 verified; existing tools; no download
+writer=actual main AnimatedWebp.Writer
+android.encoding_decoding=NOT_EXECUTED
+whatsapp.acceptance=NOT_TESTED
+member=1 bytes=290 sha256=600c15d9770295593b7ab27c7153cb434478b5693f9428ede3e82359e9e1d5f4 canvas=512x512 frames=3 durationsMs=8,120,272 loops=0 alpha=independently_decoded; webpinfo=PASS
+member=2 bytes=2486 sha256=a81e20e2bff45514298d03eed5c2d7da626120f89713a28599dc45589cd1d443 canvas=512x512 frames=3 durationsMs=8,120,272 loops=0 alpha=independently_decoded; webpinfo=PASS
+member=3 bytes=290 sha256=2cde58efcbd74382547e0ee8027f6764255bc10f4ad19c4bfb122002dfa7d70e canvas=512x512 frames=3 durationsMs=8,120,272 loops=0 alpha=independently_decoded; webpinfo=PASS
+host.synthetic.icon=PNG 96x96; Android icon converter NOT_EXECUTED

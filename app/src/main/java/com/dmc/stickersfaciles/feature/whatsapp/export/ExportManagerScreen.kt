@@ -169,7 +169,7 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
     val diff=state.differences[b.pack.id]
     val local=library.packs.firstOrNull { it.id==b.pack.sourcePackId }
     val selectedItems=entries.map { value -> editItem(value,emoji(value)) }
-    val valid=entries.size in 3..30 && ExportProfile.text(name) && ExportProfile.text(publisher) &&
+    val valid=entries.size in ExportProfile.MIN_MEMBERS..30 && ExportProfile.text(name) && ExportProfile.text(publisher) &&
         selectedItems.all { item -> ExportProfile.emojis(ExportProfile.parseEmojis(item.emojis)) && (item.libraryId == null || library.stickers.any { it.id == item.libraryId && ExportProfile.member(b.pack.kind,it) }) }
     BackHandler(editing) { if(!state.busy) editing=false }
     LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -188,7 +188,8 @@ private fun ExportDetail(padding: PaddingValues,b: ExportBundle,library: Library
                 Text(stringResource(R.string.manage_proposal,ExportManagement.nextVersion(b.history.map { it.snapshot.version })))
                 Text(stringResource(R.string.manage_edit_count,entries.size))
                 if(entries.size>30) Text(stringResource(R.string.manage_overflow),color=MaterialTheme.colorScheme.error)
-                if(entries.size<3) Text(stringResource(R.string.export_insufficient))
+                if(entries.size<ExportProfile.MIN_MEMBERS) Text(stringResource(R.string.export_insufficient))
+                if(entries.size in 1..2) Text(stringResource(R.string.export_small_pack_notice))
                 if(skipped>0) Text(stringResource(R.string.manage_duplicates_skipped,skipped))
                 OutlinedTextField(name,{name=it},enabled=!state.busy,label={Text(stringResource(R.string.export_name))})
                 OutlinedTextField(publisher,{publisher=it},enabled=!state.busy,label={Text(stringResource(R.string.export_publisher))})
@@ -344,7 +345,7 @@ private fun ExternalObservations(b:ExportBundle,vm:ExportViewModel?,busy:Boolean
         if (b.current?.stickers?.any { it.sound != null } ?: b.hasSound) SoundClientNotice(vm, client)
         if(ExportManagement.stale(o?.observed,System.currentTimeMillis())) Text(stringResource(R.string.manage_old_observation))
         TextButton(enabled=!busy,onClick={vm?.refresh(b.pack.id,client)}) { Text(stringResource(R.string.export_query)) }
-        TextButton(enabled=!busy && SoundExportAvailability.canPublish(b.current?.stickers?.any { it.sound!=null } ?: b.hasSound) && b.pack.publishedSnapshot!=null && b.pack.retiredAt==null && vm?.available(client)==true,onClick={requested=client.name}) { Text(stringResource(R.string.manage_retry)) }
+        TextButton(enabled=!busy && SoundExportAvailability.canPublish(b.current?.stickers?.any { it.sound!=null } ?: b.hasSound) && b.pack.publishedSnapshot!=null && b.pack.retiredAt==null && vm?.available(client)==true,onClick={ExportDiagnostics.record(ExportDiagnostic(ExportStage.ADD_CONFIRMATION,animated=b.animated,sound=b.hasSound,selected=b.stickers.size,client=client));requested=client.name}) { Text(stringResource(R.string.manage_retry)) }
         if(vm?.available(client)!=true) Text(stringResource(R.string.export_unavailable))
     }
     if(requested!=null) AlertDialog(onDismissRequest={requested=null},title={Text(stringResource(R.string.manage_retry))},

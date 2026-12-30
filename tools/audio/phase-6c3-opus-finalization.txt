@@ -1,0 +1,9 @@
+phase=6C.3 date=2026-12-30T02:11:51.207422600Z
+scope=HOST_REAL_OPUS_PAYLOAD_WITH_SYNTHETIC_MISSING_EOS; Android/WhatsApp NOT_EXECUTED
+opusinfo.exe exit=0
+opusinfo.exe exit=0
+opusdec.exe exit=0
+opusdec.exe exit=0
+INDEPENDENT_PCM_IDENTICAL samples=48000 channels=1 rate=48000
+payloads_unchanged=true durationUs=1000000 packets=51
+RESULT=HOST_FINALIZATION_INSPECT_DECODE_PASSED

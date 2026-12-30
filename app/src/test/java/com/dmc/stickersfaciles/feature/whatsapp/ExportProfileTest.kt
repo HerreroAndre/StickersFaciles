@@ -7,7 +7,7 @@ import org.junit.Test
 class ExportProfileTest {
     private val valid = ResourceFacts("image/webp", 512, 512, 102400, false, true)
     @Test fun countBoundariesAreIndependentOfLibrary() {
-        for (n in listOf(0,1,2,3,30,31)) assertEquals(n !in 3..30, ExportIssue.COUNT in ExportProfile.metadata("sf_abc", "Nombre", "Editor", n))
+        for (n in listOf(0,1,2,3,30,31)) assertEquals(n !in 1..30, ExportIssue.COUNT in ExportProfile.metadata("sf_abc", "Nombre", "Editor", n))
     }
     @Test fun splittingPreservesEveryElementAndOrder() {
         for (n in listOf(3,30,31,32,33,60,61,62,1000,10001)) {
@@ -21,8 +21,9 @@ class ExportProfileTest {
         assertEquals(listOf(29,3), ExportProfile.split((0 until 32).toList()).map { it.size })
         assertEquals(listOf(30,28,3), ExportProfile.split((0 until 61).toList()).map { it.size })
     }
-    @Test fun insufficientCannotBePadded() {
-        for (n in 0..2) assertThrows(IllegalArgumentException::class.java) { ExportProfile.split((0 until n).toList()) }
+    @Test fun emptyCannotBePaddedAndSmallPacksKeepExactMembers() {
+        assertThrows(IllegalArgumentException::class.java) { ExportProfile.split(emptyList<Int>()) }
+        for (n in 1..2) assertEquals(listOf((0 until n).toList()),ExportProfile.split((0 until n).toList()))
     }
     @Test fun byteBoundariesAndIconProfile() {
         assertEquals(Compatibility.VALID, ExportProfile.assess(valid).compatibility)

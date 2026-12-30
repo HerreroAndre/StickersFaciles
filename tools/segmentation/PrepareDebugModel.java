@@ -76,10 +76,12 @@ public class PrepareDebugModel {
         require(bytes.length==SIZE && hash(bytes).equals(SHA),"Model integrity mismatch");
         require(bytes[4]==84 && bytes[5]==70 && bytes[6]==76 && bytes[7]==51,"Missing TFL3");
         String manifest=new PrepareDebugModel(bytes).inspect();
-        Path target=root.resolve("app/build/generated/debugSegmentationAssets/segmentation");Files.createDirectories(target);
+        Path target=root.resolve("app/build/generated/segmentationAssets/segmentation");Files.createDirectories(target);
         Files.copy(cache,target.resolve("u2netp.tflite"),StandardCopyOption.REPLACE_EXISTING);
         Files.writeString(target.resolve("model.properties"),manifest);
         Path license=target.resolve("LICENSE-U2NETP.txt");
+        Path previousLicense=root.resolve("app/build/generated/debugSegmentationAssets/segmentation/LICENSE-U2NETP.txt");
+        if(!Files.isRegularFile(license) && Files.isRegularFile(previousLicense)) Files.copy(previousLicense,license);
         if(!Files.isRegularFile(license))fetch("https://www.apache.org/licenses/LICENSE-2.0.txt",license,32768);
         String terms=Files.readString(license);require(terms.contains("Apache License")&&terms.contains("Version 2.0"),"Invalid model license");
         Path evidence=root.resolve("tools/segmentation/debug-model-evidence.txt");

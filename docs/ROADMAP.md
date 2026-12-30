@@ -1,6 +1,39 @@
 # Hoja de ruta por fases
 
-## Plan vigente — Autorización exclusiva 6C.1
+## Plan vigente — Autorización exclusiva 6C.3
+
+6C.2 aprobada documentalmente a nivel de implementación; calidad/inferencia/rendimiento físicos pendientes y animado experimental. 6C.3 audita y corrige exportaciones. Al19/12 secuencia automática383JVM/debug/release/aislamiento/Lint0errores133advertencias correcta. Logcat del usuario confirma rechazoConsumer tras publicación y solicitud de sonido; causa física pendiente. No se declara resuelto por compilar ni se avanza a6C.4.
+
+Revisión29/12 dentro de6C.3: intentos1/2 stickers autorizados con aceptación externa pendiente, paso1 por paquete de origen y diagnósticoOpus preciso; tope10 paquetes conservado tras aclaración. TrasEOS23:01, finalizaciónOgg nativo propio implementada y hostPCM idéntico; Android/clientes pendientes. Verificación407JVM/debug/release/aislamiento correcta, instrumentadas solo compiladas, Lint0errores/133advertencias. Rechazo sonoro aún pendiente; ninguna etapa posterior iniciada.
+
+| Etapa | Alcance y estado |
+| --- | --- |
+| 6C.3 | Auditoría/corrección de exportaciones WhatsApp; única autorizada |
+| 6C.4 | Detección, vinculación e importación WhatsApp; no autorizada |
+| 7 | Papelera, ZIP, restauración y almacenamiento; no autorizada |
+| 8A | Auditoría visual e identidad; no autorizada |
+| 8B | Rediseño general UX/UI; no autorizada |
+| 9 | Correcciones, optimización y documentación final; no autorizada |
+
+Testing manual del usuario; verificaciones automatizadas y compilación de instrumentadas por el agente, sin ejecutarlas. Conservar inventario pendiente y evidencia anterior. No iniciar6C.4. Los planes siguientes son históricos y no sustituyen esta autorización.
+
+## Plan histórico — Autorización exclusiva 6C.2
+
+6C.1 revisada y aprobada documentalmente. 6C.2 implementa motor de fondo estático en producción y recorrido animado EXPERIMENTAL por fotograma, historial y borradoresv5; inferencia/calidad/rendimiento físicos pendientes. No se declara finalizada la calidad animada. Informe PHASE_6C2_VALIDATION.md. No avanzar a6C.3.
+
+| Etapa | Estado vigente |
+| --- | --- |
+| 6C.1 | Exportación sonora habilitada; aprobación documental; compatibilidad física pendiente |
+| 6C.2 | Única etapa autorizada; integración disponible para testing manual, animación experimental |
+| 6C.3 | Vinculación/detección/importación; no autorizada |
+| 7 | Papelera/ZIP/restauración/almacenamiento; no autorizada |
+| 8A | Identidad gráfica; no autorizada |
+| 8B | Rediseño UX/UI; no autorizada |
+| 9 | Correcciones/optimización/documentación; no autorizada |
+
+Testing manual a cargo del usuario durante todas las etapas. Inventario PHASE_6C_TEST_PLAN.md conservado y ampliado sin ejecutar. SAF/WorkManager/contratoWhatsApp/Roomv6 intactos. Los planes siguientes son históricos y quedan subordinados a este estado.
+
+## Plan histórico — Autorización exclusiva 6C.1
 
 6C.1 implementada y habilitada; cierre automatizado correcto: 306 JVM, debug/release/aislamiento, instrumentadas solo compiladas y Lint0 errores/138 advertencias. Compatibilidad física pendiente del usuario. Informe PHASE_6C1_VALIDATION.md. Detenido en6C.1.
 

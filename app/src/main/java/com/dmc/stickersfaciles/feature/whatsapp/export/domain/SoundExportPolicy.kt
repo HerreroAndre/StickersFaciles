@@ -23,13 +23,15 @@ object SoundClientCompatibility {
 }
 
 object SoundExportPolicy {
+    // Frozen historical bytes remain addressable; only new validation/publication uses the current official ceiling.
+    const val HISTORICAL_MAX_BYTES = 1_000_000L
     fun members(stickers: List<Sticker>, mode: SoundExportMode) =
         if (mode == SoundExportMode.INCLUDE) stickers else stickers.map { it.copy(audio = null, audioOffsetMs = 0) }
 
-    fun metadata(name: String, mime: String, bytes: Long, durationUs: Long, hash: String): Boolean =
+    fun metadata(name: String, mime: String, bytes: Long, durationUs: Long, hash: String, historical: Boolean = false): Boolean =
         ExportProfile.filename(name) && SoundProfile.safeName(name) &&
             ((name.endsWith(".opus") && mime == "audio/ogg") || (name.endsWith(".m4a") && mime == "audio/mp4")) &&
-            bytes in 1..AudioCapabilities.WHATSAPP_MAX_BYTES && durationUs in 1..AudioCapabilities.WHATSAPP_MAX_US &&
+            bytes in 1..(if(historical) HISTORICAL_MAX_BYTES else AudioCapabilities.WHATSAPP_MAX_BYTES) && durationUs in 1..AudioCapabilities.WHATSAPP_MAX_US &&
             hash.matches(Regex("[a-f0-9]{64}"))
 
     fun issue(failure: AudioFailure): ExportIssue = when (failure.issue) {
@@ -41,12 +43,13 @@ object SoundExportPolicy {
     }
 
     /** Each attempt must return only after structure, actual format, size and full decode validation. */
-    suspend fun <T> encode(attempt: suspend (SoundEncoding) -> T): T {
+    suspend fun <T> encode(onFailure:(SoundEncoding,AudioIssue)->Unit = { _,_-> },attempt: suspend (SoundEncoding) -> T): T {
         val failures = mutableListOf<AudioFailure>()
         for (encoding in listOf(SoundEncoding.OPUS, SoundEncoding.AAC)) {
             try { return attempt(encoding) }
             catch (e: CancellationException) { throw e }
             catch (e: AudioFailure) {
+                onFailure(encoding,e.issue)
                 if (e.issue == AudioIssue.RESOURCES || e.issue == AudioIssue.ACCESS) throw ExportFailure(issue(e))
                 failures += e
             }

@@ -46,9 +46,11 @@ class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = {
         return try { renderFrame(source, project, preview) } finally { source.recycle() }
     }
     /** Same layers, geometry and alpha border for static images and animation frames. Consumes source. */
-    suspend fun renderFrame(source: Bitmap, project: EditorProject, preview: Boolean): Bitmap {
+    suspend fun renderFrame(source: Bitmap, project: EditorProject, preview: Boolean, temporalMask: EditMaskRef? = null): Bitmap {
         project.validate()
         val r = project.recipe
+        require(r.temporalMask == null || temporalMask != null)
+        val activeMask = temporalMask ?: r.mask
         val scale = if (preview) min(1f, 768f / max(r.width, r.height)) else 1f
         val ow = max(1, (r.width * scale).roundToInt()); val oh = max(1, (r.height * scale).roundToInt())
         val context = currentCoroutineContext(); context.ensureActive()
@@ -58,12 +60,12 @@ class EditorRenderer(private val readMask: (String, EditMaskRef) -> SoftMask = {
             merged = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             val base = Canvas(merged)
             base.drawBitmap(source, 0f, 0f, null)
-            if (r.mask != null || r.strokes.isNotEmpty()) {
+            if (activeMask != null || r.strokes.isNotEmpty()) {
                 val mask = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ALPHA_8)
                 try {
                     val canvas = Canvas(mask)
-                    if (r.mask == null) canvas.drawColor(Color.WHITE) else {
-                        val stored = readMask(project.id, r.mask)
+                    if (activeMask == null) canvas.drawColor(Color.WHITE) else {
+                        val stored = readMask(project.id, activeMask)
                         val alpha = stored.pixels()
                         val pixels = IntArray(alpha.size) { ((alpha[it].toInt() and 255) shl 24) or 0xffffff }
                         val small = Bitmap.createBitmap(pixels, stored.width, stored.height, Bitmap.Config.ARGB_8888)

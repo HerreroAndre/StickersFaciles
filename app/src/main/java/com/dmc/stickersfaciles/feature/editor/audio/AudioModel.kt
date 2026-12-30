@@ -6,7 +6,7 @@ object AudioCapabilities {
     const val LOCAL_MAX_US = 30_000_000L
     const val LOCAL_MAX_BYTES = 8L * 1024 * 1024 // 30s mono PCM16/48k is 2.88MB.
     const val WHATSAPP_MAX_US = 10_000_000L
-    const val WHATSAPP_MAX_BYTES = 1_000_000L
+    const val WHATSAPP_MAX_BYTES = 256L * 1024 // Official Android README and validator, rechecked 2026-12-15.
     const val RECOMMENDED_BYTES = 100_000L
     const val RATE = 48_000
     const val MIN_INPUT_RATE = 8_000
@@ -43,6 +43,12 @@ data class AudioPlan(val fromUs: Long, val toUs: Long, val leadUs: Long, val tai
 data class AudioProgress(val completedUs: Long, val totalUs: Long)
 data class AudioResult(val file: java.io.File, val durationUs: Long, val hash: String, val waveform: List<Float>, val encoding: SoundEncoding?)
 object SoundProfile {
+    /** Mirrors the official AAC metadata-reader requirement, independent of successful sample decoding. */
+    fun aacMetadataDurationMs(value:Long?):Long {
+        if(value==null || value<=0) throw AudioFailure(AudioIssue.CORRUPT)
+        if(value>AudioCapabilities.WHATSAPP_MAX_US/1000) throw AudioFailure(AudioIssue.DURATION)
+        return value
+    }
     fun safeName(name: String) = name.length in 1..128 && name.matches(Regex("[A-Za-z0-9_-]+\\.(opus|m4a)"))
     fun validate(name: String, bytes: Long, durationUs: Long) {
         require(safeName(name))

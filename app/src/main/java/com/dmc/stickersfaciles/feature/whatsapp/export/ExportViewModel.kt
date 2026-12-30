@@ -41,53 +41,63 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
                 saved["export.prepared"] = ids
                 mutable.update { it.copy(prepared = ids) }
             } catch (e: CancellationException) { mutable.update { it.copy(cancelled = true) }; throw e }
-            catch (e: ExportFailure) { mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
+            catch (e: ExportFailure) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,member=e.position,issue=e.issue));mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
             catch (_: Exception) { mutable.update { it.copy(issue = ExportIssue.STORAGE) } }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }
-    fun cancel() { work?.cancel() }
+    fun cancel() { ExportDiagnostics.record(ExportDiagnostic(ExportStage.CANCEL));work?.cancel() }
     fun clear() { if (!state.value.busy) { saved.remove<List<String>>("export.prepared"); mutable.update { it.copy(prepared = emptyList(), issue = null, cancelled = false, progress = ExportProgress()) } } }
     fun clientVersion(client: ExportClient) = clients.version(client)
     fun soundClientStatus(client: ExportClient) = SoundClientCompatibility.status(clientVersion(client))
     fun available(client: ExportClient) = try { clients.available(client) } catch (_: Exception) { false }
     fun send(id: String, client: ExportClient, snapshotId: String? = null) {
+        ExportDiagnostics.record(ExportDiagnostic(ExportStage.ADD_REQUEST,client=client))
         if (state.value.busy) return
-        if (saved.get<String>("export.pending.pack") != null) { mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
+        if (saved.get<String>("export.pending.pack") != null) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,issue=ExportIssue.CONFLICT));mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
         work = viewModelScope.launch {
-            mutable.update { it.copy(busy = true, issue = null) }
+            mutable.update { it.copy(busy = true, issue = null, failedPosition = null, progress = ExportProgress()) }
             try {
                 val before = repository.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
                 val requested = snapshotId ?: before.pack.publishedSnapshot ?: before.snapshot.id
                 repository.publish(id, requested)
+                ExportDiagnostics.record(ExportDiagnostic(ExportStage.PUBLISHED,client=client))
                 val loaded = repository.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
                 val v = loaded.history.first { it.snapshot.id == requested }
                 val b = ExportBundle(loaded.pack.copy(name = v.snapshot.name, publisher = v.snapshot.publisher), v.snapshot, v.stickers, loaded.observations)
+                ExportDiagnostics.record(ExportDiagnostic(ExportStage.CLIENT_CHECK,client=client))
                 val known = clients.query(b.pack, client)
                 if (known == OwnPackState.UNAVAILABLE) {
                     repository.observe(id, client, known, AttemptResult.LAUNCH_ERROR, true, clients.version(client), b.snapshot.version)
+                    mutable.update { it.copy(issue=ExportIssue.CLIENT_UNAVAILABLE) }
                 } else if (!clients.resolves(b.pack, client)) {
                     repository.observe(id, client, known, AttemptResult.INTENT_UNAVAILABLE, true, clients.version(client), b.snapshot.version)
+                    mutable.update { it.copy(issue=ExportIssue.CLIENT_INTENT) }
                 } else {
                     repository.observe(id, client, OwnPackState.UNKNOWN, AttemptResult.PENDING, true, clients.version(client), b.snapshot.version)
                     saved["export.pending.pack"] = id; saved["export.pending.client"] = client.name
                     saved["export.pending.version"] = b.snapshot.version
+                    ExportDiagnostics.record(ExportDiagnostic(ExportStage.INTENT,animated=b.animated,sound=b.hasSound,selected=b.stickers.size,client=client))
                     launchChannel.send(ExportLaunch(id, client, clients.intent(b.pack, client)))
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: ExportFailure) { mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
+            catch (e: ExportFailure) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,member=e.position,issue=e.issue));mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
             catch (_: Exception) { mutable.update { it.copy(issue = ExportIssue.STORAGE) } }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }
-    fun returned(cancelled: Boolean, rejected: Boolean, launchError: Boolean = false) {
+    fun intentLaunched(client:ExportClient) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.INTENT_LAUNCHED,client=client)) }
+    fun returned(cancelled: Boolean, rejected: Boolean, launchError: Boolean = false, validationError:String?=null, returnCode:Int?=null) {
+        val errorCategory=ExportClientErrorClassifier.classify(validationError)
         val id = saved.get<String>("export.pending.pack") ?: return
         val client = saved.get<String>("export.pending.client")?.let(ExportClient::valueOf) ?: return
         saved.remove<String>("export.pending.pack"); saved.remove<String>("export.pending.client")
         viewModelScope.launch {
             try {
                 val b = repository.bundle(id) ?: return@launch
-                val result = when { launchError -> AttemptResult.LAUNCH_ERROR; rejected -> AttemptResult.REJECTED; cancelled -> AttemptResult.CANCELLED; else -> AttemptResult.RETURNED }
+                val result = ExportResultPolicy.returned(cancelled,rejected,launchError)
+                ExportDiagnostics.record(ExportDiagnostic(ExportStage.RETURN,client=client,result=result,clientError=errorCategory,returnCode=returnCode))
+                if(rejected) mutable.update { it.copy(issue=ExportIssue.CLIENT_REJECTED,failedPosition=null) }
                 repository.observe(id, client, clients.query(b.pack, client), result, clientVersion = clients.version(client))
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.update { it.copy(issue = ExportIssue.STORAGE) } }
@@ -108,12 +118,12 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
         mutable.update { it.copy(prepared = listOf(id)) }
     }
     fun publish(id: String, snapshot: String) {
-        if (saved.get<String>("export.pending.pack") != null) { mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
+        if (saved.get<String>("export.pending.pack") != null) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,issue=ExportIssue.CONFLICT));mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
         action { repository.publish(id, snapshot) }
     }
     fun revalidate(id: String) = action { repository.revalidate(id) }
     fun retire(id: String) {
-        if (saved.get<String>("export.pending.pack") != null) { mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
+        if (saved.get<String>("export.pending.pack") != null) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,issue=ExportIssue.CONFLICT));mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
         action {
             repository.retire(id)
             mutable.update { it.copy(retirementReady = null) }
@@ -138,7 +148,7 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
             mutable.update { it.copy(busy = true, issue = null, progress = ExportProgress()) }
             try { block() }
             catch (e: CancellationException) { mutable.update { it.copy(cancelled = true) }; throw e }
-            catch (e: ExportFailure) { mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
+            catch (e: ExportFailure) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,member=e.position,issue=e.issue));mutable.update { it.copy(issue = e.issue, failedPosition = e.position) } }
             catch (_: Exception) { mutable.update { it.copy(issue = ExportIssue.STORAGE) } }
             finally { mutable.update { it.copy(busy = false) } }
         }
