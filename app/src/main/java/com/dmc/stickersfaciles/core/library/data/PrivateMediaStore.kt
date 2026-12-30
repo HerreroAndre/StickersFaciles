@@ -11,7 +11,11 @@ import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-suspend fun copyAndHash(input: InputStream, output: java.io.OutputStream): String {
+class MediaCopyLimit : java.io.IOException()
+
+suspend fun copyAndHash(input: InputStream, output: java.io.OutputStream, maximumBytes: Long = Long.MAX_VALUE): String {
+    require(maximumBytes >= 0)
+    var copied = 0L
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(64 * 1024)
     while (true) {
@@ -19,6 +23,8 @@ suspend fun copyAndHash(input: InputStream, output: java.io.OutputStream): Strin
         val count = input.read(buffer)
         if (count < 0) break
         if (count == 0) continue
+        if (copied > maximumBytes - count) throw MediaCopyLimit()
+        copied += count
         digest.update(buffer, 0, count)
         output.write(buffer, 0, count)
     }
@@ -55,7 +61,7 @@ class PrivateMediaStore(private val root: File) {
     fun temporary(): File { prepare(); return File.createTempFile("import-", ".part", File(root, "temporary")) }
     suspend fun stage(input: InputStream, target: File): String =
         FileOutputStream(target).use { output ->
-            val hash = copyAndHash(input, output)
+            val hash = copyAndHash(input, output, 256L * 1024 * 1024)
             output.fd.sync()
             hash
         }

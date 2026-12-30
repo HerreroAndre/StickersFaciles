@@ -1,6 +1,23 @@
 # Hoja de ruta por fases
 
-## Plan vigente — Autorización exclusiva 6C.3
+## Plan vigente — Autorización exclusiva 6C.4
+
+Cierre automático de6C.3 comprobado antes de iniciar:415JVM, debug/release/aislamiento correctos, instrumentadas solo compiladas, Lint0errores/133advertencias. Correcciones del usuario conservadas; incidentes físicos de exportación y selector pendientes de evidencia.
+
+6C.4 incorpora reutilización de accesos, MediaStore acotado/opcional, SAF recuperable y recepción compartida con revisión, asociación sonora explícita y Biblioteca/candidatos existentes. El testing manual lo realiza el usuario; no se ejecutan dispositivos ni se promete acceso a recursos privados. Informe PHASE_6C4_VALIDATION.md.
+
+| Etapa | Alcance y autorización |
+| --- | --- |
+| 6C.3 | Cierre automatizado comprobado; pruebas físicas pendientes |
+| 6C.4 | Única autorizada e implementada:448JVM/cierre automático correcto; pruebas físicas pendientes |
+| 7 | Papelera, ZIP, restauración y almacenamiento; no iniciada |
+| 8A | Auditoría visual e identidad; no iniciada |
+| 8B | Rediseño general UX/UI; no iniciado |
+| 9 | Correcciones, optimización y documentación final; no iniciada |
+
+Conservar todos los recorridos de PHASE_6C_TEST_PLAN.md. Detenerse al finalizar6C.4. Los planes siguientes son históricos.
+
+## Plan histórico — Autorización exclusiva 6C.3
 
 6C.2 aprobada documentalmente a nivel de implementación; calidad/inferencia/rendimiento físicos pendientes y animado experimental. 6C.3 audita y corrige exportaciones. Al19/12 secuencia automática383JVM/debug/release/aislamiento/Lint0errores133advertencias correcta. Logcat del usuario confirma rechazoConsumer tras publicación y solicitud de sonido; causa física pendiente. No se declara resuelto por compilar ni se avanza a6C.4.
 

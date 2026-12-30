@@ -34,24 +34,27 @@ enum class LinkStage {
     IDLE, LOCATING, CHECKING, NEEDS_AUTHORIZATION, SELECTOR_OPEN, RESULT_RECEIVED,
     URI_RECEIVED, FLAGS_RECEIVED, URI_VALIDATED, ROOT_READ, FOLDER_VALIDATED,
     ENUMERATING, TEMPORARY, PERSISTED, SOURCE_SAVED, SCAN_QUEUED, SCAN_STARTED,
-    CANCELLED, ERROR
+    CANCELLED, ERROR, SCAN_BATCH, IMPORT_COMPLETED, ACCESS_REVOKED
 }
 enum class LinkIssue { CLIENT_MISSING, FOLDER_NOT_FOUND, INVALID_RESULT, DENIED, REVOKED, UNAVAILABLE, PICKER_UNAVAILABLE }
 class SourceAccessFailure(val issue: LinkIssue) : java.io.IOException()
-data class LinkLocation(val reusable: String? = null, val suggestions: List<String> = emptyList())
+data class LinkLocation(val reusable: String? = null, val suggestions: List<String> = emptyList(), val indexed: IndexedResult = IndexedResult.NOT_CHECKED)
 data class ClientLinkState(
     val stage: LinkStage = LinkStage.IDLE,
     val issue: LinkIssue? = null,
     val suggestions: List<String> = emptyList(),
-    val suggestionIndex: Int = 0
+    val suggestionIndex: Int = 0,
+    val indexed: IndexedResult = IndexedResult.NOT_CHECKED
 ) {
     val initialUri: String? get() = suggestions.getOrNull(suggestionIndex)
 }
 enum class ScanState { IDLE, QUEUED, RUNNING, INTERRUPTED, FAILED }
 
 interface SourceLinkAccess {
+    suspend fun installed(client: SourceClient): Boolean? = null
     suspend fun suggestions(client: SourceClient): List<String> = emptyList()
     suspend fun locate(client: SourceClient, previous: Source?, report: (LinkStage) -> Unit): LinkLocation
     suspend fun selected(client: SourceClient, uri: String, report: (LinkStage) -> Unit): String
     fun diagnostic(client: SourceClient, stage: LinkStage, flags: Int? = null) {}
+    fun failure(client: SourceClient, issue: LinkIssue) {}
 }

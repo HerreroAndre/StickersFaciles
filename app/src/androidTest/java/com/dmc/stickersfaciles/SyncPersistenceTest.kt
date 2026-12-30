@@ -212,6 +212,47 @@ class SyncPersistenceTest {
         assertEquals(setOf(scanName("source")), jobs.scans)
     }
 
+    @Test fun indexedSourcesUseSameCandidatesAndRetainIdentityOnRelink() = runBlocking {
+        val uri = IndexedSources.uri(SourceClient.CONSUMER)
+        repo.link(SourceClient.CONSUMER, uri, 1)
+        val initial = db.syncDao().sources().single()
+        assertEquals(uri, initial.uri)
+        assertEquals(BatchResult.MORE, scanner.batch(initial.id, false, true))
+        val candidates = db.syncDao().candidates()
+        repo.link(SourceClient.CONSUMER, uri, 1)
+        assertEquals(initial.id, db.syncDao().sources().single().id)
+        assertEquals(candidates, db.syncDao().candidates())
+    }
+    @Test fun indexedDescriptorCannotBeLinkedToAnotherClient() = runBlocking {
+        source()
+        try { repo.link(SourceClient.BUSINESS, IndexedSources.uri(SourceClient.CONSUMER), 1); fail() }
+        catch (_: IllegalArgumentException) {}
+        assertEquals("source", db.syncDao().sources().single().id)
+    }
+    @Test fun failedIndexedReplacementPreservesAuthorizedTreeAndCheckpoint() = runBlocking {
+        source()
+        scanner.batch("source", false, true)
+        val before = db.syncDao().source("source")
+        val candidates = db.syncDao().candidates()
+        documents.enumerationUnavailable = true
+        try { repo.link(SourceClient.CONSUMER, IndexedSources.uri(SourceClient.CONSUMER), 1); fail() }
+        catch (_: java.io.IOException) {}
+        assertEquals(before, db.syncDao().source("source"))
+        assertEquals(candidates, db.syncDao().candidates())
+    }
+    @Test fun partialIndexedAccessDisablesPeriodicButAllowsManualCandidates() = runBlocking {
+        documents.persisted = false
+        repo.link(SourceClient.CONSUMER, IndexedSources.uri(SourceClient.CONSUMER), 1)
+        val source = db.syncDao().sources().single()
+        assertFalse(source.persisted)
+        assertTrue(jobs.periodic.isEmpty())
+        assertEquals(BatchResult.MORE, scanner.batch(source.id, false, true))
+        documents.revoked = true
+        assertEquals(BatchResult.STOP, scanner.batch(source.id, false, true))
+        assertEquals("REVOKED",db.syncDao().source(source.id)!!.access)
+        assertEquals(25,db.syncDao().candidates().size)
+    }
+
     @Test fun metadataDoesNotClaimAHashAndTreeNormalizationRejectsNonTreePaths() {
         listOf("file:///private", "content://fixture/not-a-tree", "content://fixture/tree/root?x=1").forEach {
             try { normalizedTree(it); fail() } catch (_: IllegalArgumentException) {}

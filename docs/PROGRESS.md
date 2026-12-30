@@ -1,5 +1,25 @@
 # Progreso del proyecto
 
+## Cierre final6C.4 — 30/12
+
+Secuencia completa solicitada más reportSourceImportVerification terminada correctamente tras los últimos controles:448JVM aprobadas (415 anteriores+33),0fallos/errores/omitidas; debug/release/aislamiento correctos,14 nuevas instrumentadas y suite anterior solo compiladas. Lint0errores/133advertencias, igual al cierre6C.3, sin supresiones. APKdebug67120421/release31909593bytes; evidencia tools/phase-6c4-verification.txt. Staging vacío; git diff --check correcto (código0, sin salida), sin bytes nulos/U+FFFD en Kotlin/XML/Java de app/src. Git comprobó sin diferencias modelos/motores/proveedor/exportaciones/Room/esquemas/WorkManager/evidencia6C.3/.gitignore.
+
+Implementación y documentación cerradas en PHASE_6C4_VALIDATION.md; revisión de seguridad con diffs en PHASE_6C4_SECURITY.md. Incidentes físicos y pruebasMediaStore/SAF/Compartir/avisos permanecen pendientes del usuario; no se ejecutó un dispositivo. Detenido al finalizar6C.4; Fase7 no iniciada.
+
+## Fase6C.4 — Registro de implementación, 30/12
+
+Inicio real: feature/phase-6, árbol limpio, commits del usuario3967412/7b5d95b/3f66a67 conservados. Cierre previo6C.3 comprobado:415JVM, Lint0errores/133advertencias, debug/release/aislamiento correctos; instrumentadas solo compiladas. No bloqueo de compilación ni plantilla sustitutiva detectados pese a avisos de cambios externos delIDE.
+
+Implementados: Buscar stickers por cliente, prioridad de fuente/concesiones previas, MediaStoreImages por volumen y rutas candidatas exactas, permiso opcional/contextual de imágenes completo/parcial, SAF/archivos como alternativas. Sincronización usa mismos trabajos/IDs/checkpoints y decisiones porhash. Fuente anterior conservada ante fallo. Ausencia de filas indexadas no prueba ausencia de stickers. No permisos audio/video/escritura/acceso total.
+
+Recepción Shared con ClipData/STREAM tipado, lectura autorizada, rechazo de links/intents anidados/autoridades privadas y copia privada acotada. Revisión/selección/confirmación antes de Biblioteca; MP4/audio al editor existente, asociación manual visual+audio. Warm share conserva revisión anterior. Borrador privado publicado antes dehandoff interno; navegación esperaeditor disponible y confirma carga para consumir solicitud. Sin extras externos para abrir borradores privados. No DB paralela/migración nueva/dependencias/source sets.
+
+Copias de Biblioteca/fuentes/revisión limitadas a256MiB porarchivo conSHA256/64KiB, revisiónShared30 archivos/512MiB. URI temporal no se usa como original permanente. No purgas generales; originales/snapshots/modelo/motores anteriores intactos. StickerAccess añade estrategias, cliente, conteos/duplicados/error tipado sin datos privados; diagnósticos previos conservados.
+
+Primera suite444JVM y build/Lint/aislamiento correctos; error inicial de compilación de dosfixtures por argumentosSource faltantes corregido antes de ejecutar pruebas. Ampliación posterior448JVM (415previas+33),0fallos/errores/omitidas. Doce nuevas instrumentadas compiladas, ninguna ejecutada. Se corrigen advertencias nuevas KTX/InlinedApi/label sin supresiones y se verifica nuevamente tras ajuste delhandoff. Este registro de trabajo es histórico; resultado y tamaños finales comprobados en el cierre superior. Se corrigió además un paréntesis del ajuste de estado antes del build correcto.
+
+Documentos: PHASE_6C4_VALIDATION, AGENTS/README/ROADMAP/ARCHITECTURE/TECHNICAL_RESEARCH y planmanual acumulado. Evidencia separada tools/phase-6c4-verification.txt; evidencia6C.3 intacta. Incidentes físicos de selector/exportación y comportamientoMediaStore/Compartir/avisos pendientes del usuario. No emuladores, instalaciones, instrumentadas ejecutadas, WhatsApp automático, commits/merge/push oFase7.
+
 ## Conversión y progreso — 30/12, exclusivamente6C.3
 
 Solicitud del usuario: investigar conservación de fotogramas, optimizar conversión con sonido y evitar salidas accidentales durante procesamiento. Investigación oficial enTECHNICAL_RESEARCH:500KiB/10s no garantizan que todos los cuadros de cualquier video quepan; opciones de más compresión sin agrupación, ANMF por regiones diferentes y fusión solo de cuadros realmente idénticos requieren evaluación específica. Esta revisión conserva la política temporal/calidades/intentoseg8/50/84ms existente, duración y velocidad; no afirma haber eliminado la pérdidaFPS ni haber medido calidad de otro encoder.

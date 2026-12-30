@@ -14,7 +14,15 @@ fun sourceFilesIntent(initial: String?): Intent = Intent(Intent.ACTION_OPEN_DOCU
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     .apply { initial?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(it)) } }
 
-fun selectedSourceFiles(data: Intent?): List<String> = buildList {
-    data?.clipData?.let { clips -> for (i in 0 until clips.itemCount) clips.getItemAt(i).uri?.let { add(it) } }
-    data?.data?.let { add(it) }
-}.filter { it.scheme == "content" }.map(Uri::toString).distinct()
+fun selectedSourceFiles(data: Intent?): List<String> = try {
+    buildList {
+        data?.clipData?.let { clips ->
+            require(clips.itemCount <= com.dmc.stickersfaciles.feature.whatsapp.domain.SharedImportPolicy.MAX_FILES)
+            for (i in 0 until clips.itemCount) {
+                require(clips.getItemAt(i).intent == null)
+                clips.getItemAt(i).uri?.let { add(it) }
+            }
+        }
+        data?.data?.let { add(it) }
+    }.filter { it.scheme == "content" && !it.authority.isNullOrBlank() && it.fragment == null }.map(Uri::toString).distinct()
+} catch (_: Exception) { emptyList() }

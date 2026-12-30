@@ -11,7 +11,8 @@ import kotlinx.coroutines.sync.withLock
 /** Una sola coordinación de lectura/edición de fuentes en el proceso; Room confirma cada documento. */
 class SourceScanner(
     private val database: LibraryDatabase, private val documents: DocumentSource,
-    val gate: Mutex = Mutex(), private val now: () -> Long = System::currentTimeMillis
+    val gate: Mutex = Mutex(), private val now: () -> Long = System::currentTimeMillis,
+    private val diagnostic: (LinkStage, SourceClient, Int, Int) -> Unit = { _,_,_,_ -> }
 ) {
     private val dao get() = database.syncDao()
     suspend fun batch(id: String, automatic: Boolean, force: Boolean): BatchResult = withContext(Dispatchers.IO) { gate.withLock {
@@ -26,6 +27,7 @@ class SourceScanner(
             dao.source(source)
             if (automatic && !access.persisted) return@withLock BatchResult.STOP
             val page = documents.page(source.uri, source.checkpoint, 25)
+            var duplicates = 0
             for ((index, doc) in page.documents.withIndex()) {
                 currentCoroutineContext().ensureActive()
                 val old = dao.document(id, doc.id)
@@ -57,6 +59,8 @@ class SourceScanner(
                     }
                     dao.candidate(row)
                 }
+                if(dao.candidate(candidateId)?.state == CandidateState.DUPLICATE.name) duplicates++
+                diagnostic(LinkStage.SCAN_BATCH, SourceClient.valueOf(source.client), index + 1, duplicates)
                 source = source.copy(checkpoint = doc.id)
                 dao.source(source)
                 if (index < page.documents.lastIndex && now() - started >= 30_000) return@withLock BatchResult.MORE
@@ -66,7 +70,8 @@ class SourceScanner(
                 BatchResult.COMPLETE
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: SecurityException) { dao.source(source.copy(access = "REVOKED", persisted = false)); BatchResult.STOP }
+        catch (_: SecurityException) { diagnostic(LinkStage.ACCESS_REVOKED, SourceClient.valueOf(source.client), 0, 0); dao.source(source.copy(access = "REVOKED", persisted = false)); BatchResult.STOP }
+        catch (_: OutOfMemoryError) { dao.source(source.copy(access = "ERROR")); BatchResult.RETRY }
         catch (_: Exception) { dao.source(source.copy(access = "ERROR")); BatchResult.RETRY }
     } }
 }

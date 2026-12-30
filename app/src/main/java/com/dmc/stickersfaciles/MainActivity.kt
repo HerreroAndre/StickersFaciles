@@ -96,6 +96,8 @@ class MainActivity : ComponentActivity() {
                     candidateImages = images,
                     notificationsAllowed = app.sourceNotifications::allowed,
                     candidateRequest = candidateRequest,
+                    sharedDraft = app.sharedDraft.collectAsStateWithLifecycle().value,
+                    onSharedDraftOpened = { app.sharedDraft.compareAndSet(it, null) },
                     dynamicColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     versionName = versionName,
                     onThemeChange = settingsViewModel::setTheme,

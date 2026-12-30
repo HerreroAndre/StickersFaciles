@@ -52,7 +52,7 @@ class RoomLibraryRepository(
                     return@withLock ImportOutcome(false, hash)
                 }
                 val info = inspectMedia(staged)
-                val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                val displayName = if (uri.scheme == "file") null else resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }
                 val now = System.currentTimeMillis()

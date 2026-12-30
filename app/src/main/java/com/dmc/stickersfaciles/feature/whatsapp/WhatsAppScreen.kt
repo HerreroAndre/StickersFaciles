@@ -30,6 +30,7 @@ fun WhatsAppScreen(
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: IntegrationUiState(loading = false)
     val importing = libraryVm?.progress?.collectAsStateWithLifecycle()?.value
     val pickerScope = rememberCoroutineScope()
+    val imagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm?.search() }
     var manualRetry by rememberSaveable { mutableStateOf(listOf<String>()) }
     var requested by rememberSaveable { mutableStateOf<String?>(null) }
     var fileRequest by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,6 +73,9 @@ fun WhatsAppScreen(
     }
     ScreenContent(padding) {
         Text(stringResource(R.string.link_intro))
+        Button(enabled = pickerAvailable && vm != null, onClick = { vm?.search() }) { Text(stringResource(R.string.source_search)) }
+        Text(stringResource(R.string.source_share_help))
+        Text(stringResource(R.string.source_file_budget), style = MaterialTheme.typography.bodySmall)
         IntegrationFeedback(state, vm)
         SourceClient.entries.forEach { client ->
             val source = state.data.sources.firstOrNull { it.client == client }
@@ -83,6 +87,18 @@ fun WhatsAppScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(clientLabel(client)), style = MaterialTheme.typography.titleLarge)
+                    state.installed[client]?.let { Text(stringResource(if(it) R.string.source_client_available else R.string.source_client_absent)) }
+                    if (link.indexed != IndexedResult.NOT_CHECKED) {
+                        Text(stringResource(when(link.indexed) {
+                            IndexedResult.PERMISSION_REQUIRED -> R.string.source_index_permission
+                            IndexedResult.PARTIAL -> R.string.source_index_partial
+                            IndexedResult.EMPTY_OR_UNINDEXED -> R.string.source_index_empty
+                            else -> R.string.source_index_unavailable
+                        }))
+                        if (link.indexed == IndexedResult.PERMISSION_REQUIRED || link.indexed == IndexedResult.PARTIAL)
+                            TextButton(enabled = pickerAvailable, onClick = { imagePermission.launch(com.dmc.stickersfaciles.feature.whatsapp.data.imagePermissions()) }) { Text(stringResource(R.string.source_index_allow)) }
+                        TextButton(enabled = pickerAvailable, onClick = { openTree(client) }) { Text(stringResource(R.string.link_grant)) }
+                    }
                     val status = when {
                         scan == ScanState.RUNNING -> R.string.link_scanning
                         scan == ScanState.QUEUED -> R.string.link_queued
@@ -116,13 +132,18 @@ fun WhatsAppScreen(
                         Text(stringResource(if (scan == ScanState.FAILED) R.string.link_scan_failed else R.string.link_interrupted))
                     }
                     if (source != null) {
+                        if (IndexedSources.client(source.uri) != null && !source.persisted) {
+                            Text(stringResource(R.string.source_index_partial))
+                            TextButton(enabled = pickerAvailable, onClick = { imagePermission.launch(com.dmc.stickersfaciles.feature.whatsapp.data.imagePermissions()) }) { Text(stringResource(R.string.source_index_allow)) }
+                        }
                         Text(stringResource(R.string.sync_pending, candidates.count { it.state == CandidateState.PENDING }))
                         Text(stringResource(R.string.sync_last, source.lastComplete?.let {
                             java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))
                         } ?: stringResource(R.string.sync_never)))
                         if (source.checkpoint != null) Text(stringResource(R.string.sync_partial))
                         if (source.lastComplete != null && scan == ScanState.IDLE && candidates.none { it.state == CandidateState.PENDING }) {
-                            Text(stringResource(if (candidates.isEmpty() || candidates.all { it.state == CandidateState.UNSUPPORTED })
+                            Text(stringResource(if (IndexedSources.client(source.uri) != null && candidates.isEmpty())
+                                R.string.source_index_empty else if (candidates.isEmpty() || candidates.all { it.state == CandidateState.UNSUPPORTED })
                                 R.string.link_no_compatible else R.string.link_no_new))
                         }
                         OutlinedButton(onClick = { onReview(source.id) }) { Text(stringResource(R.string.link_review)) }
@@ -162,7 +183,7 @@ fun WhatsAppScreen(
         WhatsAppLabEntry()
         com.dmc.stickersfaciles.feature.whatsapp.export.OwnExports(exportVm, onExport, onManage)
     }
-    val authorization = SourceClient.entries.firstOrNull { state.links[it]?.stage == LinkStage.NEEDS_AUTHORIZATION }
+    val authorization = SourceClient.entries.firstOrNull { state.links[it]?.let { link -> link.stage == LinkStage.NEEDS_AUTHORIZATION && link.indexed == IndexedResult.NOT_CHECKED } == true }
     if (authorization != null && pickerAvailable) AlertDialog(
         onDismissRequest = { vm?.cancelLink(authorization) },
         title = { Text(stringResource(clientLabel(authorization))) },

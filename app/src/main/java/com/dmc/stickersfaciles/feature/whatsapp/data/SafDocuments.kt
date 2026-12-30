@@ -3,7 +3,6 @@ package com.dmc.stickersfaciles.feature.whatsapp.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
-import com.dmc.stickersfaciles.core.library.data.copyAndHash
 import com.dmc.stickersfaciles.core.library.data.inspectMedia
 import com.dmc.stickersfaciles.feature.whatsapp.domain.*
 import java.io.File
@@ -73,7 +72,7 @@ class SafDocuments(private val context: Context) : DocumentSource {
         try {
             val uri = Uri.parse(document.uri)
             val hash = requireNotNull(resolver.openInputStream(uri)).use { input ->
-                temporary.outputStream().use { output -> copyAndHash(input, output) }
+                temporary.outputStream().use { output -> copyImport(input, output) }
             }
             val after = resolver.query(uri, arrayOf(Docs.Document.COLUMN_SIZE, Docs.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
                 check(it.moveToFirst())
@@ -87,6 +86,7 @@ class SafDocuments(private val context: Context) : DocumentSource {
             catch (e: IllegalStateException) { throw UnsupportedDocument() }
             ensureActive()
             DocumentInspection(hash, media.mime, media.animated, temporary.length())
-        } finally { temporary.delete() }
+        } catch (_: ImportBudgetExceeded) { throw UnsupportedDocument() }
+        finally { temporary.delete() }
     }
 }

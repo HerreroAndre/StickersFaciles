@@ -11,7 +11,8 @@ data class IntegrationUiState(
     val error: Boolean = false, val queued: Boolean = false, val cancelled: Boolean = false,
     val progress: ImportSummary = ImportSummary(),
     val links: Map<SourceClient, ClientLinkState> = emptyMap(),
-    val scans: Map<String, ScanState> = emptyMap()
+    val scans: Map<String, ScanState> = emptyMap(),
+    val installed: Map<SourceClient, Boolean?> = emptyMap()
 )
 class IntegrationViewModel(
     private val repository: SyncRepository,
@@ -53,8 +54,10 @@ class IntegrationViewModel(
     }
     private fun stage(client: SourceClient, stage: LinkStage, issue: LinkIssue? = null) {
         access?.diagnostic(client, stage)
+        if(issue != null) access?.failure(client, issue)
         _state.update { state -> state.copy(links = state.links + (client to
-            (state.links[client] ?: ClientLinkState()).copy(stage = stage, issue = issue))) }
+            (state.links[client] ?: ClientLinkState()).let { it.copy(stage = stage, issue = issue,
+                indexed = if(stage == LinkStage.LOCATING || stage == LinkStage.SCAN_QUEUED) IndexedResult.NOT_CHECKED else it.indexed) })) }
     }
     private fun linkAction(client: SourceClient, block: suspend () -> Unit) {
         if (linking[client]?.isActive == true) return
@@ -77,6 +80,8 @@ class IntegrationViewModel(
         selectedRetry.remove(client)
         stage(client, LinkStage.LOCATING)
         val adapter = access ?: throw SourceAccessFailure(LinkIssue.UNAVAILABLE)
+        val installed = adapter.installed(client)
+        _state.update { it.copy(installed = it.installed + (client to installed)) }
         val previous = repository.snapshot.first().sources.firstOrNull { it.client == client }
         val result = adapter.locate(client, previous) { stage(client, it) }
         if (result.reusable != null) {
@@ -85,20 +90,24 @@ class IntegrationViewModel(
         } else {
             _state.update { it.copy(links = it.links + (client to ClientLinkState(
                 LinkStage.NEEDS_AUTHORIZATION, if (previous?.access == AccessState.REVOKED) LinkIssue.REVOKED else null,
-                result.suggestions))) }
+                result.suggestions, indexed = result.indexed))) }
         }
     }
+    fun search() { SourceClient.entries.forEach(::connect) }
     fun retryLink(client: SourceClient) {
         if (client in selectedRetry) authorize(client) else connect(client)
     }
     suspend fun manualInitialUri(client: SourceClient): String? =
         state.value.links[client]?.initialUri ?: access?.suggestions(client)?.firstOrNull()
-    fun authorize(client: SourceClient) { stage(client, LinkStage.NEEDS_AUTHORIZATION) }
+    fun authorize(client: SourceClient) {
+        _state.update { s -> s.copy(links = s.links + (client to (s.links[client] ?: ClientLinkState()).copy(indexed = IndexedResult.NOT_CHECKED))) }
+        stage(client, LinkStage.NEEDS_AUTHORIZATION)
+    }
     fun anotherLocation(client: SourceClient) {
         _state.update { s ->
             val old = s.links[client] ?: ClientLinkState()
             s.copy(links = s.links + (client to old.copy(stage = LinkStage.NEEDS_AUTHORIZATION,
-                issue = null, suggestionIndex = if (old.suggestions.isEmpty()) 0 else (old.suggestionIndex + 1) % old.suggestions.size)))
+                issue = null, indexed = IndexedResult.NOT_CHECKED, suggestionIndex = if (old.suggestions.isEmpty()) 0 else (old.suggestionIndex + 1) % old.suggestions.size)))
         }
     }
     fun pickerOpened(client: SourceClient) { stage(client, LinkStage.SELECTOR_OPEN) }

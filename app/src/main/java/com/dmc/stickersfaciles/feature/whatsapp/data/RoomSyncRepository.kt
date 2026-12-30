@@ -2,6 +2,7 @@ package com.dmc.stickersfaciles.feature.whatsapp.data
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import androidx.room.withTransaction
 import com.dmc.stickersfaciles.core.library.LibraryRepository
 import com.dmc.stickersfaciles.core.library.data.LibraryDatabase
@@ -48,12 +49,14 @@ class RoomSyncRepository(
     }
     override suspend fun link(client: SourceClient, uri: String, flags: Int) = withContext(Dispatchers.IO) {
         require(flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-        val tree = normalizedTree(uri)
-        val grant = grantTree(uri)
+        val indexed = IndexedSources.client(uri)
+        require(indexed == null || indexed == client)
+        val tree = if (indexed != null) uri.toUri() else normalizedTree(uri)
+        val grant = if (indexed != null) null else grantTree(uri)
         val resolver = context.contentResolver
-        val previousGrant = resolver.persistedUriPermissions.any { it.uri == grant && it.isReadPermission }
+        val previousGrant = resolver.persistedUriPermissions.any { grant != null && it.uri == grant && it.isReadPermission }
         try {
-            if (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
+            if (grant != null && flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
                 try { resolver.takePersistableUriPermission(grant, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
             }
             scanner.gate.withLock {
@@ -93,8 +96,9 @@ class RoomSyncRepository(
         }
     }
     private suspend fun releaseIfUnused(uri: String) {
+        if (IndexedSources.client(uri) != null) return
         val grant = grantTree(uri)
-        if (dao.sources().any { grantTree(it.uri) == grant } || additionalGrantOwner(grant.toString())) return
+        if (dao.sources().any { IndexedSources.client(it.uri) == null && grantTree(it.uri) == grant } || additionalGrantOwner(grant.toString())) return
         try { context.contentResolver.releasePersistableUriPermission(grant, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
     }
     override suspend fun automatic(id: String, enabled: Boolean) = withContext(Dispatchers.IO) {
@@ -154,6 +158,7 @@ class RoomSyncRepository(
                         dao.stateForHash(actualHash, "DUPLICATE")
                         if (outcome.created) dao.candidate(requireNotNull(dao.candidate(id)).copy(state = "IMPORTED"))
                     }
+                    SourceDiagnostics.outcome(context, LinkStage.IMPORT_COMPLETED, SourceClient.valueOf(source.client), 1, if(outcome.created) 0 else 1)
                     result = result.copy(done = result.done + 1, imported = result.imported + if (outcome.created) 1 else 0, duplicates = result.duplicates + if (outcome.created) 0 else 1)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {

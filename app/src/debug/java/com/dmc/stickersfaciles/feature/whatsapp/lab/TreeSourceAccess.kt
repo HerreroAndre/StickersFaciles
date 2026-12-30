@@ -76,7 +76,7 @@ class TreeSourceAccess(private val context: Context) {
     }
     private suspend fun release(uri: Uri) {
         val app = context.applicationContext as com.dmc.stickersfaciles.StickersFacilesApplication
-        if (app.database.syncDao().sources().any { com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(it.uri) == com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(uri.toString()) }) return
+        if (app.database.syncDao().sources().any { com.dmc.stickersfaciles.feature.whatsapp.domain.IndexedSources.client(it.uri) == null && com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(it.uri) == com.dmc.stickersfaciles.feature.whatsapp.data.grantTree(uri.toString()) }) return
         try { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         catch (_: SecurityException) {}
     }

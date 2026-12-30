@@ -84,6 +84,15 @@ tasks.register("verifyReleasePocIsolation") {
             }
             check(provider.lineSequence().any { it.contains(":grantUriPermissions(") && it.trim().endsWith("=false") }) { "Production provider must not grant URIs" }
             check(!manifest.contains("QUERY_ALL_PACKAGES"))
+            check(!manifest.contains("MANAGE_EXTERNAL_STORAGE") && !manifest.contains("WRITE_EXTERNAL_STORAGE"))
+            val share = manifest.substringAfter("com.dmc.stickersfaciles.feature.whatsapp.ShareImportActivity", "")
+                .substringBefore("E: activity")
+            check(share.isNotEmpty()) { "Production file intake missing" }
+            check(share.contains("android.intent.action.SEND") && share.contains("android.intent.action.SEND_MULTIPLE"))
+            check(!share.contains("android.intent.action.VIEW") && !share.contains("text/plain") && !share.contains("*/*"))
+            listOf("READ_MEDIA_IMAGES", "READ_MEDIA_VISUAL_USER_SELECTED", "READ_EXTERNAL_STORAGE").forEach {
+                check(manifest.contains("android.permission.$it")) { "Contextual image permission missing: $it" }
+            }
             check(manifest.contains("android.permission.RECORD_AUDIO")) { "Production recording permission missing" }
             ZipFile(apk).use { zip ->
                 val models = zip.entries().asSequence().filter { it.name.endsWith(".tflite") || it.name.endsWith(".onnx") }.toList()
@@ -194,6 +203,7 @@ registerAnimationReport("reportSoundEditorVerification", "6B", "tools/audio/phas
 registerAnimationReport("reportSoundExportVerification", "6C.1", "tools/audio/phase-6c1-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportBackgroundRemovalVerification", "6C.2", "tools/segmentation/phase-6c2-verification.txt", "assets/audio_poc/")
 registerAnimationReport("reportExportAuditVerification", "6C.3", "tools/animation/phase-6c3-verification.txt", "assets/audio_poc/")
+registerAnimationReport("reportSourceImportVerification", "6C.4", "tools/phase-6c4-verification.txt", "assets/audio_poc/")
 
 tasks.register<JavaExec>("evaluateExportWebp") {
     notCompatibleWithConfigurationCache("Explicit bounded export RIFF/libwebp evaluation.")

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_file_budget">Podés elegir hasta 30 archivos por vez, de hasta 256 MiB cada uno. El escaneo de una carpeta continúa por lotes, sin ese límite de cantidad total.</string>
+    <string name="source_search">Buscar stickers</string>
+    <string name="source_indexed_name">Imágenes accesibles de WhatsApp</string>
+    <string name="source_client_available">Aplicación disponible</string>
+    <string name="source_client_absent">Aplicación no instalada; podés importar archivos igualmente.</string>
+    <string name="source_index_permission">Podemos buscar imágenes en las ubicaciones de WhatsApp. El acceso a imágenes es opcional; también podés autorizar una carpeta o elegir archivos.</string>
+    <string name="source_index_allow">Permitir búsqueda de imágenes</string>
+    <string name="source_index_partial">Solo tenemos acceso a las imágenes que elegiste. Podés ampliar la selección o autorizar una carpeta.</string>
+    <string name="source_index_empty">No encontramos imágenes accesibles en el índice. La carpeta puede estar excluida del índice; probá autorizarla o seleccionar archivos.</string>
+    <string name="source_index_unavailable">No pudimos consultar las imágenes. Podés autorizar una carpeta o seleccionar archivos.</string>
+    <string name="source_share_help">También podés elegir archivos en otra aplicación y usar Compartir → Stickers Faciles. Los revisás antes de guardarlos. El sonido de stickers recibidos no siempre está disponible; podés añadirlo manualmente en el editor.</string>
+    <string name="share_review_incoming">Revisar los nuevos archivos recibidos</string>
+    <string name="share_title">Revisar archivos compartidos</string>
+    <string name="share_count">Archivos recibidos: %1$d</string>
+    <string name="share_item">Archivo %1$d</string>
+    <string name="share_invalid">No pudimos abrir este archivo o su formato no es compatible.</string>
+    <string name="share_limit">Podés compartir hasta 30 archivos, de hasta 256 MiB cada uno y 512 MiB en total.</string>
+    <string name="share_review_notice">Nada se guarda en Biblioteca hasta que lo confirmes. Para combinar imagen y sonido, seleccioná uno de cada tipo y elegí Editar juntos.</string>
+    <string name="share_audio">Sonido; elegí una imagen para usarlo en un sticker.</string>
+    <string name="share_video">Video; continuar en el editor.</string>
+    <string name="share_import">Guardar selección en Biblioteca</string>
+    <string name="share_edit">Editar selección</string>
+    <string name="share_pair">Editar juntos</string>
+    <string name="share_choose_visual">Elegir imagen o animación</string>
+    <string name="share_done">Guardados: %1$d. Ya existentes: %2$d. No guardados: %3$d.</string>
+    <string name="share_failed">No pudimos completar la operación. Tus stickers anteriores se conservan.</string>
+    <string name="share_missing_sound">El archivo visual no incluye una asociación sonora verificable. Podés añadir sonido en el editor.</string>
+</resources>

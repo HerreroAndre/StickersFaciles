@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -68,6 +71,8 @@ fun StickersFacilesApp(
     candidateImages: com.dmc.stickersfaciles.feature.whatsapp.CandidateImages? = null,
     notificationsAllowed: () -> Boolean = { false },
     candidateRequest: Int = 0,
+    sharedDraft: String? = null,
+    onSharedDraftOpened: (String) -> Unit = {},
     exportViewModel: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null,
     editorViewModel: com.dmc.stickersfaciles.feature.editor.EditorViewModel? = null,
 ) {
@@ -97,6 +102,23 @@ fun StickersFacilesApp(
     val isSettings = route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
+    }
+    val sharedEditorFlow = androidx.compose.runtime.remember(editorViewModel) {
+        editorViewModel?.state?.map { it.busy to it.project?.id }?.distinctUntilChanged()
+    }
+    val sharedEditorState = if(sharedDraft != null) sharedEditorFlow?.collectAsStateWithLifecycle(initialValue = true to null)?.value else null
+    var sharedOpening by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(sharedDraft, sharedEditorState?.first, sharedEditorState?.second) {
+        if(sharedDraft != null && editorViewModel != null && sharedEditorState?.first == false) {
+            if(sharedEditorState.second == sharedDraft) {
+                navController.navigate("editor") { launchSingleTop = true }
+                onSharedDraftOpened(sharedDraft)
+            } else if(sharedOpening != sharedDraft) {
+                sharedOpening = sharedDraft
+                editorViewModel.open(sharedDraft)
+                navController.navigate("editor") { launchSingleTop = true }
+            }
+        }
     }
     val current = MainDestination.entries.firstOrNull { it.route == route } ?: MainDestination.LIBRARY
 

@@ -1,6 +1,7 @@
 package com.dmc.stickersfaciles.feature.whatsapp.data
 
 import android.content.Context
+import androidx.core.net.toUri
 import android.content.pm.PackageManager
 import android.os.Environment
 import android.os.storage.StorageManager
@@ -14,10 +15,15 @@ class AndroidSourceLinkAccess(private val context: Context, private val document
     override fun diagnostic(client: SourceClient, stage: LinkStage, flags: Int?) =
         SourceDiagnostics.record(context, stage, client, flags)
 
+    override fun failure(client: SourceClient, issue: LinkIssue) = SourceDiagnostics.outcome(context, LinkStage.ERROR, client, issue = issue)
+
     @Suppress("DEPRECATION")
-    private fun installed(client: SourceClient): Boolean = try {
-        context.packageManager.getApplicationInfo(ClientSourceLocations.packageName(client), 0).enabled
-    } catch (_: PackageManager.NameNotFoundException) { false }
+    override suspend fun installed(client: SourceClient): Boolean = withContext(Dispatchers.IO) {
+        val available = try { context.packageManager.getApplicationInfo(ClientSourceLocations.packageName(client), 0).enabled }
+        catch (_: PackageManager.NameNotFoundException) { false }
+        SourceDiagnostics.client(context, client, available)
+        available
+    }
 
     private fun candidates(client: SourceClient): List<String> {
         if (context.packageManager.resolveContentProvider(ClientSourceLocations.AUTHORITY, 0) == null) return emptyList()
@@ -28,7 +34,7 @@ class AndroidSourceLinkAccess(private val context: Context, private val document
     }
 
     private suspend fun validate(value: String, report: (LinkStage) -> Unit): String {
-        val uri = normalizedTree(value).toString()
+        val uri = if (IndexedSources.client(value) != null) value else normalizedTree(value).toString()
         report(LinkStage.URI_VALIDATED)
         report(LinkStage.CHECKING)
         val folder = documents.access(uri)
@@ -46,9 +52,12 @@ class AndroidSourceLinkAccess(private val context: Context, private val document
 
     override suspend fun locate(client: SourceClient, previous: Source?, report: (LinkStage) -> Unit): LinkLocation = withContext(Dispatchers.IO) {
         report(LinkStage.LOCATING)
-        if (!installed(client)) throw SourceAccessFailure(LinkIssue.CLIENT_MISSING)
         if (previous != null) {
-            try { return@withContext LinkLocation(reusable = validate(previous.uri, report)) }
+            try {
+                val valid = validate(previous.uri, report)
+                SourceDiagnostics.detail(context, AccessStrategy.EXISTING, client)
+                return@withContext LinkLocation(reusable = valid)
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Preserve the source; request authorization if it cannot be reused. */ }
         }
@@ -59,11 +68,31 @@ class AndroidSourceLinkAccess(private val context: Context, private val document
             try {
                 val grantIds = ClientSourceLocations.documentIds(client, listOf(Docs.getTreeDocumentId(grant).substringBefore(':', "")))
                 val found = descendant(grant.toString(), grantIds)
-                if (found != null) return@withContext LinkLocation(reusable = validate(found, report))
+                if (found != null) {
+                    SourceDiagnostics.detail(context, AccessStrategy.GRANT, client)
+                    return@withContext LinkLocation(reusable = validate(found, report))
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Stale grants do not justify reading elsewhere. */ }
         }
-        LinkLocation(suggestions = suggestions(client))
+        val permission = imageAccess(context)
+        if (permission != ImageAccess.NONE) {
+            try {
+                val indexed = IndexedSources.uri(client)
+                documents.access(indexed)
+                val page = documents.page(indexed, null, 1)
+                if (page.documents.isNotEmpty()) {
+                    // Enumeration alone does not prove that bytes can be opened.
+                    resolver.openInputStream(page.documents.first().uri.toUri())?.use { it.read() }
+                        ?: throw java.io.IOException()
+                    return@withContext LinkLocation(reusable = indexed)
+                }
+                return@withContext LinkLocation(suggestions = suggestions(client), indexed =
+                    if (permission == ImageAccess.PARTIAL) IndexedResult.PARTIAL else IndexedResult.EMPTY_OR_UNINDEXED)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { return@withContext LinkLocation(suggestions = suggestions(client), indexed = IndexedResult.UNAVAILABLE) }
+        }
+        LinkLocation(suggestions = suggestions(client), indexed = IndexedResult.PERMISSION_REQUIRED)
     }
 
     override suspend fun selected(client: SourceClient, uri: String, report: (LinkStage) -> Unit): String = withContext(Dispatchers.IO) {

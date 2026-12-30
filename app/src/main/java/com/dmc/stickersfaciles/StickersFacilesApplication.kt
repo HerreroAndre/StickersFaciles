@@ -15,6 +15,8 @@ import java.io.File
 import kotlinx.coroutines.*
 
 class StickersFacilesApplication : Application(), Configuration.Provider {
+    // In-process trusted handoff only; never populated from MainActivity extras.
+    val sharedDraft = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val database: LibraryDatabase by lazy {
         Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
             .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_5_6).build()
@@ -36,8 +38,10 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
             com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportFiles(File(noBackupFilesDir, "exports")))
     }
     val exportClients by lazy { com.dmc.stickersfaciles.feature.whatsapp.export.data.ExportClients(this) }
-    val sourceDocuments by lazy { SafDocuments(this) }
-    val sourceScanner by lazy { SourceScanner(database, sourceDocuments) }
+    val sourceDocuments by lazy { AccessibleDocuments(this) }
+    val sourceScanner by lazy { SourceScanner(database, sourceDocuments, diagnostic = { stage, client, count, duplicates ->
+        SourceDiagnostics.outcome(this, stage, client, count, duplicates)
+    }) }
     val syncJobs by lazy { WorkSyncJobs(this) }
     val syncRepository by lazy {
         RoomSyncRepository(this, database, sourceDocuments, sourceScanner, syncJobs, libraryRepository) { experimentalUsesTree(this, it) }
