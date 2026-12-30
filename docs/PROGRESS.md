@@ -1,5 +1,22 @@
 # Progreso del proyecto
 
+## Cierre Fase 7C — 30/12
+
+Secuencia completa final correcta medianteMCP: assembleDebug/testDebugUnitTest/assembleDebugAndroidTest/verifyReleasePocIsolation/lintDebug/reportStorageVerification, --offline --console=plain. 500JVM (476anteriores+24),0fallos/errores/omitidas; debug/release/aislamiento correctos. Cuatro nuevas instrumentadas y suite previa solo compiladas; ninguna ejecutada. Lint0errores132advertencias, sin nuevas evitables/supresiones. APKdebug66356825/release32272297bytes. Evidencia tools/phase-7c-verification.txt; informe PHASE_7C_VALIDATION.md con auditoría, límites, decisiones y testing manual.
+
+7B ZIP aplazada expresamente y mantenida en roadmap. Ajustes → Almacenamiento implementado con medición física/lógica diferenciada, top100/detalle, plan de limpieza confirmado y diagnóstico rápido/profundo explícito. Cache de sesión actual/legacy desconocido protegida, originales sujetos solo al diario/inicio seguro7A; sin nuevo periódico. Detección de recursos inesperados usa ruta completa, no solo nombre; no sigue raíces simbólicas ni elimina desconocidos. Reparación exacta reutiliza recuperación anterior y admite activos; snapshots intactos. Room7/esquemas/migraciones/permisos/dependencias/motores/proveedor/exportaciones/WorkManager y evidencia7A conservados por diff. git diff --check correcto y staging vacío. Sin dispositivos, emuladores, instalaciones, instrumentadas ejecutadas, WhatsApp automático, commits/merge/push ni8A. Testing manual pendiente del usuario. Detenido en7C.
+
+## Fase 7C — Registro intermedio de implementación, 30/12
+
+Autorizada exclusivamente administración de almacenamiento;7B ZIP aplazada por decisión expresa del usuario y conservada en roadmap. Inicio comprobado: feature/phase-7, árbol limpio, base476JVM/Room7/Lint0errores132advertencias. Auditados PrivateMediaStore/LibraryMediaAudit, repositorio/DAOs, DraftFiles/state/previous/descartados/máscaras/audio, exportaciones/staging/snapshots/recovery, miniaturas y temporales de editor/Compartir/fuentes, mantenimiento7A y WorkManager.
+
+Implementados Ajustes → Almacenamiento, categorías físicas sin doble conteo, tamaños lógicos separados, espacio disponible, papelera y pendientes como indicadores no sumables; top100 de recursos con detalle existente silencioso. Revisión rápida no calcula hashes; profunda explícita valida medios registrados/exportaciones y clasifica sin borrar. Reparación exacta reutiliza publicación y recuperación de7A, ampliada a recursos activos; snapshots nunca se reparan o sustituyen.
+
+Limpieza confirmada de planes acotados: miniaturas bajo mutex del productor y cache de sesiones de procesos anteriores con namespaces editor/shared; sesión actual y recursos desconocidos/antiguos sin contrato se conservan. Confirmación no se amplía a archivos nuevos; revalidación de identidad/tamaño/fecha/canonicalidad. Cancelación conserva resultado parcial y no duplica bytes liberados. Originales solo usan diario/inicio seguro7A, sin nueva purga o trabajos periódicos. Room7/esquemas/dependencias/permisos/formatos/motores/proveedor sin cambios funcionales.
+
+Verificación intermedia:499JVM (476+23),0fallos/omitidas, debug/release/aislamiento e instrumentadas compiladas correctos, Lint0errores132advertencias. Error inicial de firma de callback de pruebas corregido antes de su ejecución; no supresiones. Se añadió después un caso de rutas no canónicas y protección de raíces simbólicas; secuencia final en curso. Evidencia separada tools/phase-7c-verification.txt e informe PHASE_7C_VALIDATION.md. Testing manual/instrumentadas ejecutadas pendientes del usuario; no emuladores, instalaciones, WhatsApp, commits o8A. Los registros siguientes son históricos.
+
+
 ## Cierre Fase 7A — 30/12
 
 Secuencia completa final correcta: assembleDebug/testDebugUnitTest/assembleDebugAndroidTest/verifyReleasePocIsolation/lintDebug/reportTrashVerification, --offline --console=plain, medianteMCP. 476JVM (448previas+28),0fallos/errores/omitidas; debug/release/aislamiento correctos. Dieciocho nuevas instrumentadas solo compiladas, ninguna ejecutada. Lint0errores/132advertencias frente a133previas, sin supresiones. APKdebug67133465/release32122005bytes. Evidencia tools/phase-7a-verification.txt; informe PHASE_7A_VALIDATION.md con auditoría, decisiones, criterios y recorridos pendientes.

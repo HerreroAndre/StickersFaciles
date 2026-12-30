@@ -51,6 +51,16 @@ abstract class LibraryDao {
     @Transaction open suspend fun snapshot() = LibrarySnapshot(stickers(), packs(), tags(), memberships(), labels())
     @Query("SELECT * FROM MediaAsset WHERE hash = :hash") abstract suspend fun assetByHash(hash: String): MediaAsset?
     @Query("SELECT * FROM MediaAsset") abstract suspend fun assets(): List<MediaAsset>
+    @Query("SELECT * FROM MediaAsset ORDER BY id LIMIT :limit OFFSET :offset") abstract suspend fun storageAssets(offset: Int, limit: Int): List<MediaAsset>
+    @Query("SELECT id FROM StickerEntity WHERE visualId = :id OR audioId = :id ORDER BY id LIMIT 1") abstract suspend fun storageProblemSticker(id: String): String?
+    @Query("SELECT COUNT(*) FROM MediaAsset") abstract suspend fun assetCount(): Int
+    @Query("SELECT COUNT(*) FROM StickerEntity WHERE deletedAt IS NOT NULL") abstract suspend fun trashCount(): Int
+    @Query("SELECT SUM(v.bytes + CASE WHEN s.audioId = s.visualId THEN 0 ELSE COALESCE(a.bytes,0) END) FROM StickerEntity s JOIN MediaAsset v ON v.id = s.visualId LEFT JOIN MediaAsset a ON a.id = s.audioId WHERE s.deletedAt IS NULL")
+    abstract suspend fun logicalBytes(): Long?
+    @Transaction @Query("SELECT s.* FROM StickerEntity s JOIN MediaAsset v ON v.id = s.visualId LEFT JOIN MediaAsset a ON a.id = s.audioId WHERE s.deletedAt IS NULL ORDER BY v.bytes + CASE WHEN s.audioId = s.visualId THEN 0 ELSE COALESCE(a.bytes,0) END DESC, s.id LIMIT 100")
+    abstract suspend fun largestStickers(): List<StickerWithAsset>
+    @Query("SELECT * FROM ExportSnapshot ORDER BY id LIMIT 200 OFFSET :offset") abstract suspend fun storageSnapshots(offset: Int): List<ExportSnapshot>
+    @Query("SELECT * FROM ExportSticker WHERE snapshotId = :id ORDER BY position LIMIT 200 OFFSET :offset") abstract suspend fun storageExportMembers(id: String, offset: Int): List<ExportSticker>
     @Query("SELECT COUNT(*) FROM StickerEntity WHERE visualId = :assetId OR audioId = :assetId") abstract suspend fun assetReferences(assetId: String): Int
     @Query("SELECT id FROM StickerEntity WHERE visualId = :assetId AND deletedAt IS NOT NULL") abstract suspend fun trashedVisual(assetId: String): List<String>
     @Query("SELECT EXISTS(SELECT 1 FROM StickerEntity WHERE visualId = :assetId AND deletedAt IS NULL)") abstract suspend fun activeVisual(assetId: String): Boolean

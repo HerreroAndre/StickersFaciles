@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import android.provider.OpenableColumns
 import androidx.room.withTransaction
 import com.dmc.stickersfaciles.core.library.*
+import com.dmc.stickersfaciles.core.storage.*
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -50,6 +51,45 @@ class RoomLibraryRepository(
             s.tags.map { Tag(it.id, it.name) }, s.memberships.filter { it.stickerId in ids }.map { Membership(it.packId, it.stickerId, it.position) },
             s.labels.filter { it.stickerId in ids }.map { Label(it.stickerId, it.tagId) })
     } }.flowOn(Dispatchers.IO)
+
+    /** Read-only inspection under the same gate as imports/reclamation; never marks new orphans for deletion. */
+    suspend fun storageAudit(deep: Boolean, progress: (Int,Int) -> Unit = { _,_ -> }): MediaStorageAudit = withContext(Dispatchers.IO) {
+        mediaLock.withLock {
+            initializeLocked()
+            val states = mutableMapOf<MediaUse,Int>();val paths = hashSetOf<String>()
+            var pending = 0L;var offset = 0;val problems = linkedSetOf<String>()
+            val total = dao.assetCount()
+            while(offset < minOf(total,StorageFiles.MAX_FILES)) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val rows = dao.storageAssets(offset,200)
+                if(rows.isEmpty()) break
+                for(asset in rows) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    paths += asset.path
+                    val use = try {
+                        val file = store.file(asset.path)
+                        if(asset.pendingDeleteAt != null && file.isFile) pending += file.length()
+                        when {
+                            !file.isFile -> MediaUse.MISSING
+                            file.length() != asset.bytes -> MediaUse.DAMAGED
+                            deep && !store.intact(asset) -> MediaUse.DAMAGED
+                            dao.assetReferences(asset.id) > 0 -> MediaUse.IN_USE
+                            asset.pendingDeleteAt != null -> MediaUse.PENDING
+                            deep && !dao.snapshotReferences(asset.hash) && retention(asset.hash) == RetentionReason.FREE -> MediaUse.UNREFERENCED
+                            else -> MediaUse.UNKNOWN
+                        }
+                    } catch(e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch(_: Exception) { MediaUse.UNKNOWN }
+                    if(use in setOf(MediaUse.MISSING,MediaUse.DAMAGED) && problems.size < 100)
+                        dao.storageProblemSticker(asset.id)?.let { problems += it }
+                    states[use] = (states[use] ?: 0) + 1
+                    offset++;progress(offset,total)
+                }
+            }
+            MediaStorageAudit(dao.logicalBytes() ?: 0,pending,dao.trashCount(),states,
+                dao.largestStickers().map { it.model() },paths,offset == total,problems)
+        }
+    }
 
     private suspend fun validMedia(row: StickerWithAsset): Boolean = try {
         store.intact(row.asset) && (row.audio?.let { store.intact(it) } ?: true)
@@ -136,7 +176,9 @@ class RoomLibraryRepository(
     override suspend fun deleteTrash(ids: Set<String>): TrashResult = withContext(Dispatchers.IO) {
         mediaLock.withLock { initializeLocked(); removeLocked(ids,false) }
     }
-    override suspend fun repairTrashMedia(source: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun repairTrashMedia(source: String): Boolean = repairMedia(source,true)
+    suspend fun repairStorageMedia(source: String): Boolean = repairMedia(source,false)
+    private suspend fun repairMedia(source: String, trashOnly: Boolean): Boolean = withContext(Dispatchers.IO) {
         mediaLock.withLock {
             initializeLocked()
             val uri = source.toUri()
@@ -146,7 +188,7 @@ class RoomLibraryRepository(
                 val hash = requireNotNull(resolver.openInputStream(uri)).use { store.stage(it,staged) }
                 val asset = dao.assetByHash(hash) ?: return@withLock false
                 if(asset.path != "originals/$hash" || asset.bytes != staged.length() ||
-                    dao.allStickers().none { it.sticker.deletedAt != null && (it.asset.id == asset.id || it.audio?.id == asset.id) }) return@withLock false
+                    dao.allStickers().none { (!trashOnly || it.sticker.deletedAt != null) && (it.asset.id == asset.id || it.audio?.id == asset.id) }) return@withLock false
                 store.publish(staged,hash)
                 store.intact(asset)
             } finally { staged.delete() }

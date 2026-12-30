@@ -101,7 +101,7 @@ fun StickersFacilesApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
     val isCandidates = route == "candidates?source={source}"
-    val isSettings = route == "trash" || route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
+    val isSettings = route == "storage" || route == "trash" || route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
     }
@@ -143,7 +143,8 @@ fun StickersFacilesApp(
             if (route != "editor") TopAppBar(
                 title = {
                     Text(stringResource(
-                        if (route == "trash") R.string.trash_title
+                        if (route == "storage") R.string.storage_title
+                        else if (route == "trash") R.string.trash_title
                         else if (route == "exportManager") R.string.manage_title
                         else if (route == "export") R.string.export_action
                         else if (isCandidates) R.string.sync_candidates
@@ -235,6 +236,18 @@ fun StickersFacilesApp(
                 com.dmc.stickersfaciles.feature.whatsapp.export.ExportManagerScreen(padding, exportViewModel, libraryViewModel, managerPack, managerIncoming,
                     onLocal = { id -> localPackRequest = id; navController.navigateMain(MainDestination.PACKS) })
             }
+            composable("storage") {
+                val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.dmc.stickersfaciles.StickersFacilesApplication
+                if(app != null && libraryViewModel != null) {
+                    val factory = androidx.compose.runtime.remember(app) {
+                        androidx.lifecycle.viewmodel.viewModelFactory { initializer { com.dmc.stickersfaciles.feature.storage.StorageViewModel(app.storageRepository) } }
+                    }
+                    val vm: com.dmc.stickersfaciles.feature.storage.StorageViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = factory)
+                    com.dmc.stickersfaciles.feature.storage.StorageScreen(padding,vm,libraryViewModel,
+                        onTrash = { navController.navigate("trash") },
+                        onEdit = { id -> editorViewModel?.create(sticker = id);navController.navigate("editor") })
+                }
+            }
             composable("trash") {
                 libraryViewModel?.let { library ->
                     val factory = androidx.compose.runtime.remember(library.repository) {
@@ -248,6 +261,7 @@ fun StickersFacilesApp(
                 SettingsScreen(padding, settings, dynamicColorsSupported, versionName,
                     onThemeChange, onDynamicColorsChange, onDismissError,
                     integrationSettings = {
+                        androidx.compose.material3.TextButton(onClick = { navController.navigate("storage") }) { Text(stringResource(R.string.storage_title)) }
                         androidx.compose.material3.TextButton(onClick = { navController.navigate("trash") }) { Text(stringResource(R.string.trash_title)) }
                         com.dmc.stickersfaciles.feature.whatsapp.SyncSettings(integrationViewModel, notificationsAllowed)
                     })

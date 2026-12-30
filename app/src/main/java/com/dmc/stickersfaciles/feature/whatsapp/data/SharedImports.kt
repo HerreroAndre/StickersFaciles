@@ -21,9 +21,9 @@ import kotlinx.coroutines.sync.withLock
 data class SharedFile(val index: Int, val file: File?, val kind: SharedKind, val animated: Boolean = false, val hash: String? = null)
 
 /** Own bounded staging only, no global cleanup. All file paths originate here, not from intent extras. */
-class SharedImports(private val context: Context, private val library: LibraryRepository, private val editor: EditorRepository) {
+class SharedImports(private val context: Context, private val library: LibraryRepository, private val editor: EditorRepository, cacheRoot: File = File(context.cacheDir,"shared-review")) {
     private val previewGate = Mutex()
-    private val folder = File(context.cacheDir, "shared-review/" + UUID.randomUUID())
+    private val folder = File(cacheRoot,UUID.randomUUID().toString())
     suspend fun receive(uris: List<String>, update: (Int) -> Unit): List<SharedFile> = withContext(Dispatchers.IO) {
         require(uris.size in 1..SharedImportPolicy.MAX_FILES)
         check(folder.mkdirs())

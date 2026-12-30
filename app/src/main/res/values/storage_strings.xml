@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_title">Almacenamiento</string>
+    <string name="storage_scope">Datos administrados por la app. Puede diferir del tamaño que muestra Android; no incluye la aplicación instalada. La medición puede cambiar mientras usás la app.</string>
+    <string name="storage_total">Archivos almacenados: %1$s</string>
+    <string name="storage_available">Disponible en este almacenamiento: %1$s</string>
+    <string name="storage_unavailable">No pudimos consultar el espacio disponible.</string>
+    <string name="storage_logical">Recursos de stickers activos, según Biblioteca: %1$s</string>
+    <string name="storage_shared">El total cuenta cada archivo una sola vez. Varios stickers pueden usar el mismo archivo; eliminarlos no siempre libera todo su tamaño. Las copias independientes sí ocupan espacio.</string>
+    <string name="storage_library">Multimedia de Biblioteca: %1$s</string>
+    <string name="storage_drafts">Borradores y edición: %1$s</string>
+    <string name="storage_exports">Exportaciones e históricos: %1$s</string>
+    <string name="storage_cache">Caché y temporales: %1$s</string>
+    <string name="storage_recovery">Recursos de recuperación: %1$s</string>
+    <string name="storage_other">Otros datos: %1$s</string>
+    <string name="storage_pending">Pendiente de reclamación: %1$s (incluido en el total)</string>
+    <string name="storage_trash_count">Stickers en papelera: %1$d</string>
+    <string name="storage_partial">Medición parcial. Algunos archivos cambiaron, no se pudieron revisar o se alcanzó el límite de análisis. Los valores muestran solo lo comprobado.</string>
+    <string name="storage_clean">Limpiar caché</string>
+    <string name="storage_clean_notice">Se pueden eliminar %1$s de archivos de caché comprobados. Se conservarán archivos en uso o de uso desconocido.</string>
+    <string name="storage_clean_empty">No encontramos caché que se pueda eliminar con seguridad.</string>
+    <string name="storage_cleaned">Tamaño de los archivos de caché eliminados: %1$s</string>
+    <string name="storage_clean_partial">La limpieza fue parcial o se interrumpió. Los archivos restantes se conservaron; podés volver a analizar.</string>
+    <string name="storage_clean_scope">La limpieza no borra originales, borradores ni exportaciones. Conserva temporales de la sesión actual y archivos que no puedan identificarse con seguridad. El espacio libre del dispositivo también puede cambiar por otras operaciones.</string>
+    <string name="storage_largest">Archivos más pesados</string>
+    <string name="storage_largest_notice">Hasta 100 stickers activos, ordenados por el tamaño registrado de imagen y sonido. Los recursos compartidos pueden impedir que se libere todo ese espacio.</string>
+    <string name="storage_size">Recursos: %1$s</string>
+    <string name="storage_problems">Revisar problemas de almacenamiento</string>
+    <string name="storage_quick">Revisión rápida: tamaños y existencia. No verifica todos los contenidos.</string>
+    <string name="storage_deep">Comprobar contenido de los archivos</string>
+    <string name="storage_deep_done">Comprobación profunda de medios registrados y exportaciones finalizada. Los archivos de uso desconocido permanecen protegidos.</string>
+    <string name="storage_in_use">Recursos en uso: %1$d</string>
+    <string name="storage_pending_count">Recursos pendientes: %1$d</string>
+    <string name="storage_unreferenced">Sin vínculos encontrados, conservados: %1$d</string>
+    <string name="storage_unknown">Uso desconocido, conservados: %1$d</string>
+    <string name="storage_missing">Recursos faltantes: %1$d</string>
+    <string name="storage_damaged">Recursos dañados: %1$d</string>
+    <string name="storage_export_problems">Problemas en exportaciones: %1$d</string>
+    <string name="storage_unknown_originals">Archivos multimedia sin registro confirmado: %1$d</string>
+    <string name="storage_repair">Reparar con una copia idéntica</string>
+    <string name="storage_repaired">El recurso coincide y está disponible. Sus metadatos se conservaron.</string>
+    <string name="storage_repair_notice">Podés elegir una copia idéntica del recurso de Biblioteca. No se reemplazan exportaciones ni se recuperan archivos con contenido aproximado. Para stickers eliminados, revisá también la Papelera.</string>
+    <string name="storage_error">No pudimos completar la operación. Los datos necesarios se conservaron; podés reintentar.</string>
+    <string name="storage_empty">No hay stickers activos para mostrar.</string>
+</resources>

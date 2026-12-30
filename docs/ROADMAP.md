@@ -1,6 +1,21 @@
 # Hoja de ruta por fases
 
-## Plan vigente — Autorización exclusiva 7A
+## Plan vigente — Autorización exclusiva 7C
+
+7A aprobada documentalmente. El usuario aplaza expresamente7B, copias ZIP; se conserva pendiente sin implementarla ni retirarla de esta planificación. Testing manual del usuario.
+
+| Etapa | Estado y autorización |
+| --- | --- |
+| 7A | Papelera/restauración/eliminación segura implementadas; aprobación documental, recorridos físicos pendientes |
+| 7B | Copias ZIP/restauración general: aplazada por decisión expresa del usuario |
+| 7C | Implementada y cierre automático correcto:500JVM, debug/release/aislamiento, Lint0errores132advertencias; instrumentadas solo compiladas. Única autorizada, informe PHASE_7C_VALIDATION.md |
+| 8A | Auditoría visual e identidad: no autorizada |
+| 8B | Rediseño general: no autorizado |
+| 9 | Correcciones/optimización/documentación final: no autorizada |
+
+Mantener pendientes anteriores y protecciones de7A. No iniciar otra etapa sin autorización expresa. Detenerse al finalizar7C.
+
+## Plan histórico — Autorización exclusiva 7A
 
 6C.4 aprobada documentalmente:448JVM y cierre automático correcto; pendientes físicos conservados. 7A implementa papelera30d, restauración, eliminación segura y mantenimiento diferido, con Room7 y migración explícita. Informe PHASE_7A_VALIDATION.md y evidencia tools/phase-7a-verification.txt. Las pruebas manuales quedan a cargo del usuario.
 

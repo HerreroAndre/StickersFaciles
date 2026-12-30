@@ -33,7 +33,7 @@ import com.dmc.stickersfaciles.ui.theme.StickersFacilesTheme
 /** Exported file intake only. No external intent is forwarded or launched. */
 class ShareImportActivity : ComponentActivity() {
     private val vm: SharedImportViewModel by viewModels {
-        viewModelFactory { initializer { (application as StickersFacilesApplication).let { SharedImportViewModel(SharedImports(it, it.libraryRepository, it.editorRepository)) } } }
+        viewModelFactory { initializer { (application as StickersFacilesApplication).let { SharedImportViewModel(SharedImports(it, it.libraryRepository, it.editorRepository,it.sessionCache.directory("shared"))) } } }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.work.Configuration
-import com.dmc.stickersfaciles.core.library.LibraryRepository
 import com.dmc.stickersfaciles.core.library.data.*
 import com.dmc.stickersfaciles.core.settings.PreferencesRepository
 import com.dmc.stickersfaciles.feature.settings.data.DataStorePreferencesRepository
@@ -21,14 +20,18 @@ class StickersFacilesApplication : Application(), Configuration.Provider {
         Room.databaseBuilder(this, LibraryDatabase::class.java, File(noBackupFilesDir, "library.db").absolutePath)
             .addMigrations(MIGRATION_1_2, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_2_3, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_3_4, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_4_5, com.dmc.stickersfaciles.feature.whatsapp.export.data.MIGRATION_5_6, MIGRATION_6_7).build()
     }
-    val libraryRepository: LibraryRepository by lazy {
+    val sessionCache by lazy { com.dmc.stickersfaciles.core.storage.CacheSessions(cacheDir) }
+    val libraryRepository by lazy {
         RoomLibraryRepository(database, PrivateMediaStore(File(noBackupFilesDir, "media")), contentResolver, coldCleanup = true,
             retention = LibraryMediaAudit(File(noBackupFilesDir,"editor"),File(noBackupFilesDir,"media/recovery"))::reason)
+    }
+    val storageRepository by lazy {
+        com.dmc.stickersfaciles.feature.storage.StorageRepository(this,database,libraryRepository,sessionCache)
     }
     val editorRepository by lazy {
         com.dmc.stickersfaciles.feature.editor.EditorRepository(
             com.dmc.stickersfaciles.feature.editor.DraftFiles(File(noBackupFilesDir, "editor")),
-            contentResolver, libraryRepository, File(cacheDir, "editor-output"), audioDiagnostic = { diagnostic ->
+            contentResolver, libraryRepository, sessionCache.directory("editor"), audioDiagnostic = { diagnostic ->
                 // Only fixed stage names and numeric codec metadata; never paths, samples or exception messages.
                 if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
                     android.util.Log.d("StickerAudio", diagnostic)

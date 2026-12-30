@@ -1,5 +1,18 @@
 # Arquitectura
 
+## Fase 7C — Inventario y caché coordinada
+
+StorageRepository recibe RoomLibraryRepository/LibraryDatabase/CacheSessions por constructor. StorageViewModel separa consulta rápida, comprobación profunda, plan/confirmación/limpieza y reparación. UI de Ajustes con Material3 reutiliza StickerTile/StickerDialog silenciosos y Papelera, sin segunda Biblioteca. Root categoriza solo noBackup/files/cache/codeCache/databases/shared_prefs propios; no APK ni almacenamiento externo.
+
+StorageFiles recorre sin seguir enlaces, con límite50000 entradas/profundidad40, deduplica identidad física (fileKey o ruta canónica), mide File.length/atributos y marca análisis incompleto. Tamaño lógico suma visual/audio por identidad activa; no se confunde con archivos únicos. Pendientes/papelera son subconjuntos, no categorías aditivas. Dao añade solo lecturas paginadas200/top100; Room7/esquema/cadena sin migración.
+
+storageAudit se coordina con mediaLock de7A. Rápido consulta existencia/tamaño, profundo compara hashes por bloques; referencias no resueltas se conservan. LibraryMediaAudit/snapshots/recuperación determinan incertidumbre; no se marcan nuevos huérfanos para borrar. Guardar/editar/importar y reclamación de originales mantienen el diario y punto de inicio seguro originales. Reparación se extrae a helper existente con parámetro de alcance; trash mantiene restricción anterior y almacenamiento permite cualquier sticker referenciante, siempre hash/tamaño exactos y ruta canónica, conservando bytes dañados en recovery. No reparación de snapshots.
+
+CacheSessions aísla los outputs de EditorRepository y la revisión SharedImports en cache/storage-sessions/<procesoUUID>/editor|shared. Borradores durables se publican antes de referenciar recursos; ningún borrador/Room/intent de recuperación guarda esas rutas temporales. Proceso actual nunca se limpia; namespaces desconocidos/legacy/inspecciones/laboratorios permanecen protegidos. App mantiene un proceso; todos los componentes existentes comparten esa instancia. Si se introduce multiproceso en otra fase será necesario un protocolo de leases entre procesos antes de habilitar esta política.
+
+LocalImageLoader comparte mutex con planificación/limpieza de miniaturas, decodifica antes de liberar su lector y no recicla bitmaps en uso al vaciar LRU. Limpieza usa plan capturado, allowlist y revalidación individual, sin deleteRecursively ni limpieza por antigüedad. Solo elimina miniaturas regenerables y sesiones finalizadas demostrables. El resto sigue el régimen7A. Trabajo de Papelera/WorkManager intacto, sin nuevo periódico, permiso o dependencia. Informe PHASE_7C_VALIDATION.md; apartados siguientes históricos.
+
+
 ## Fase 7A — Papelera y reclamación conservadora
 
 Room7 amplía StickerEntity con deletedAt/trashGeneration e índice y MediaAsset con pendingDeleteAt/pendingDeleteReason. MIGRATION_6_7 preserva cadena y esquemas1–6; NULL significa activo. DAO y LibraryFilter excluyen eliminados de Biblioteca y nuevos paquetes; joins se conservan pero no se muestran. Restauración verifica tamaño/hash de ambos recursos y conserva identidad/relaciones vigentes. Deshacer valida generación. Conflictos de reimportación viajan por el repositorio existente hacia revisión explícita de Papelera, también en Compartir/candidatos.
