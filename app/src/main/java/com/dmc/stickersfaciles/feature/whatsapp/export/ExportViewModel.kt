@@ -35,7 +35,7 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
         if (state.value.busy) return
         saved.remove<List<String>>("export.prepared")
         work = viewModelScope.launch {
-            mutable.update { it.copy(busy = true, issue = null, failedPosition = null, prepared = emptyList(), cancelled = false) }
+            mutable.update { it.copy(busy = true, issue = null, failedPosition = null, prepared = emptyList(), cancelled = false, progress = ExportProgress()) }
             try {
                 val ids = repository.prepare(request) { progress -> mutable.update { it.copy(progress = progress) } }
                 saved["export.prepared"] = ids
@@ -60,7 +60,7 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
             try {
                 val before = repository.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
                 val requested = snapshotId ?: before.pack.publishedSnapshot ?: before.snapshot.id
-                repository.publish(id, requested)
+                repository.publish(id, requested) { p -> mutable.update { it.copy(progress=p) } }
                 ExportDiagnostics.record(ExportDiagnostic(ExportStage.PUBLISHED,client=client))
                 val loaded = repository.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
                 val v = loaded.history.first { it.snapshot.id == requested }
@@ -119,7 +119,7 @@ class ExportViewModel(val repository: ExportRepository, private val clients: Exp
     }
     fun publish(id: String, snapshot: String) {
         if (saved.get<String>("export.pending.pack") != null) { ExportDiagnostics.record(ExportDiagnostic(ExportStage.FAILURE,issue=ExportIssue.CONFLICT));mutable.update { it.copy(issue = ExportIssue.CONFLICT) }; return }
-        action { repository.publish(id, snapshot) }
+        action { repository.publish(id, snapshot) { p -> mutable.update { it.copy(progress=p) } } }
     }
     fun revalidate(id: String) = action { repository.revalidate(id) }
     fun retire(id: String) {

@@ -38,12 +38,12 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
         catch (e: AnimationFailure) { listOf(issue(e.issue)) }
         catch (_: Exception) { listOf(ExportIssue.INTEGRITY) }
     }
-    suspend fun convert(source: File, target: File): Int = withContext(Dispatchers.Default) {
+    suspend fun convert(source: File, target: File, progress:(AnimationProgress)->Unit = {}): Int = withContext(Dispatchers.Default) {
         try {
             val info=engine.inspect(source)
             ExportDiagnostics.record(ExportDiagnostic(ExportStage.INSPECT,animated=true,width=info.width,height=info.height,frames=info.frames.size,durationMs=info.durationUs/1000,inputBytes=source.length()))
             if (info.durationUs > AnimationCapabilities.WHATSAPP_MAX_DURATION_MS*1000) throw ExportFailure(ExportIssue.DURATION)
-            if (info.kind==AnimationKind.WEBP && issues(source).isEmpty()) {
+            if (info.kind==AnimationKind.WEBP && info.width==512 && info.height==512 && source.length()<=AnimationCapabilities.WHATSAPP_MAX_BYTES && issues(source).isEmpty()) {
                 source.inputStream().use { input -> FileOutputStream(target).use { out ->
                     com.dmc.stickersfaciles.core.library.data.copyAndHash(input,out);out.fd.sync()
                 } }
@@ -51,6 +51,7 @@ class AnimatedExportConverter(private val engine: AnimationEngine = AnimationEng
             }
             var lastAttempt=0
             val result=engine.process(source,info,AnimationSelection(0,info.durationUs),AnimationTarget.WHATSAPP,directory=target.parentFile!!) { p ->
+                progress(p)
                 if(p.attempt!=lastAttempt) {
                     lastAttempt=p.attempt
                     ExportDiagnostics.record(ExportDiagnostic(ExportStage.CONVERT,animated=true,attempt=p.attempt,frames=p.total))

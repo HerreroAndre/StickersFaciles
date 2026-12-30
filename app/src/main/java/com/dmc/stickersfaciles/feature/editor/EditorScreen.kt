@@ -155,4 +155,16 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
             } },
             dismissButton = { TextButton(enabled = !state.busy, onClick = { vm?.pause();save = false }) { Text(stringResource(R.string.cancel)) } })
     }
+    if(state.busy) {
+        val p=state.progress
+        com.dmc.stickersfaciles.core.ui.MediaProcessingDialog(
+            if(p==null) com.dmc.stickersfaciles.core.media.MediaProgress()
+            else com.dmc.stickersfaciles.core.media.MediaProgress(p.stage,p.completed.toLong(),p.total.toLong(),p.attempt)
+        ) { vm?.cancel() }
+    } else if(state.soundTool?.busy==true && state.soundTool.recording==false) {
+        val p=state.soundTool.progress
+        com.dmc.stickersfaciles.core.ui.MediaProcessingDialog(com.dmc.stickersfaciles.core.media.MediaProgress(
+            com.dmc.stickersfaciles.core.media.MediaStage.AUDIO,p?.completedUs ?: 0,p?.totalUs ?: 0
+        )) { vm?.cancelSoundTool() }
+    }
 }

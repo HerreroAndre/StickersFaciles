@@ -9,7 +9,7 @@ import kotlinx.coroutines.*
 
 /** Private preparation, always validated before a resource can enter a published snapshot. */
 class SoundExportConverter(private val engine: AudioEngine = AudioEngine(diagnostic=ExportDiagnostics::audioEngine)) {
-    suspend fun convert(sticker: Sticker, source: File, directory: File, basename: String): ExportSound {
+    suspend fun convert(sticker: Sticker, source: File, directory: File, basename: String, progress:(AudioProgress)->Unit = {}): ExportSound {
         return try {
         require(ExportProfile.filename("$basename.opus"))
         val audio = requireNotNull(sticker.audio)
@@ -44,7 +44,7 @@ class SoundExportConverter(private val engine: AudioEngine = AudioEngine(diagnos
         }
         val (chosen, result) = SoundExportPolicy.encode(onFailure=::failed) { codec ->
             ExportDiagnostics.record(ExportDiagnostic(ExportStage.SOUND_ATTEMPT,soundFormat=format(codec)))
-            codec to engine.process(source, track.index, selection, AudioTarget.WHATSAPP, AudioWorkspace(directory), codec)
+            codec to engine.process(source, track.index, selection, AudioTarget.WHATSAPP, AudioWorkspace(directory), codec, waveformRequired=false, progress=progress)
         }
         try {
             currentCoroutineContext().ensureActive()

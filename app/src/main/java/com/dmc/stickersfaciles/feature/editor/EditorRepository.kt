@@ -81,13 +81,13 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
     suspend fun releaseSoundTemporary(id:String,file:File?) = withContext(Dispatchers.IO) {
         if(file!=null && file.parentFile?.absoluteFile==File(cache,"sound-"+id).absoluteFile) file.delete()
     }
-    suspend fun soundPreview(project: EditorProject, sound: SoundEdit,
+    suspend fun soundPreview(project: EditorProject, sound: SoundEdit, waveformRequired:Boolean = true,
         progress: (com.dmc.stickersfaciles.feature.editor.audio.AudioProgress) -> Unit = {}) = withContext(Dispatchers.IO) {
         com.dmc.stickersfaciles.feature.editor.audio.AudioEngine(
             inspector=com.dmc.stickersfaciles.feature.editor.audio.AudioInspector(audioDiagnostic),
             diagnostic=audioDiagnostic).process(
             drafts.soundFile(project,sound),sound.track.index,sound.selection,
-            com.dmc.stickersfaciles.feature.editor.audio.AudioTarget.LOCAL,soundWorkspace(project),progress=progress)
+            com.dmc.stickersfaciles.feature.editor.audio.AudioTarget.LOCAL,soundWorkspace(project),waveformRequired=waveformRequired,progress=progress)
     }
     fun backgroundProcessor(cpu: com.dmc.stickersfaciles.feature.editor.segmentation.U2NetCpu) =
         com.dmc.stickersfaciles.feature.editor.segmentation.BackgroundProcessor(drafts,animationEngine,cpu)
@@ -132,6 +132,7 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
         progress: (AnimationProgress)->Unit = {}): String = withContext(Dispatchers.IO) {
         drafts.save(project); drafts.verify(project)
         check(cache.isDirectory || cache.mkdirs())
+        progress(AnimationProgress(0,0,1))
         val result = if (project.animation != null) {
             animationEngine.process(drafts.original(project.id),animationInfo(project),project.animation.selection,
                 AnimationTarget.LOCAL,directory=cache,renderTimedFrame={ bitmap,_,time -> renderFrame(project,bitmap,false,time) },progress=progress).file
@@ -146,8 +147,15 @@ class EditorRepository(val drafts: DraftFiles, private val resolver: ContentReso
         }
         var soundResult: java.io.File? = null
         try {
-            project.sound?.let { soundResult = soundPreview(project,it).file }
+            project.sound?.let { sound ->
+                progress(AnimationProgress(0,0,1,com.dmc.stickersfaciles.core.media.MediaStage.AUDIO))
+                soundResult = soundPreview(project,sound,waveformRequired=false) { p ->
+                    progress(AnimationProgress((p.completedUs/1000).toInt(),(p.totalUs/1000).toInt(),1,
+                        com.dmc.stickersfaciles.core.media.MediaStage.AUDIO))
+                }.file
+            }
             ensureActive()
+            progress(AnimationProgress(0,0,1,com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
             val resultHash=result.inputStream().use { input -> com.dmc.stickersfaciles.core.library.data.copyAndHash(input,object:java.io.OutputStream(){
                 override fun write(b:Int) {}
                 override fun write(b:ByteArray,off:Int,len:Int) {}

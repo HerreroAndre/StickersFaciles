@@ -39,7 +39,8 @@ data class FrameTransform(val crop: EditCrop = EditCrop(), val angle: Float = 0f
         require(crop.valid() && angle.isFinite() && angle in -360f..360f && maxSide in 16..AnimationCapabilities.LOCAL_MAX_SIDE)
     }
 }
-data class AnimationProgress(val completed: Int, val total: Int, val attempt: Int)
+data class AnimationProgress(val completed: Int, val total: Int, val attempt: Int,
+    val stage: com.dmc.stickersfaciles.core.media.MediaStage = com.dmc.stickersfaciles.core.media.MediaStage.VISUAL)
 enum class AnimationTarget { LOCAL, WHATSAPP }
 
 object AnimationTimeline {

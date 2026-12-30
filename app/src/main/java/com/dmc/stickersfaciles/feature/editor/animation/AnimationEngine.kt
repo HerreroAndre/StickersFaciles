@@ -44,7 +44,7 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                 progress(AnimationProgress(0,selected.size,attempt+1))
                 val rendering = if (target == AnimationTarget.WHATSAPP) transform.copy(maxSide = AnimationCapabilities.WHATSAPP_SIDE, square = true) else transform
                 try {
-                    openFrameReader(source, info, AnimationCapabilities.LOCAL_MAX_SIDE).use { reader ->
+                    openFrameReader(source, info, AnimationEncodingPolicy.decodeSide(target,renderFrame!=null || renderTimedFrame!=null || transform.crop!=com.dmc.stickersfaciles.feature.editor.EditCrop())).use { reader ->
                         var writer: AnimatedWebp.Writer? = null
                         try {
                             selected.forEachIndexed { index, frame ->
@@ -81,6 +81,7 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                         } finally { writer?.close() }
                     }
                     ensureActive()
+                    progress(AnimationProgress(0,0,attempt+1,com.dmc.stickersfaciles.core.media.MediaStage.VALIDATING))
                     val checked = AnimatedWebp.inspect(temp)
                     if (checked.durationMs() != selected.sumOf { it.durationMs }.toLong()) throw AnimationFailure(AnimationIssue.DURATION)
                     if (target == AnimationTarget.WHATSAPP) {
@@ -97,6 +98,7 @@ class AnimationEngine(private val inspector: AnimationInspector = AnimationInspe
                         reader.frame(last.index, last.timestampUs).recycle() // Walks/decodes every generated ANMF.
                     }
                     ensureActive()
+                    progress(AnimationProgress(0,0,attempt+1,com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
                     withContext(Dispatchers.IO) {
                         try { Files.move(temp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE) }
                         catch (_: java.nio.file.AtomicMoveNotSupportedException) { Files.move(temp.toPath(), output.toPath()) }

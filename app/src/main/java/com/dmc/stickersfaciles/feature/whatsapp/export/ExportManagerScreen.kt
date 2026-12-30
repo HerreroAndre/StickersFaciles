@@ -33,6 +33,8 @@ fun ExportManagerScreen(padding: PaddingValues, vm: ExportViewModel?, libraryVm:
     initialPack: String? = null, incomingIds: List<String> = emptyList(), onLocal: (String) -> Unit = {}) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: ExportUiState()
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: Library()
+    if(state.busy) com.dmc.stickersfaciles.core.ui.MediaProcessingDialog(state.progress.media,
+        detail=state.progress.position?.let { stringResource(R.string.processing_item,it) }) { vm?.cancel() }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable(initialPack) { mutableStateOf(initialPack) }

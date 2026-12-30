@@ -96,6 +96,35 @@ class AudioEngineTest {
             Unit
         } finally { workspace.directory.deleteRecursively() }
     }
+    @Test fun waveformCanBeSkippedWithoutChangingSoundOrOriginal()=runBlocking {
+        val workspace=workspace()
+        try {
+            val source=fixture(workspace.directory);val original=AudioEngine.hash(source)
+            val engine=AudioEngine()
+            val a=engine.process(source,0,AudioSelection(0,1_000_000),AudioTarget.LOCAL,workspace)
+            val b=engine.process(source,0,AudioSelection(0,1_000_000),AudioTarget.LOCAL,workspace,waveformRequired=false)
+            assertTrue(a.waveform.isNotEmpty());assertTrue(b.waveform.isEmpty())
+            assertEquals(a.durationUs,b.durationUs);assertArrayEquals(a.file.readBytes(),b.file.readBytes())
+            assertEquals(original,AudioEngine.hash(source))
+        } finally { workspace.directory.deleteRecursively() }
+    }
+    @Test fun volumeAdjustmentStillWorksWithoutWaveform()=runBlocking {
+        val workspace=workspace()
+        try {
+            val source=fixture(workspace.directory);val engine=AudioEngine()
+            val a=engine.process(source,0,AudioSelection(0,1_000_000),AudioTarget.LOCAL,workspace,waveformRequired=false)
+            val b=engine.process(source,0,AudioSelection(0,1_000_000,gain=0.5f),AudioTarget.LOCAL,workspace,waveformRequired=false)
+            RandomAccessFile(a.file,"r").use { full ->
+                RandomAccessFile(b.file,"r").use { half ->
+                    full.seek(44);half.seek(44)
+                    repeat(1024) {
+                        val sample=java.lang.Short.reverseBytes(full.readShort())
+                        assertEquals(PcmAudio.gain(sample,0.5f),java.lang.Short.reverseBytes(half.readShort()))
+                    }
+                }
+            }
+        } finally { workspace.directory.deleteRecursively() }
+    }
     @Test fun cancelledImportLeavesNoPartialCopy()= runBlocking {
         val workspace=workspace()
         try {

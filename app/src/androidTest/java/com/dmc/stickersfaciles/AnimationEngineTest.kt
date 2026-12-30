@@ -62,7 +62,10 @@ class AnimationEngineTest {
     }
     @Test fun whatsappConversionUsesSeparateProfileAndKeepsDuration() = runBlocking {
         val engine = AnimationEngine(); val source = fixture("webp"); val info = engine.inspect(source)
-        val result = engine.process(source,info,AnimationSelection(0,info.durationUs),AnimationTarget.WHATSAPP,directory=root)
+        val progress=mutableListOf<AnimationProgress>()
+        val result = engine.process(source,info,AnimationSelection(0,info.durationUs),AnimationTarget.WHATSAPP,directory=root,progress=progress::add)
+        assertTrue(progress.any { it.stage==com.dmc.stickersfaciles.core.media.MediaStage.VALIDATING && it.total==0 })
+        assertTrue(progress.any { it.stage==com.dmc.stickersfaciles.core.media.MediaStage.SAVING && it.total==0 })
         assertTrue(AnimatedWhatsAppProfile.validate(result.info,result.file.length()).isEmpty())
         assertEquals(512,result.info.width); assertEquals(400,result.info.durationMs())
     }

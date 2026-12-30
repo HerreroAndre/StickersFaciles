@@ -6,6 +6,8 @@
 
 Revisión29/12 dentro de6C.3: intentos1/2 stickers autorizados con aceptación externa pendiente, paso1 por paquete de origen y diagnósticoOpus preciso; tope10 paquetes conservado tras aclaración. TrasEOS23:01, finalizaciónOgg nativo propio implementada y hostPCM idéntico; Android/clientes pendientes. Verificación407JVM/debug/release/aislamiento correcta, instrumentadas solo compiladas, Lint0errores/133advertencias. Rechazo sonoro aún pendiente; ninguna etapa posterior iniciada.
 
+Revisión30/12 dentro6C.3: optimización de resolución de decode/pasadas deaudio y modal de progreso real por etapa; investigación de alternativasFPS, sin nueva política temporal ni benchmarkAndroid. 415JVM, debug/release/aislamiento correctos, instrumentadas solo compiladas, Lint0errores/133advertencias. No se inicia otra fase.
+
 | Etapa | Alcance y estado |
 | --- | --- |
 | 6C.3 | Auditoría/corrección de exportaciones WhatsApp; única autorizada |

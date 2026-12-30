@@ -329,7 +329,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         recorder?.stop(); soundWork?.cancel(); pause()
         val token = ++soundGeneration
         val previous=soundWork
-        _state.update { it.copy(audioIssue = null, soundPositionUs = 0, soundTool = (it.soundTool ?: SoundToolState()).copy(busy = true)) }
+        _state.update { it.copy(audioIssue = null, soundPositionUs = 0, soundTool = (it.soundTool ?: SoundToolState()).copy(busy = true, progress = null)) }
         soundWork = viewModelScope.launch {
             try { previous?.join();block(p,token) }
             catch(e:CancellationException) { throw e }

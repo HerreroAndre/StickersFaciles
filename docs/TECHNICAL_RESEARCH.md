@@ -1,5 +1,25 @@
 # Investigación técnica — Fase 0
 
+## Fluidez y coste de conversión — 30/12
+
+Fuentes oficiales reconsultadas: [WhatsApp Android](https://github.com/WhatsApp/stickers/blob/main/Android/README.md), [contenedor WebP/ANMF](https://developers.google.com/speed/webp/docs/riff_container), [API libwebp](https://developers.google.com/speed/webp/docs/api), [WebPAnimEncoderOptions](https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/src/webp/mux.h) y [gif2webp](https://developers.google.com/speed/webp/docs/gif2webp). Mantienen animado512×512,500KiB/512000bytes,10s y mínimo8ms por cuadro. Ocho milisegundos no exigen reducir un video de60FPS: la agrupación50/84ms es nuestra alternativa de compresión, no requisito deWhatsApp. Imagen/audio tienen presupuestos separados.
+
+Evidencia del usuario:227→68cuadros en3934ms, de≈57.7a17.3FPS medios, tras intentos a calidad90/80/70 con tiempos originales y después60 con agrupación50ms. El problema no es obligatorio por añadir sonido. Writer actual comprime cada imagen completa conBitmap.compress y encapsulaANMF; no usa el optimizador animado avanzado de libwebp. Conservar cualquier contenido/fotograma/calidad sin superar500KiB no es garantizable; los videos con movimiento/detalle en todo el lienzo son más difíciles que ilustraciones con zonas inmóviles.
+
+| Alternativa investigada | Beneficio posible | Coste o condición |
+| --- | --- | --- |
+| Calidad60/50 con todos los tiempos antes de agrupar | Conservar FPS a cambio de más pérdida espacial | Más intentos/CPU y evaluar calidad; no adoptada automáticamente en esta tarea |
+| RectángulosANMF de regiones cambiantes | Mantener imágenes/tiempos evitando repetir zonas iguales | Exige composición/blend/disposal/alfa correctos y comparación con cuadros reconstruidos; movimiento completo puede ahorrar poco |
+| Fusionar solo cuadros realmente idénticos | Conservar toda la evolución visual y duración con menos datos | Comparación exacta, no descartar cuadros similares por umbral; aún no implementado |
+| WebPAnimEncoder con optimización dekeyframes/mixed/minimize_size | Mejor selección de codificación/rectángulos | API nativa/NDK/JNI, licencias/ABI/tamaño/mantenimiento y evaluación propia; sin dependencia nueva ni herramienta de escritorio enAPK |
+| Fragmento más corto elegido explícitamente | Más presupuesto por fotograma sin cambiar velocidad | Decisión del usuario, nunca recorte silencioso |
+
+Se mantiene la política temporal existente en esta revisión. No se promete cero pérdidaFPS ni se presenta investigación como implementación. La prioridad futura para fluidez es medir60/50 sin agrupar y regionesANMF sobre fixtures representativos antes de cambiar el fallback; bibliotecas de escritorio no se distribuyen enAndroid.
+
+Optimizaciones realizadas ahora: exportación sin renderer/crop personalizado decodifica512px, evitando producir1024 y reducir de nuevo; LOCAL/renderers/máscaras conservan1024. Audio con ganancia efectiva1 no hace pasada de reescritura, y guardar/exportar no calculan waveform que nadie consume; herramientaSonido/previews conservan cálculo real. Se omite comprobación de copia directa cuando tamaño/dimensiones ya la descartan. No se suprimen validaciones del resultado, hashes o decodificación. Concurrencia simultánea de codecs y cachés grandes se dejan fuera para evitar elevar presión de recursos sin mediciones endispositivo. No hay benchmarkAndroid ni porcentaje de aceleración acreditado.
+
+Progreso: unidades realmente procesadas por etapa/intento, estadoindeterminado cuando no existe total fiable y tiempo transcurridoSystemClock. El número de intentos depende de la compresión y la latencia del codec varía, por lo que no se anuncia un tiempo restante inventado. Modal bloqueaAtrás/fuera, conserva cancelación explícita durante procesamiento y la oculta enSAVING. No inicia pruebas físicas: nuevas instrumentadas solo compiladas.
+
 ## Finalización Ogg29/12 — EOS observado
 
 Logcat23:01 sitúa rechazoOpus enEOS páginas195/98. [OggWriter AOSP](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libstagefright/OggWriter.cpp) reconsultado muestra limitación relevante de cierre; no se asume versión idéntica en dispositivo. [RFC7845](https://www.rfc-editor.org/rfc/rfc7845.html) y [RFC6716](https://www.rfc-editor.org/rfc/rfc6716.html) respaldan finalización por muestras de paquetesTOC, preSkip y end-trimming. Se mantiene codec/muxer nativo y se finaliza solo salida temporal propia trasEOS/liberación; no validación permisiva ni modificación de originales. Dos pasadas verifican antes de escribir, corrigen cabeceras/CRC/granules y dejan payloads intactos. Hostoffline conOpus real propio+defectoEOS simulado pasa opusinfo/opusdec y produce PCM48000 muestras idénticas; evidencia phase-6c3-opus-finalization.txt. Android/clientes pendientes. Informe PHASE_6C3_VALIDATION.md.

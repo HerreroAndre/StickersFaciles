@@ -14,7 +14,14 @@ import kotlinx.coroutines.sync.withLock
 data class ExportRequest(val stickers: List<Sticker>, val name: String, val publisher: String, val emojis: Map<String, String>, val iconStickerIds: List<String>, val sourcePackId: String?, val soundMode: SoundExportMode = SoundExportMode.INCLUDE)
 data class ExportEditItem(val libraryId: String? = null, val snapshotId: String? = null, val position: Int? = null, val emojis: String = "😀")
 data class ExportEdit(val items: List<ExportEditItem>, val name: String, val publisher: String, val iconIndex: Int = 0, val adoptSource: Boolean = false, val iconSnapshotId: String? = null)
-data class ExportProgress(val completed: Int = 0, val total: Int = 0, val position: Int? = null)
+data class ExportProgress(val completed: Int = 0, val total: Int = 0, val position: Int? = null,
+    val media:com.dmc.stickersfaciles.core.media.MediaProgress = com.dmc.stickersfaciles.core.media.MediaProgress()) {
+    fun visual(p:com.dmc.stickersfaciles.feature.editor.animation.AnimationProgress) = copy(media=
+        com.dmc.stickersfaciles.core.media.MediaProgress(p.stage,p.completed.toLong(),p.total.toLong(),p.attempt))
+    fun audio(p:com.dmc.stickersfaciles.feature.editor.audio.AudioProgress) = copy(media=
+        com.dmc.stickersfaciles.core.media.MediaProgress(com.dmc.stickersfaciles.core.media.MediaStage.AUDIO,p.completedUs,p.totalUs))
+    fun stage(value:com.dmc.stickersfaciles.core.media.MediaStage) = copy(media=com.dmc.stickersfaciles.core.media.MediaProgress(value))
+}
 
 class ExportRepository(private val db: LibraryDatabase, private val library: LibraryRepository, val files: ExportFiles,
     private val converter: StaticExportConverter = StaticExportConverter(), private val animatedConverter: AnimatedExportConverter = AnimatedExportConverter(),
@@ -101,7 +108,8 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                     val staged = files.temporary(); temporary += staged
                     val rows = mutableListOf<ExportSticker>()
                     for ((index, sticker) in stickers.withIndex()) {
-                        progress(ExportProgress(completed, total, request.stickers.indexOfFirst { it.id == sticker.id } + 1))
+                        val itemProgress=ExportProgress(completed,total,request.stickers.indexOfFirst { it.id == sticker.id }+1)
+                        progress(itemProgress.stage(com.dmc.stickersfaciles.core.media.MediaStage.VISUAL))
                         val emoji = request.emojis[sticker.id].orEmpty()
                         if (!ExportProfile.emojis(ExportProfile.parseEmojis(emoji))) throw ExportFailure(ExportIssue.EMOJI, completed + 1)
                         val fileName = "s_${snapshotId}_${index.toString().padStart(3,'0')}.webp"
@@ -110,9 +118,9 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                             val source = library.file(sticker.asset.path)
                             if (!source.isFile || files.hash(source) != sticker.asset.hash) throw ExportFailure(ExportIssue.INTEGRITY)
                             val target = File(staged, fileName)
-                            val quality = if (kind=="ANIMATED") animatedConverter.convert(source,target) else converter.convert(source, target)
+                            val quality = if (kind=="ANIMATED") animatedConverter.convert(source,target) { p -> progress(itemProgress.visual(p)) } else converter.convert(source, target)
                             rows += ExportSticker(snapshotId, index, sticker.id, fileName, files.hash(target), target.length(), 512, 512, emoji, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
-                                origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,snapshotId,index))
+                                origin.memberships.firstOrNull { it.packId == request.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,snapshotId,index) { p -> progress(itemProgress.audio(p)) })
                         } catch (e: CancellationException) { throw e }
                         catch (e: ExportFailure) { throw ExportFailure(e.issue, request.stickers.indexOfFirst { it.id == sticker.id }+1) }
                         catch (_: OutOfMemoryError) { throw ExportFailure(ExportIssue.SPACE,request.stickers.indexOfFirst { it.id == sticker.id }+1) }
@@ -130,12 +138,14 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                         name, request.publisher, integrity = "VALID", sourceMode = mode, originName = origin.packs.firstOrNull { it.id == request.sourcePackId }?.name, kind = kind)
                     files.move(staged, snapshotId)
                     val bundle = ExportBundle(pack, snapshot, rows)
+                    progress(ExportProgress(completed,total).stage(com.dmc.stickersfaciles.core.media.MediaStage.VALIDATING))
                     val errors = validate(bundle)
                     if (errors.isNotEmpty()) throw ExportFailure(errors.first().second, errors.first().first?.plus(1))
                     prepared += bundle
                     completed++; progress(ExportProgress(completed, total))
                 }
                 currentCoroutineContext().ensureActive()
+                progress(ExportProgress(completed,total).stage(com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
                 // Once commit starts it completes or rolls back; cancellation never leaves partial DB packs.
                 withContext(NonCancellable) {
                     db.withTransaction {
@@ -187,6 +197,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                 files.move(stage, sid)
                 validate(ExportBundle(pack, snapshot, rows)).firstOrNull()?.let { throw ExportFailure(it.second, it.first?.plus(1)) }
                 currentCoroutineContext().ensureActive()
+                progress(ExportProgress(rows.size,rows.size+1).stage(com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
                 withContext(NonCancellable) { db.withTransaction { dao.insert(pack); dao.insert(snapshot); dao.insert(rows) } }
                 progress(ExportProgress(rows.size + 1, rows.size + 1))
                 packId
@@ -210,6 +221,8 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                 progress(ExportProgress(0, edit.items.size + 1))
                 for ((index, item) in edit.items.withIndex()) {
                     currentCoroutineContext().ensureActive()
+                    val itemProgress=ExportProgress(index,edit.items.size+1,index+1)
+                    progress(itemProgress.stage(com.dmc.stickersfaciles.core.media.MediaStage.VISUAL))
                     if (!ExportProfile.emojis(ExportProfile.parseEmojis(item.emojis))) throw ExportFailure(ExportIssue.EMOJI, index + 1)
                     val name = "s_${sid}_${index.toString().padStart(3,'0')}.webp"
                     val target = File(staged, name)
@@ -224,9 +237,9 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                         val quality = if (previous != null && files.intact(previous.first, previous.second.filename, previous.second.bytes, previous.second.hash) &&
                             (if (b.animated) animatedConverter.issues(files.resource(previous.first,previous.second.filename)).isEmpty() else ExportProfile.assess(converter.facts(files.resource(previous.first, previous.second.filename))).compatibility == Compatibility.VALID)) {
                             files.copy(files.resource(previous.first, previous.second.filename), target); previous.second.quality
-                        } else if (b.animated) animatedConverter.convert(source,target) else converter.convert(source, target)
+                        } else if (b.animated) animatedConverter.convert(source,target) { p -> progress(itemProgress.visual(p)) } else converter.convert(source, target)
                         ExportSticker(sid, index, sticker.id, name, files.hash(target), target.length(), 512, 512, item.emojis, sticker.name.take(125), quality, sticker.asset.hash, sticker.name,
-                                libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,sid,index))
+                                libraryNow.memberships.firstOrNull { it.packId == b.pack.sourcePackId && it.stickerId == sticker.id }?.position, sticker.contentHash, sound = prepareSound(sticker,staged,sid,index) { p -> progress(itemProgress.audio(p)) })
                     } else {
                         val previous = b.history.firstOrNull { it.snapshot.id == item.snapshotId } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
                         val s = previous.stickers.firstOrNull { it.position == item.position } ?: throw ExportFailure(ExportIssue.INTEGRITY, index + 1)
@@ -259,9 +272,11 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
                     edit.name, edit.publisher, integrity = "VALID", sourceMode = mode, originName = local?.name, kind = b.pack.kind)
                 files.move(staged, sid)
                 val candidate = ExportBundle(b.pack, snapshot, rows)
+                progress(ExportProgress(rows.size,edit.items.size+1).stage(com.dmc.stickersfaciles.core.media.MediaStage.VALIDATING))
                 val errors = validate(candidate)
                 if (errors.isNotEmpty()) throw ExportFailure(errors.first().second, errors.first().first?.plus(1))
                 currentCoroutineContext().ensureActive()
+                progress(ExportProgress(rows.size,edit.items.size+1).stage(com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
                 withContext(NonCancellable) {
                     db.withTransaction {
                         // Optimistic conflict detection also protects callers using another repository instance.
@@ -285,7 +300,7 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
         return prepareUpdate(id, b.snapshot.id, ExportEdit(version.stickers.map { ExportEditItem(snapshotId = snapshotId, position = it.position, emojis = it.emojis) },
             old.name, old.publisher, iconSnapshotId = snapshotId), progress)
     }
-    suspend fun publish(id: String, snapshotId: String? = null) = withContext(Dispatchers.IO) {
+    suspend fun publish(id: String, snapshotId: String? = null, progress:(ExportProgress)->Unit = {}) = withContext(Dispatchers.IO) {
         mutex.withLock {
             initializeLocked()
             val b = dao.bundle(id) ?: throw ExportFailure(ExportIssue.INTEGRITY)
@@ -296,8 +311,10 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
             SoundExportAvailability.requirePublication(candidate.hasSound)
             val currentVersion = b.current?.snapshot?.version ?: 0
             if (b.pack.publishedSnapshot != version.snapshot.id && version.snapshot.version <= currentVersion) throw ExportFailure(ExportIssue.CONFLICT)
+            progress(ExportProgress().stage(com.dmc.stickersfaciles.core.media.MediaStage.VALIDATING))
             val errors = validate(candidate)
             if (errors.isNotEmpty()) throw ExportFailure(errors.first().second, errors.first().first?.plus(1))
+            progress(ExportProgress().stage(com.dmc.stickersfaciles.core.media.MediaStage.SAVING))
             db.withTransaction {
                 val active = dao.packs().count { it.publishedSnapshot != null && it.retiredAt == null }
                 val alreadyActive = b.pack.publishedSnapshot != null && b.pack.retiredAt == null
@@ -352,8 +369,12 @@ class ExportRepository(private val db: LibraryDatabase, private val library: Lib
         } catch(e:CancellationException) { throw e }
           catch(_:Exception) { throw ExportFailure(ExportIssue.ICON) }
     }
-    private suspend fun prepareSound(sticker:Sticker,staged:File,snapshot:String,index:Int):ExportSound? =
-        sticker.audio?.let { soundConverter.convert(sticker,library.file(it.path),staged,"s_${snapshot}_${index.toString().padStart(3,'0')}") }
+    private suspend fun prepareSound(sticker:Sticker,staged:File,snapshot:String,index:Int,
+        progress:(com.dmc.stickersfaciles.feature.editor.audio.AudioProgress)->Unit = {}):ExportSound? =
+        sticker.audio?.let {
+            progress(com.dmc.stickersfaciles.feature.editor.audio.AudioProgress(0,0))
+            soundConverter.convert(sticker,library.file(it.path),staged,"s_${snapshot}_${index.toString().padStart(3,'0')}",progress)
+        }
     private suspend fun copySound(snapshot:ExportSnapshot,sound:ExportSound?,staged:File,id:String,index:Int):ExportSound? {
         if(sound==null) return null
         if(!files.intact(snapshot,sound.name,sound.bytes,sound.hash)) throw ExportFailure(ExportIssue.INTEGRITY)

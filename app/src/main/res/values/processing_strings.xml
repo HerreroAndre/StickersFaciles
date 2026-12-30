@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="processing_title">Procesando stickers</string>
+    <string name="processing_item">Sticker %1$d</string>
+    <string name="processing_preparing">Preparando los archivos…</string>
+    <string name="processing_visual">Procesando la imagen o animación…</string>
+    <string name="processing_audio">Procesando el sonido…</string>
+    <string name="processing_validating">Comprobando el resultado…</string>
+    <string name="processing_saving">Guardando el resultado…</string>
+    <string name="processing_percent">Esta etapa: %1$d%%</string>
+    <string name="processing_attempt">Intento %1$d</string>
+    <string name="processing_elapsed">Tiempo transcurrido: %1$s</string>
+    <string name="processing_wait">Esperá a que termine. Tocar fuera de esta ventana no cancela la operación.</string>
+</resources>

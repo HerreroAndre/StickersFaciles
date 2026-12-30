@@ -48,7 +48,7 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
     private val diagnostic: (String) -> Unit = {}) {
     private val mutex = Mutex()
     suspend fun process(source: File, trackIndex: Int, selection: AudioSelection, target: AudioTarget,
-        workspace: AudioWorkspace, encoding: SoundEncoding? = null, progress: (AudioProgress) -> Unit = {}): AudioResult =
+        workspace: AudioWorkspace, encoding: SoundEncoding? = null, waveformRequired: Boolean = true, progress: (AudioProgress) -> Unit = {}): AudioResult =
         withContext(Dispatchers.IO) { mutex.withLock {
             val wav = workspace.fresh("wav"); val temporary = mutableListOf(wav)
             var published: File? = null
@@ -102,7 +102,8 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                     val gain = PcmAudio.normalizedGain(peak,selection.gain,selection.normalize)
                     val bytes = ByteArray(AudioCapabilities.BLOCK_SAMPLES*2)
                     var position = 0L
-                    while(position < count) {
+                    // Identity gain leaves every PCM16 sample unchanged; avoid a redundant read/write pass.
+                    while(gain != 1f && position < count) {
                         currentCoroutineContext().ensureActive()
                         val size = minOf(bytes.size.toLong(),(count-position)*2).toInt()
                         out.seek(44+position*2); out.readFully(bytes,0,size)
@@ -116,7 +117,8 @@ class AudioEngine(private val inspector: AudioInspector = AudioInspector(),
                 }
                 stage = "waveform"
                 PcmAudio.finishWav(wav,count)
-                val waveform = waveform(wav,count)
+                progress(AudioProgress(0,0)) // Remaining waveform/encoding/validation work has no reliable sample percentage.
+                val waveform = if(waveformRequired) waveform(wav,count) else emptyList()
                 var result = wav
                 var actualDuration = count * 1_000_000 / AudioCapabilities.RATE
                 if (encoding != null) {

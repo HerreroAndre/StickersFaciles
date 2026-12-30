@@ -2,6 +2,9 @@ package com.dmc.stickersfaciles.feature.editor.animation
 
 data class AnimationEncodingAttempt(val quality:Int,val minimumFrameMs:Int)
 object AnimationEncodingPolicy {
+    /** Plain exports need only 512px; custom rendering/crops retain source detail within the existing budget. */
+    fun decodeSide(target:AnimationTarget, needsSourceDetail:Boolean) =
+        if(target==AnimationTarget.WHATSAPP && !needsSourceDetail) AnimationCapabilities.WHATSAPP_SIDE else AnimationCapabilities.LOCAL_MAX_SIDE
     /** Preserve all planned timestamps before bounded temporal grouping; total duration never changes. */
     fun attempts(api:Int,target:AnimationTarget):List<AnimationEncodingAttempt> {
         val whatsapp=target==AnimationTarget.WHATSAPP
