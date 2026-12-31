@@ -21,10 +21,10 @@
     <string name="go_to_import">Ver opciones de importación</string>
     <string name="phase1_notice">La creación y la importación estarán disponibles en próximas fases.</string>
     <string name="packs_empty_title">Dale un lugar a tus ideas</string>
-    <string name="packs_empty_description">Los paquetes te permitirán organizar stickers por tema. Un mismo sticker podrá estar en varios paquetes sin duplicar su archivo.</string>
+    <string name="packs_empty_description">Creá un paquete para organizar tus stickers. Un mismo sticker puede estar en varios paquetes sin duplicar su archivo.</string>
     <string name="create_pack_pending">Crear paquete · Próximamente</string>
     <string name="packs_library_notice">Al eliminar un paquete, sus stickers permanecerán en la biblioteca.</string>
-    <string name="create_intro">Elige cómo quieres expresarte</string>
+    <string name="create_intro">Nuevo sticker</string>
     <string name="create_description">Estos son los tipos de creación previstos. Los editores todavía no están disponibles.</string>
     <string name="static_title">Sticker estático</string>
     <string name="static_description">Convierte una imagen en un sticker con texto, bordes y un fondo a tu gusto.</string>

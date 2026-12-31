@@ -54,6 +54,8 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         }
     }
     fun create(uri: String? = null, sticker: String? = null, animated: Boolean = false) = operation { activate(repository.create(uri, sticker, animated)) }
+    /** Entrada visual unificada: reutiliza la clasificación y validaciones reales existentes. */
+    fun createFromFile(uri: String) = operation { activate(repository.createForSound(uri)) }
     fun createVisualForSound(uri:String) = operation {
         activate(repository.createForSound(uri))
         _state.update { it.copy(soundTool=SoundToolState()) }

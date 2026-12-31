@@ -179,7 +179,7 @@ fun StickersFacilesApp(
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (route != "editor" && !isDetail) TopAppBar(
+            if (route != "editor" && !isDetail && route != MainDestination.PACKS.route) TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,

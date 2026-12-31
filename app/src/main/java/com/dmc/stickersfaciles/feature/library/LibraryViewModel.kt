@@ -51,6 +51,41 @@ class LibraryViewModel(val repository: LibraryRepository) : ViewModel() {
             catch (_: Exception) { _state.update { it.copy(error = true) } }
         }
     }
+    private val _packBusy = MutableStateFlow(false)
+    val packBusy = _packBusy.asStateFlow()
+
+    /** Serializa acciones de composición; callback de éxito solo después de persistir. */
+    fun packAction(onComplete: (Boolean) -> Unit = {}, block: suspend LibraryRepository.() -> Unit) {
+        if (!_packBusy.compareAndSet(false, true)) { onComplete(false); return }
+        viewModelScope.launch {
+            var success = false
+            try {
+                repository.block()
+                val persisted = repository.library.first()
+                _state.update { it.copy(library = persisted) }
+                success = true
+            }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _state.update { it.copy(error = true) } }
+            finally { _packBusy.value = false }
+            onComplete(success)
+        }
+    }
+    fun createPack(name: String, onCreated: (String) -> Unit) {
+        val id = java.util.UUID.randomUUID().toString()
+        packAction(onComplete = { if (it) onCreated(id) }) { savePack(id, name) }
+    }
+    fun movePackSticker(packId: String, stickerId: String, target: Int, expected: List<String>, onComplete: (Boolean) -> Unit) {
+        packAction(onComplete) {
+            val library = library.first()
+            val active = library.stickers.filter { it.deletedAt == null }.map { it.id }.toSet()
+            val current = library.memberships.filter { it.packId == packId && it.stickerId in active }
+                .sortedBy { it.position }.map { it.stickerId }
+            check(current == expected && stickerId in current && target in current.indices)
+            val offset = target - current.indexOf(stickerId)
+            if (offset != 0) move(packId, stickerId, offset)
+        }
+    }
     fun dismissError() { _state.update { it.copy(error = false) } }
     fun import(uris: List<String>) {
         if (importing?.isActive == true || uris.isEmpty()) return

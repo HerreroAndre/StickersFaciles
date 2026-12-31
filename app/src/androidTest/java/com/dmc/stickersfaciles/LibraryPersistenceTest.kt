@@ -50,6 +50,29 @@ class LibraryPersistenceTest {
         assertEquals(sticker.id, repo.library.first().stickers.single().id)
         assertEquals(0, repo.reconcile())
     }
+    @Test fun packOrderReopensWithoutDuplicatesAndLocalDeletionKeepsOriginal() = runBlocking {
+        repo.import(Uri.fromFile(png()).toString())
+        val original = database.libraryDao().stickers().single().sticker
+        database.libraryDao().insertSticker(original.copy(id = "second", name = "Dos"))
+        database.libraryDao().insertSticker(original.copy(id = "third", name = "Tres"))
+        repo.savePack("known-id", "Nuevo")
+        assertTrue(repo.library.first().memberships.isEmpty())
+        repo.membership(linkedSetOf(original.id, "second", "third"), "known-id", true)
+        repo.membership(setOf("second"), "known-id", true)
+        assertEquals(3, repo.library.first().memberships.size)
+        repo.move("known-id", original.id, 2)
+        val order = com.dmc.stickersfaciles.feature.packs.packMembers(repo.library.first(), "known-id").map { it.id }
+        assertEquals(listOf("second", "third", original.id), order)
+        database.close()
+        database = Room.databaseBuilder(context, LibraryDatabase::class.java, File(root, "test.db").path).build()
+        repo = RoomLibraryRepository(database, PrivateMediaStore(File(root, "media")), context.contentResolver)
+        assertEquals(order, com.dmc.stickersfaciles.feature.packs.packMembers(repo.library.first(), "known-id").map { it.id })
+        repo.deletePack("known-id")
+        val final = repo.library.first()
+        assertTrue(final.memberships.isEmpty())
+        assertEquals(3, final.stickers.size)
+        assertTrue(repo.file(final.stickers.first().asset.path).isFile)
+    }
     @Test fun favoritesLabelsAndMultiplePacksPreserveStickerAndFile() = runBlocking {
         repo.import(Uri.fromFile(png()).toString())
         val sticker = repo.library.first().stickers.single()

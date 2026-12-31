@@ -29,6 +29,7 @@ fun StickerPickerDialog(
     library: Library, vm: LibraryViewModel?, mode: StickerPickerMode,
     initialIds: Set<String> = emptySet(), allowedIds: Set<String>? = null,
     allowEmpty: Boolean = false, columns: Int = 2,
+    title: String? = null, explanation: String? = null,
     onDismiss: () -> Unit, onConfirm: (Set<String>) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -44,7 +45,7 @@ fun StickerPickerDialog(
         Surface(Modifier.fillMaxSize()) {
             Scaffold(
                 contentWindowInsets = WindowInsets.safeDrawing,
-                topBar = { TopAppBar(title = { Text(stringResource(R.string.library_picker_title)) },
+                topBar = { TopAppBar(title = { Text(title ?: stringResource(R.string.library_picker_title)) },
                     navigationIcon = { IconButton(onClick = onDismiss) {
                         Icon(AppIcons.Back, stringResource(R.string.navigate_back))
                     } }) },
@@ -67,6 +68,7 @@ fun StickerPickerDialog(
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
+                                explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                                 TextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag("picker_search"),
                                     label = { Text(stringResource(R.string.search_library)) }, singleLine = true)
                                 Text(stringResource(if (mode == StickerPickerMode.SINGLE)

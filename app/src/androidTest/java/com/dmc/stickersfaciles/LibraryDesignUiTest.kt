@@ -83,7 +83,7 @@ class LibraryDesignUiTest {
         app()
         compose.onNodeWithTag("nav_packs").performClick()
         compose.onNodeWithText("Grupo").performClick()
-        compose.onNodeWithText("Sol").performClick()
+        compose.onNodeWithTag("sticker_sol").performScrollTo().performClick()
         compose.onNodeWithTag("detail_edit").assertIsDisplayed()
         compose.onNodeWithTag("detail_export").assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()

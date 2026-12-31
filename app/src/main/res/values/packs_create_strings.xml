@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_actions">Acciones de %1$s</string>
+    <string name="pack_search">Buscar paquetes</string>
+    <string name="pack_no_results">No encontramos paquetes</string>
+    <string name="pack_search_hint">Probá con otro nombre o limpiá la búsqueda.</string>
+    <string name="pack_clear_search">Limpiar búsqueda</string>
+    <string name="pack_unavailable">Este paquete ya no está disponible</string>
+    <string name="pack_delete">Eliminar paquete</string>
+    <string name="pack_add">Añadir stickers</string>
+    <string name="pack_empty_hint">Añadí stickers de tu biblioteca. También podés conservar el paquete vacío.</string>
+    <string name="pack_empty_cover">Paquete vacío</string>
+    <string name="pack_local">Paquete local · independiente de WhatsApp</string>
+    <string name="pack_select_all">Seleccionar / deseleccionar todos los miembros</string>
+    <string name="pack_selected">Seleccionados: %1$d</string>
+    <string name="pack_trash">Mover a Papelera</string>
+    <string name="pack_reorder">Reordenar stickers</string>
+    <string name="pack_reorder_help">Arrastrá desde el control bajo cada sticker o usá Subir y Bajar. El orden se guarda al soltar; cancelá el gesto para conservar el anterior.</string>
+    <string name="pack_finish_order">Terminar de reordenar</string>
+    <string name="pack_drag">↕ Arrastrar</string>
+    <string name="pack_position">Posición %1$d de %2$d</string>
+    <string name="pack_add_notice">Elegí stickers nuevos para añadir. Los miembros actuales se conservan y no aparecen entre las opciones.</string>
+    <string name="pack_manage_notice">Editás la composición completa. Los miembros actuales están seleccionados; buscar no los deselecciona. Confirmar aplica las altas y bajas, sin borrar stickers de Biblioteca.</string>
+    <plurals name="pack_member_count">
+        <item quantity="one">%1$d sticker</item>
+        <item quantity="other">%1$d stickers</item>
+    </plurals>
+    <string name="create_visual_intro">Partí de una imagen o animación. Podés añadir sonido desde el editor.</string>
+    <string name="create_choose_file">Elegir archivo</string>
+    <string name="create_input_limits">PNG/JPEG/WebP estático: hasta 64 MiB. GIF: hasta 32 MiB; WebP animado o MP4: hasta 256 MiB. Fragmento local de hasta 30 s; para WhatsApp, hasta 10 s. Conservamos el original.</string>
+    <string name="create_more_formats">Formatos y límites de animación</string>
+    <string name="create_hide_formats">Ocultar detalles de animación</string>
+    <string name="create_recent_drafts">Borradores recientes</string>
+    <string name="create_drafts_notice">Tus proyectos guardados aparecen acá para continuar. El icono representa el contenido; no es una miniatura del archivo.</string>
+    <string name="create_draft_actions">Acciones del borrador %1$s</string>
+</resources>
