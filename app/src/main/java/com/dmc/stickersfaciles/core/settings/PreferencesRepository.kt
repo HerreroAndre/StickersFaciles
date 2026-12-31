@@ -6,4 +6,5 @@ interface PreferencesRepository {
     val preferences: Flow<AppPreferences>
     suspend fun setTheme(theme: AppTheme)
     suspend fun setDynamicColors(enabled: Boolean)
+    suspend fun setLibraryColumns(columns: Int)
 }

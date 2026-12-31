@@ -94,7 +94,7 @@
     <string name="import_summary">%1$d de %2$d · Importados: %3$d · Duplicados: %4$d · Errores: %5$d</string>
     <string name="import_failed_positions">No se pudieron importar los archivos en estas posiciones: %1$s. Comprueba su formato, acceso y espacio disponible.</string>
     <string name="import_cancelled">Importación cancelada. Los stickers ya importados se conservan.</string>
-    <string name="selection_count">%1$d seleccionados · Salir</string>
+    <string name="selection_count">Seleccionados: %1$d</string>
     <string name="no_results">No hay stickers que coincidan con estos filtros.</string>
     <string name="create_pack">Crear paquete</string>
     <string name="pack_name">Nombre del paquete</string>

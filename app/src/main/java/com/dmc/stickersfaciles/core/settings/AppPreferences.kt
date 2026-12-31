@@ -13,4 +13,7 @@ enum class AppTheme {
 data class AppPreferences(
     val theme: AppTheme = AppTheme.SYSTEM,
     val dynamicColors: Boolean = false,
+    val libraryColumns: Int = 2,
 )
+
+fun validLibraryColumns(value: Int): Int = if (value == 3) 3 else 2

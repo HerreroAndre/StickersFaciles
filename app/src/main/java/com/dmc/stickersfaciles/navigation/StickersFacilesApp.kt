@@ -47,7 +47,14 @@ import com.dmc.stickersfaciles.core.settings.AppTheme
 import com.dmc.stickersfaciles.core.ui.AppIcons
 import com.dmc.stickersfaciles.core.ui.AppSpacing
 import com.dmc.stickersfaciles.feature.editor.CreateScreen
-import com.dmc.stickersfaciles.feature.library.LibraryScreen
+import com.dmc.stickersfaciles.feature.library.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import com.dmc.stickersfaciles.feature.packs.PacksScreen
 import com.dmc.stickersfaciles.feature.settings.PreferencesError
 import com.dmc.stickersfaciles.feature.settings.SettingsScreen
@@ -85,6 +92,7 @@ fun StickersFacilesApp(
     editorViewModel: com.dmc.stickersfaciles.feature.editor.EditorViewModel? = null,
     showMainNavigation: Boolean = true,
     contextualBottomBar: (@Composable () -> Unit)? = null,
+    onLibraryColumnsChange: (Int) -> Unit = {},
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -92,6 +100,25 @@ fun StickersFacilesApp(
     }
 
     val navController = rememberNavController()
+    var libraryBrowser by rememberSaveable(stateSaver = LibraryBrowserSaver) { mutableStateOf(LibraryBrowserState()) }
+    var organizingIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val libraryState = libraryViewModel?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
+    val selectedIds = libraryBrowser.selection.ids.intersect(libraryBrowser.visible(libraryState.library).map { it.id }.toSet())
+    val snackbar = remember { SnackbarHostState() }
+    val undo = libraryViewModel?.trashUndo?.collectAsStateWithLifecycle()?.value
+    val movedMessage = stringResource(R.string.trash_moved)
+    val undoLabel = stringResource(R.string.trash_undo)
+    LaunchedEffect(undo) {
+        undo?.let { token ->
+            if (token.generations.isNotEmpty() && snackbar.showSnackbar(movedMessage, undoLabel,
+                    withDismissAction = true) == SnackbarResult.ActionPerformed) libraryViewModel.undoTrash(token)
+            libraryViewModel?.dismissUndo(token)
+        }
+    }
+    val openDetail: (String) -> Unit = { id ->
+        if (activeDetailSticker(libraryState.library, id) != null)
+            navController.navigate("sticker/" + android.net.Uri.encode(id)) { launchSingleTop = true }
+    }
     var exportSelection by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
     var exportName by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var managerPack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -109,7 +136,8 @@ fun StickersFacilesApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: MainDestination.LIBRARY.route
     val isCandidates = route == "candidates?source={source}"
-    val isSettings = route == "storage" || route == "trash" || route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
+    val isDetail = route == "sticker/{stickerId}"
+    val isSettings = isDetail || route == "storage" || route == "trash" || route == SETTINGS_ROUTE || isCandidates || route == "export" || route == "exportManager" || route == "editor"
     androidx.compose.runtime.LaunchedEffect(candidateRequest) {
         if (candidateRequest > 0) navController.navigate("candidates") { launchSingleTop = true }
     }
@@ -145,10 +173,13 @@ fun StickersFacilesApp(
         dismissButton = { androidx.compose.material3.TextButton(onClick = { libraryViewModel?.repository?.dismissTrashConflict() }) { Text(stringResource(R.string.cancel)) } })
     val current = MainDestination.entries.firstOrNull { it.route == route } ?: MainDestination.LIBRARY
 
+    if (organizingIds.isNotEmpty()) OrganizeDialog(organizingIds.toSet(), libraryState.library, libraryViewModel) { organizingIds = emptyList() }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (route != "editor") TopAppBar(
+            if (route != "editor" && !isDetail) TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -161,7 +192,7 @@ fun StickersFacilesApp(
                         else if (route == "export") R.string.export_action
                         else if (isCandidates) R.string.sync_candidates
                         else if (isSettings) R.string.settings_title
-                        else if (current == MainDestination.LIBRARY) R.string.app_name
+                        else if (current == MainDestination.LIBRARY) R.string.nav_library
                         else current.label
                     ), style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() })
@@ -189,6 +220,11 @@ fun StickersFacilesApp(
         bottomBar = {
             if (!isSettings) {
                 if (contextualBottomBar != null) contextualBottomBar()
+                else if (route == MainDestination.LIBRARY.route && libraryBrowser.selection.active)
+                    LibrarySelectionBar(selectedIds, libraryViewModel,
+                        onExit = { libraryBrowser = libraryBrowser.copy(selection = StickerSelection()) },
+                        onOrganize = { organizingIds = selectedIds.toList() },
+                        onExport = { openExport(selectedIds.toList(), "", null) })
                 else if (showMainNavigation) AppNavigationBar(route, navController::navigateMain)
             }
         },
@@ -205,12 +241,26 @@ fun StickersFacilesApp(
                     padding,
                     onCreate = { navController.navigateMain(MainDestination.CREATE) },
                     vm = libraryViewModel,
-                    onExport = openExport,
-                    onEdit = { id -> editorViewModel?.create(sticker = id); navController.navigate("editor") },
+                    onOpenDetail = openDetail,
+                    columns = settings.preferences.libraryColumns,
+                    onColumnsChange = onLibraryColumnsChange,
+                    columnsEnabled = settings.controlsEnabled,
+                    preferenceError = settings.error == PreferencesError.WRITE,
+                    browser = libraryBrowser,
+                    onBrowserChange = { libraryBrowser = it },
                 )
             }
-            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport, localPackRequest) }
+            composable(MainDestination.PACKS.route) { PacksScreen(padding, libraryViewModel, openExport, localPackRequest, onOpenDetail = openDetail) }
             composable(MainDestination.CREATE.route) { CreateScreen(padding, editorViewModel, libraryViewModel) { navController.navigate("editor") } }
+            composable("sticker/{stickerId}", arguments = listOf(androidx.navigation.navArgument("stickerId") {
+                type = androidx.navigation.NavType.StringType
+            })) { entry ->
+                StickerDetailScreen(entry.arguments?.getString("stickerId").orEmpty(),
+                    libraryState.library, libraryViewModel, padding,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { id -> editorViewModel?.create(sticker = id); navController.navigate("editor") },
+                    onExport = openExport, loading = libraryState.loading, error = libraryState.error)
+            }
             composable("editor") {
                 com.dmc.stickersfaciles.feature.editor.EditorScreen(padding, editorViewModel, libraryViewModel,
                     onClose = { navController.popBackStack() },
@@ -247,7 +297,7 @@ fun StickersFacilesApp(
                     val vm: com.dmc.stickersfaciles.feature.storage.StorageViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = factory)
                     com.dmc.stickersfaciles.feature.storage.StorageScreen(padding,vm,libraryViewModel,
                         onTrash = { navController.navigate("trash") },
-                        onEdit = { id -> editorViewModel?.create(sticker = id);navController.navigate("editor") })
+                        onOpenDetail = openDetail)
                 }
             }
             composable("trash") {

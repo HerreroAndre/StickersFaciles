@@ -57,6 +57,8 @@ class SettingsViewModel(
 
     fun setDynamicColors(enabled: Boolean) = save { repository.setDynamicColors(enabled) }
 
+    fun setLibraryColumns(columns: Int) = save { repository.setLibraryColumns(columns) }
+
     fun dismissWriteError() {
         if (uiState.value.error == PreferencesError.WRITE) {
             mutableState.update { it.copy(error = null) }

@@ -15,7 +15,7 @@ data class Tag(val id: String, val name: String)
 data class Membership(val packId: String, val stickerId: String, val position: Int)
 data class Label(val stickerId: String, val tagId: String)
 data class Library(val stickers: List<Sticker> = emptyList(), val packs: List<Pack> = emptyList(), val tags: List<Tag> = emptyList(), val memberships: List<Membership> = emptyList(), val labels: List<Label> = emptyList())
-data class LibraryFilter(val query: String = "", val type: StickerType? = null, val favorites: Boolean = false, val tagId: String? = null, val packId: String? = null) {
+data class LibraryFilter(val query: String = "", val type: StickerType? = null, val favorites: Boolean = false, val tagId: String? = null, val packId: String? = null, val soundOnly: Boolean = false) {
     fun apply(library: Library): List<Sticker> {
         val text = normalize(query)
         val matchingTags = library.tags.filter { normalize(it.name).contains(text) }.map { it.id }.toSet()
@@ -25,7 +25,7 @@ data class LibraryFilter(val query: String = "", val type: StickerType? = null, 
         val tagged = if (tagId == null) emptySet() else library.labels.filter { it.tagId == tagId }.map { it.stickerId }.toSet()
         val packed = if (packId == null) emptySet() else library.memberships.filter { it.packId == packId }.map { it.stickerId }.toSet()
         return library.stickers.filter { sticker ->
-            sticker.deletedAt == null && (type == null || if (type == StickerType.SOUND) sticker.hasSound else sticker.type == type) && (!favorites || sticker.favorite) &&
+            sticker.deletedAt == null && (!soundOnly || sticker.hasSound) && (type == null || if (type == StickerType.SOUND) sticker.hasSound else sticker.type == type) && (!favorites || sticker.favorite) &&
                 (tagId == null || sticker.id in tagged) && (packId == null || sticker.id in packed) &&
                 (text.isEmpty() || normalize(sticker.name).contains(text) || sticker.id in relatedMatches)
         }

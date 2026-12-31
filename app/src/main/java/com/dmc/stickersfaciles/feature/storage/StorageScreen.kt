@@ -20,12 +20,11 @@ import com.dmc.stickersfaciles.feature.library.*
 
 @Composable
 fun StorageScreen(padding: PaddingValues, vm: StorageViewModel, libraryVm: LibraryViewModel,
-    onTrash: () -> Unit, onEdit: (String) -> Unit) {
+    onTrash: () -> Unit, onOpenDetail: (String) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val library by libraryVm.state.collectAsStateWithLifecycle()
     var largest by rememberSaveable { mutableStateOf(false) }
     var problems by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatFileSize(context,bytes)
     val repair = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -92,7 +91,7 @@ fun StorageScreen(padding: PaddingValues, vm: StorageViewModel, libraryVm: Libra
                 TextButton(enabled = !state.busy,onClick = { repair.launch(arrayOf("image/*","audio/*")) }) { Text(stringResource(R.string.storage_repair)) }
             }
             items(library.library.stickers.filter { it.id in state.report?.media?.problemIds.orEmpty() },key = { "problem-" + it.id }) { sticker ->
-                TextButton(onClick = { selected = sticker.id }) { Text(sticker.name) }
+                TextButton(onClick = { onOpenDetail(sticker.id) }) { Text(sticker.name) }
             }
         }
         if(largest) {
@@ -103,15 +102,12 @@ fun StorageScreen(padding: PaddingValues, vm: StorageViewModel, libraryVm: Libra
             items(state.report?.media?.largest.orEmpty(),key = { it.id }) { sticker ->
                 if(library.library.stickers.any { it.id == sticker.id }) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.width(140.dp)) {
-                        StickerTile(sticker,libraryVm,false,{ selected = sticker.id },{ selected = sticker.id })
+                        StickerTile(sticker,libraryVm,false,{ onOpenDetail(sticker.id) },{ onOpenDetail(sticker.id) })
                     }
                     Text(stringResource(R.string.storage_size,size(stickerBytes(sticker))))
                 }
             }
         }
-    }
-    library.library.stickers.firstOrNull { it.id == selected }?.let { sticker ->
-        StickerDialog(sticker,library.library,libraryVm,onEdit = { onEdit(sticker.id) },onDismiss = { selected = null })
     }
     state.plan?.let { plan ->
         AlertDialog(onDismissRequest = vm::dismissPlan,title = { Text(stringResource(R.string.storage_clean)) },

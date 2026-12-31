@@ -12,6 +12,18 @@ import androidx.compose.ui.unit.dp
 
 // Geometría propia; Icon aplica el color semántico del tema.
 object AppIcons {
+    val Close = outline("Close") {
+        moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f)
+    }
+    val More = outline("More") {
+        moveTo(12f, 5f); lineTo(12f, 5.1f)
+        moveTo(12f, 12f); lineTo(12f, 12.1f)
+        moveTo(12f, 19f); lineTo(12f, 19.1f)
+    }
+    val Select = outline("Select") {
+        moveTo(4f, 4f); lineTo(20f, 4f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+        moveTo(8f, 12f); lineTo(11f, 15f); lineTo(17f, 8f)
+    }
     val Library = outline("Library") {
         moveTo(4f, 4f); lineTo(20f, 4f); lineTo(20f, 20f); lineTo(4f, 20f); close()
         moveTo(4f, 9f); lineTo(20f, 9f)

@@ -14,7 +14,7 @@ import com.dmc.stickersfaciles.core.library.*
 import com.dmc.stickersfaciles.feature.library.*
 
 @Composable
-fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }, initialPackId: String? = null) {
+fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: (List<String>, String, String?) -> Unit = { _, _, _ -> }, initialPackId: String? = null, onOpenDetail: (String) -> Unit = {}) {
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val library = state.library
     var activeId by rememberSaveable(initialPackId) { mutableStateOf(initialPackId) }
@@ -22,7 +22,6 @@ fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: 
     var editing by remember { mutableStateOf<Pack?>(null) }
     var deleting by remember { mutableStateOf<Pack?>(null) }
     var picker by remember { mutableStateOf(false) }
-    var detail by rememberSaveable { mutableStateOf<String?>(null) }
     val active = library.packs.firstOrNull { it.id == activeId }
     androidx.activity.compose.BackHandler(active != null) { activeId = null }
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,7 +68,7 @@ fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(members, key = { it.stickerId }) { member ->
                     library.stickers.firstOrNull { it.id == member.stickerId }?.let { sticker ->
-                        Card(onClick = { detail = sticker.id }) {
+                        Card(onClick = { onOpenDetail(sticker.id) }) {
                             Column(Modifier.padding(8.dp)) {
                                 Row {
                                     MediaPreview(sticker, vm?.repository?.file(sticker.asset.path), false, Modifier.size(72.dp))
@@ -95,7 +94,6 @@ fun PacksScreen(padding: PaddingValues, vm: LibraryViewModel? = null, onExport: 
         vm?.action { deletePack(pack.id) }; activeId = null
     } }
     if (picker && active != null) PackContentDialog(active, library, vm) { picker = false }
-    library.stickers.firstOrNull { it.id == detail }?.let { StickerDialog(it, library, vm, onExport = { onExport(listOf(it.id), it.name, null) }) { detail = null } }
 }
 
 @Composable

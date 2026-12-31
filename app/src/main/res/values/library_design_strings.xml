@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_filters">Filtros</string>
+    <string name="library_clear_filters">Limpiar filtros</string>
+    <string name="library_active_filters">Filtros activos: %1$d</string>
+    <string name="library_visual_type">Tipo visual</string>
+    <string name="library_audio_only">Solo con sonido</string>
+    <string name="library_all_tags">Cualquier etiqueta</string>
+    <string name="library_all_packs">Cualquier paquete</string>
+    <string name="library_columns">Columnas: %1$d</string>
+    <string name="library_columns_adapted">Columnas elegidas: %1$d. Columnas visibles: %2$d.</string>
+    <plurals name="library_columns_choice">
+        <item quantity="one">%1$d columna</item>
+        <item quantity="other">%1$d columnas</item>
+    </plurals>
+    <string name="library_select">Seleccionar stickers</string>
+    <string name="library_exit_selection">Salir de selección</string>
+    <string name="library_select_results">Seleccionar resultados (%1$d)</string>
+    <string name="library_deselect_results">Deseleccionar resultados</string>
+    <string name="library_selection_scope">La selección incluye solo los resultados actuales.</string>
+    <string name="library_more">Más acciones</string>
+    <string name="library_gallery_empty_description">Importá archivos o creá tu primer sticker.</string>
+    <string name="library_no_results_description">Probá otra búsqueda o limpiá los filtros.</string>
+    <string name="library_operation_error">No se pudo completar la operación. Podés reintentar.</string>
+    <string name="library_import_compact">Importar</string>
+    <string name="library_technical_info">Información técnica</string>
+    <string name="library_detail_title">Sticker</string>
+    <string name="library_detail_unavailable">Este sticker ya no está disponible en la biblioteca activa.</string>
+    <string name="library_play_sticker">Reproducir sticker</string>
+    <string name="library_stop_sticker">Detener sticker</string>
+    <string name="library_rename_save">Guardar nombre</string>
+    <string name="library_manage_tags">Administrar etiquetas</string>
+    <string name="library_no_assignments">Todavía no hay elementos para asignar.</string>
+    <string name="library_assignments_applied">Los cambios de organización se aplican al elegir cada opción.</string>
+    <string name="library_selected_empty">Elegí al menos un sticker.</string>
+    <string name="library_picker_title">Elegí stickers</string>
+    <string name="library_picker_confirm">Confirmar selección (%1$d)</string>
+    <string name="library_picker_single">Elegí un sticker y confirmá.</string>
+    <string name="library_picker_multiple">Podés elegir varios stickers; la búsqueda conserva tu selección.</string>
+    <string name="library_preference_error">No se pudo guardar la cantidad de columnas.</string>
+</resources>

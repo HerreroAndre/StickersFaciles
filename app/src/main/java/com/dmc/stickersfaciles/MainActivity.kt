@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                     versionName = versionName,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorsChange = settingsViewModel::setDynamicColors,
+                    onLibraryColumnsChange = settingsViewModel::setLibraryColumns,
                     onRetryPreferences = settingsViewModel::retryLoading,
                     onDismissError = settingsViewModel::dismissWriteError,
                 )

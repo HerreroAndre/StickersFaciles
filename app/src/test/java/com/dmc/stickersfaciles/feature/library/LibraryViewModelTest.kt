@@ -17,6 +17,10 @@ class LibraryViewModelTest {
         var failRead = false
         val calls = mutableListOf<String>()
         var missing = 0
+        var favoriteChange: Pair<Set<String>, Boolean>? = null
+        val labelChanges = mutableListOf<Triple<Set<String>, String, Boolean>>()
+        val packChanges = mutableListOf<Triple<Set<String>, String, Boolean>>()
+        var trashed = emptySet<String>()
         override suspend fun reconcile() = missing
         override suspend fun import(source: String): Boolean {
             calls += source
@@ -26,15 +30,60 @@ class LibraryViewModelTest {
         }
         override fun file(path: String) = File(path)
         override suspend fun renameSticker(id: String, name: String) { throw IOException() }
-        override suspend fun favorite(ids: Set<String>, value: Boolean) {}
+        override suspend fun favorite(ids: Set<String>, value: Boolean) { favoriteChange = ids.toSet() to value }
+        override suspend fun moveToTrash(ids: Set<String>): TrashToken {
+            trashed = ids.toSet(); return TrashToken(ids.associateWith { 1L })
+        }
         override suspend fun saveTag(id: String?, name: String) {}
         override suspend fun deleteTag(id: String) {}
-        override suspend fun label(ids: Set<String>, tagId: String, assigned: Boolean) {}
+        override suspend fun label(ids: Set<String>, tagId: String, assigned: Boolean) { labelChanges += Triple(ids.toSet(), tagId, assigned) }
         override suspend fun savePack(id: String?, name: String) {}
         override suspend fun deletePack(id: String) {}
-        override suspend fun membership(ids: Set<String>, packId: String, assigned: Boolean) {}
+        override suspend fun membership(ids: Set<String>, packId: String, assigned: Boolean) { packChanges += Triple(ids.toSet(), packId, assigned) }
         override suspend fun move(packId: String, stickerId: String, offset: Int) {}
     }
+    @Test fun bulkFavoritesUseExactlyTheRequestedIdentities() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakeRepository()
+            val vm = LibraryViewModel(repo)
+            vm.action { favorite(setOf("a", "b"), true) }
+            runCurrent()
+            assertEquals(setOf("a", "b") to true, repo.favoriteChange)
+            vm.action { favorite(setOf("b"), false) }
+            runCurrent()
+            assertEquals(setOf("b") to false, repo.favoriteChange)
+        } finally { Dispatchers.resetMain() }
+    }
+    @Test fun organizationDelegatesAssignAndRemoveWithoutDeletingStickers() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakeRepository()
+            val vm = LibraryViewModel(repo)
+            vm.action { membership(setOf("a", "b"), "pack", true); label(setOf("a", "b"), "tag", true) }
+            runCurrent()
+            vm.action { membership(setOf("b"), "pack", false); label(setOf("a"), "tag", false) }
+            runCurrent()
+            assertEquals(listOf(Triple(setOf("a", "b"), "pack", true), Triple(setOf("b"), "pack", false)), repo.packChanges)
+            assertEquals(listOf(Triple(setOf("a", "b"), "tag", true), Triple(setOf("a"), "tag", false)), repo.labelChanges)
+            assertTrue(repo.trashed.isEmpty())
+        } finally { Dispatchers.resetMain() }
+    }
+    @Test fun bulkTrashExposesUndoTokenForExactSelection() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakeRepository()
+            val vm = LibraryViewModel(repo)
+            vm.trash(setOf("a", "b"))
+            runCurrent()
+            assertEquals(setOf("a", "b"), repo.trashed)
+            val token = requireNotNull(vm.trashUndo.value)
+            assertEquals(setOf("a", "b"), token.generations.keys)
+            vm.dismissUndo(token)
+            assertNull(vm.trashUndo.value)
+        } finally { Dispatchers.resetMain() }
+    }
+
     @Test fun observesRepositoryAndRecoversFromReadError() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {

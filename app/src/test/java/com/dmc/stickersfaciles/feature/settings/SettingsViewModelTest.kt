@@ -118,6 +118,32 @@ class SettingsViewModelTest {
         assertEquals(AppPreferences(AppTheme.DARK, false), model.uiState.value.preferences)
     }
 
+    @Test fun columnPreferenceComesFromSavedEmission() = runTest(dispatcher) {
+        val repository = FakeRepository(AppPreferences(AppTheme.DARK, true))
+        val model = model(repository)
+        advanceUntilIdle()
+        model.setLibraryColumns(3)
+        advanceUntilIdle()
+        assertEquals(AppPreferences(AppTheme.DARK, true, 3), model.uiState.value.preferences)
+        assertFalse(model.uiState.value.isSaving)
+    }
+
+    @Test fun columnWriteFailureKeepsSavedValueAndCanRetry() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val model = model(repository)
+        advanceUntilIdle()
+        repository.failWrite = true
+        model.setLibraryColumns(3)
+        advanceUntilIdle()
+        assertEquals(2, model.uiState.value.preferences.libraryColumns)
+        assertEquals(PreferencesError.WRITE, model.uiState.value.error)
+        repository.failWrite = false
+        model.setLibraryColumns(3)
+        advanceUntilIdle()
+        assertEquals(3, model.uiState.value.preferences.libraryColumns)
+        assertNull(model.uiState.value.error)
+    }
+
     private class FakeRepository(initial: AppPreferences = AppPreferences()) : PreferencesRepository {
         val values = MutableStateFlow(initial)
         var failRead = false
@@ -135,6 +161,10 @@ class SettingsViewModelTest {
         override suspend fun setDynamicColors(enabled: Boolean) {
             beforeWrite()
             values.value = values.value.copy(dynamicColors = enabled)
+        }
+        override suspend fun setLibraryColumns(columns: Int) {
+            beforeWrite()
+            values.value = values.value.copy(libraryColumns = com.dmc.stickersfaciles.core.settings.validLibraryColumns(columns))
         }
         private suspend fun beforeWrite() {
             writeGate?.await()

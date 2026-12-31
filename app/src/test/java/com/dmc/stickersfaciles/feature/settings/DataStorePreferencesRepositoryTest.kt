@@ -124,6 +124,49 @@ class DataStorePreferencesRepositoryTest {
         }
     }
 
+    @Test fun columnsSurviveReopeningAndPreserveOtherVisualChoices() = runTest {
+        val file = File(temporaryFolder.root, "columns.preferences_pb")
+        val firstJob = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(StandardTestDispatcher(testScheduler) + firstJob),
+            ) { file }
+            val repository = DataStorePreferencesRepository(store)
+            assertEquals(2, repository.preferences.first().libraryColumns)
+            repository.setTheme(AppTheme.DARK)
+            repository.setDynamicColors(true)
+            repository.setLibraryColumns(3)
+        } finally { firstJob.cancelAndJoin() }
+        val job = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(StandardTestDispatcher(testScheduler) + job),
+            ) { file }
+            val repository = DataStorePreferencesRepository(store)
+            assertEquals(AppPreferences(AppTheme.DARK, true, 3), repository.preferences.first())
+            repository.setTheme(AppTheme.LIGHT)
+            assertEquals(AppPreferences(AppTheme.LIGHT, true, 3), repository.preferences.first())
+            repository.setLibraryColumns(2)
+            assertEquals(AppPreferences(AppTheme.LIGHT, true, 2), repository.preferences.first())
+        } finally { job.cancelAndJoin() }
+    }
+
+    @Test fun malformedColumnPreferenceFallsBackWithoutResettingExistingChoices() = runTest {
+        val job = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(StandardTestDispatcher(testScheduler) + job),
+            ) { File(temporaryFolder.root, "invalid_columns.preferences_pb") }
+            val repository = DataStorePreferencesRepository(store)
+            repository.setDynamicColors(true)
+            store.edit { it[androidx.datastore.preferences.core.intPreferencesKey("library_columns")] = 99 }
+            assertEquals(AppPreferences(AppTheme.SYSTEM, true, 2), repository.preferences.first())
+            assertEquals(99, store.data.first()[androidx.datastore.preferences.core.intPreferencesKey("library_columns")])
+            repository.setLibraryColumns(-1)
+            assertEquals(AppPreferences(AppTheme.SYSTEM, true, 2), repository.preferences.first())
+        } finally { job.cancelAndJoin() }
+    }
+
     @Test fun unknownThemeFallsBackWithoutDiscardingOtherSettings() = runTest {
         val job = SupervisorJob()
         try {

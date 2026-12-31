@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -46,13 +47,17 @@ class FoundationsUiTest {
     @Test fun tabsAvoidDuplicatesAndBackReturnsToLibrary() {
         compose.setContent { App() }
         compose.onNodeWithTag("nav_library").assertIsSelected()
+        compose.onNodeWithTag("library_filters").performClick()
         compose.onNodeWithText(text(R.string.filter_animated)).performClick()
+        compose.onNodeWithText(text(R.string.close)).performClick()
         compose.onNodeWithTag("nav_packs").performClick()
         compose.onNodeWithText(text(R.string.packs_empty_title)).assertIsDisplayed()
         compose.onNodeWithTag("nav_packs").performClick()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("nav_library").assertIsSelected()
+        compose.onNodeWithTag("library_filters").performClick()
         compose.onNodeWithText(text(R.string.filter_animated)).assertIsSelected()
+        compose.onNodeWithText(text(R.string.close)).performClick()
         compose.onNodeWithTag("nav_create").performClick()
         compose.onNodeWithText(text(R.string.create_intro)).assertIsDisplayed()
         compose.onNodeWithTag("nav_whatsapp").performClick()
@@ -61,22 +66,27 @@ class FoundationsUiTest {
 
     @Test fun libraryKeepsCreateNavigationAndExposesManualImport() {
         compose.setContent { App() }
+        compose.onNodeWithTag("library_more").performClick()
         compose.onNodeWithText(text(R.string.create_sticker)).performClick()
         compose.onNodeWithTag("nav_create").assertIsSelected()
         compose.onNodeWithTag("nav_library").performClick()
-        compose.onNodeWithText(text(R.string.import_files)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.library_import_compact)).assertIsDisplayed()
         // El selector SAF y sus proveedores se comprobarán manualmente en Fase 6.
     }
 
     @Test fun destinationAndFilterSurviveSavedStateRestoration() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
-        compose.onNodeWithText(text(R.string.filter_sound)).performClick()
+        compose.onNodeWithTag("library_filters").performClick()
+        compose.onNodeWithText(text(R.string.library_audio_only)).performClick()
+        compose.onNodeWithText(text(R.string.close)).performClick()
         compose.onNodeWithTag("nav_packs").performClick()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("nav_packs").assertIsSelected()
         compose.onNodeWithTag("nav_library").performClick()
-        compose.onNodeWithText(text(R.string.filter_sound)).assertIsSelected()
+        compose.onNodeWithTag("library_filters").performClick()
+        compose.onNodeWithText(text(R.string.library_audio_only)).assertIsOn()
+        compose.onNodeWithText(text(R.string.close)).performClick()
     }
 
     @Test fun settingsSelectionAndToolbarBackWork() {

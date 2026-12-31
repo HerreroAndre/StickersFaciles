@@ -78,6 +78,28 @@ class LibraryPersistenceTest {
         assertTrue(repo.library.first().memberships.isEmpty())
         assertTrue(repo.file(sticker.asset.path).exists())
     }
+    @Test fun bulkOrganizationAndRemovingASubsetPreserveOtherRelationsAndBytes() = runBlocking {
+        repo.import(Uri.fromFile(png()).toString())
+        val original = database.libraryDao().stickers().single().sticker
+        database.libraryDao().insertSticker(original.copy(id = "bulk-copy", name = "Segunda"))
+        repo.savePack(null, "Grupo"); repo.saveTag(null, "Etiqueta")
+        var current = repo.library.first()
+        val pack = current.packs.single()
+        val tag = current.tags.single()
+        val ids = setOf(original.id, "bulk-copy")
+        repo.membership(ids, pack.id, true)
+        repo.label(ids, tag.id, true)
+        repo.membership(setOf("bulk-copy"), pack.id, false)
+        repo.label(setOf(original.id), tag.id, false)
+        current = repo.library.first()
+        assertEquals(ids, current.stickers.map { it.id }.toSet())
+        assertEquals(listOf(original.id), current.memberships.map { it.stickerId })
+        assertEquals(listOf("bulk-copy"), current.labels.map { it.stickerId })
+        assertEquals(1, database.libraryDao().assets().size)
+        assertTrue(repo.file(current.stickers.first().asset.path).exists())
+        assertTrue(current.stickers.all { it.deletedAt == null })
+    }
+
     @Test fun orderingAndLogicalIdentityDoNotDuplicateMedia() = runBlocking {
         repo.import(Uri.fromFile(png()).toString())
         val dao = database.libraryDao()
