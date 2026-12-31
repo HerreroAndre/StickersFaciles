@@ -12,5 +12,5 @@ enum class AppTheme {
 
 data class AppPreferences(
     val theme: AppTheme = AppTheme.SYSTEM,
-    val dynamicColors: Boolean = true,
+    val dynamicColors: Boolean = false,
 )

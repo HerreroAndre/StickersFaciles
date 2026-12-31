@@ -29,5 +29,7 @@ secrets.properties
 /local-media/
 /local-backups/
 
-# Documentación local (los Markdown ya versionados requieren dejar de seguirlos en el índice)
+# Documentación local (los archivos ya versionados requieren autorización para retirarlos del índice)
+/design/
+/docs/
 *.md

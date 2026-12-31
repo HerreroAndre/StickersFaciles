@@ -18,7 +18,8 @@ class DataStorePreferencesRepository(
     override val preferences: Flow<AppPreferences> = store.data.map { values ->
         AppPreferences(
             theme = AppTheme.entries.firstOrNull { it.name == values[THEME] } ?: AppTheme.SYSTEM,
-            dynamicColors = values[DYNAMIC_COLORS] ?: true,
+            // Solo la ausencia de una elección usa Jade; true/false guardados se conservan.
+            dynamicColors = values[DYNAMIC_COLORS] ?: AppPreferences().dynamicColors,
         )
     }.distinctUntilChanged()
 

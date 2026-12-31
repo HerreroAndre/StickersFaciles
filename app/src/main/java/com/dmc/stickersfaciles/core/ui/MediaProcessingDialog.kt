@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.dmc.stickersfaciles.R
 import com.dmc.stickersfaciles.core.media.*
@@ -30,7 +29,7 @@ fun MediaProcessingDialog(progress: MediaProgress, detail:String? = null, onCanc
         properties = DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
         title = { Text(stringResource(R.string.processing_title)) },
         text = {
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(AppSpacing.compact)) {
                 detail?.let { Text(it,style=MaterialTheme.typography.labelLarge) }
                 Text(stringResource(when(progress.stage) {
                     MediaStage.PREPARING -> R.string.processing_preparing

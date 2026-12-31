@@ -7,14 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
+import com.dmc.stickersfaciles.core.ui.ErrorMessage
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,7 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TopAppBarDefaults
+import com.dmc.stickersfaciles.core.ui.AppDimensions
+import com.dmc.stickersfaciles.core.ui.AppMotion
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
@@ -48,7 +54,7 @@ import com.dmc.stickersfaciles.feature.settings.SettingsScreen
 import com.dmc.stickersfaciles.feature.settings.SettingsUiState
 import com.dmc.stickersfaciles.feature.whatsapp.WhatsAppScreen
 
-private enum class MainDestination(val route: String, val label: Int) {
+internal enum class MainDestination(val route: String, val label: Int) {
     LIBRARY("library", R.string.nav_library),
     PACKS("packs", R.string.nav_packs),
     CREATE("create", R.string.nav_create),
@@ -77,6 +83,8 @@ fun StickersFacilesApp(
     onSharedDraftOpened: (String) -> Unit = {},
     exportViewModel: com.dmc.stickersfaciles.feature.whatsapp.export.ExportViewModel? = null,
     editorViewModel: com.dmc.stickersfaciles.feature.editor.EditorViewModel? = null,
+    showMainNavigation: Boolean = true,
+    contextualBottomBar: (@Composable () -> Unit)? = null,
 ) {
     if (settings.isLoading || settings.error == PreferencesError.READ) {
         PreferencesStartup(settings.isLoading, onRetryPreferences)
@@ -141,6 +149,10 @@ fun StickersFacilesApp(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             if (route != "editor") TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
                 title = {
                     Text(stringResource(
                         if (route == "storage") R.string.storage_title
@@ -151,12 +163,14 @@ fun StickersFacilesApp(
                         else if (isSettings) R.string.settings_title
                         else if (current == MainDestination.LIBRARY) R.string.app_name
                         else current.label
-                    ))
+                    ), style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() })
                 },
                 navigationIcon = {
                     if (isSettings) {
                         IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(AppIcons.Back, contentDescription = stringResource(R.string.navigate_back))
+                            Icon(AppIcons.Back, contentDescription = stringResource(R.string.navigate_back),
+                                modifier = Modifier.size(AppDimensions.icon))
                         }
                     }
                 },
@@ -165,7 +179,8 @@ fun StickersFacilesApp(
                         IconButton(onClick = {
                             navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
                         }) {
-                            Icon(AppIcons.Settings, contentDescription = stringResource(R.string.open_settings))
+                            Icon(AppIcons.Settings, contentDescription = stringResource(R.string.open_settings),
+                                modifier = Modifier.size(AppDimensions.icon))
                         }
                     }
                 },
@@ -173,31 +188,18 @@ fun StickersFacilesApp(
         },
         bottomBar = {
             if (!isSettings) {
-                NavigationBar {
-                    MainDestination.entries.forEach { destination ->
-                        NavigationBarItem(
-                            modifier = Modifier.testTag("nav_" + destination.route),
-                            selected = route == destination.route,
-                            onClick = { navController.navigateMain(destination) },
-                            icon = {
-                                Icon(
-                                    imageVector = when (destination) {
-                                        MainDestination.LIBRARY -> AppIcons.Library
-                                        MainDestination.PACKS -> AppIcons.Packs
-                                        MainDestination.CREATE -> AppIcons.Create
-                                        MainDestination.WHATSAPP -> AppIcons.Chat
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(destination.label)) },
-                        )
-                    }
-                }
+                if (contextualBottomBar != null) contextualBottomBar()
+                else if (showMainNavigation) AppNavigationBar(route, navController::navigateMain)
             }
         },
     ) { padding ->
-        NavHost(navController, startDestination = MainDestination.LIBRARY.route) {
+        NavHost(
+            navController, startDestination = MainDestination.LIBRARY.route,
+            enterTransition = { fadeIn(tween(AppMotion.navigationMillis)) },
+            exitTransition = { fadeOut(tween(AppMotion.navigationMillis)) },
+            popEnterTransition = { fadeIn(tween(AppMotion.navigationMillis)) },
+            popExitTransition = { fadeOut(tween(AppMotion.navigationMillis)) },
+        ) {
             composable(MainDestination.LIBRARY.route) {
                 LibraryScreen(
                     padding,
@@ -288,11 +290,11 @@ private fun PreferencesStartup(isLoading: Boolean, onRetry: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (isLoading) CircularProgressIndicator()
-            Text(
-                stringResource(if (isLoading) R.string.loading_preferences else R.string.preferences_read_error),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            if (!isLoading) Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            if (isLoading) {
+                Text(stringResource(R.string.loading_preferences), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                ErrorMessage(stringResource(R.string.preferences_read_error), onRetry)
+            }
         }
     }
 }

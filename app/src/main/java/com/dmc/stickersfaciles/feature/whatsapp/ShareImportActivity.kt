@@ -53,7 +53,14 @@ class ShareImportActivity : ComponentActivity() {
             }
             val preferences by (application as StickersFacilesApplication).preferencesRepository.preferences
                 .collectAsStateWithLifecycle(com.dmc.stickersfaciles.core.settings.AppPreferences())
-            StickersFacilesTheme(darkTheme = preferences.theme.isDark(androidx.compose.foundation.isSystemInDarkTheme()), dynamicColor = preferences.dynamicColors) {
+            val darkTheme = preferences.theme.isDark(androidx.compose.foundation.isSystemInDarkTheme())
+            SideEffect {
+                val style = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT,
+                    android.graphics.Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                window.isNavigationBarContrastEnforced = false
+            }
+            StickersFacilesTheme(darkTheme = darkTheme, dynamicColor = preferences.dynamicColors) {
             if(conflicts.isNotEmpty()) AlertDialog(
                 onDismissRequest = repository::dismissTrashConflict,
                 title = { Text(stringResource(R.string.trash_title)) },
@@ -66,8 +73,8 @@ class ShareImportActivity : ComponentActivity() {
                     finish()
                 }) { Text(stringResource(R.string.trash_review)) } },
                 dismissButton = { TextButton(onClick = repository::dismissTrashConflict) { Text(stringResource(R.string.cancel)) } })
-                Scaffold { padding ->
-                    LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+                    LazyColumn(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Text(stringResource(R.string.share_title), style = MaterialTheme.typography.headlineSmall)

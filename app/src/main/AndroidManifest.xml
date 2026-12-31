@@ -38,6 +38,7 @@
             <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove" />
         </provider>
         <activity android:name=".feature.whatsapp.ShareImportActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:theme="@style/Theme.StickersFaciles">
             <intent-filter>

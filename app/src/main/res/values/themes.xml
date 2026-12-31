@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.StickersFaciles" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Antes de cargar DataStore, el arranque sigue el modo del sistema. Compose aplica luego
+         la elección persistida (también si es distinta al sistema). El launcher no cambia. -->
+    <style name="Theme.StickersFaciles" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F9F8</item>
+        <item name="android:colorAccent">#287C6D</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
 </resources>

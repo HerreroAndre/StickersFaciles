@@ -1,0 +1,30 @@
+Bundled interface fonts — Stickers Fáciles
+
+Source repository: https://github.com/google/fonts
+Revision: d50d12f162efc7bde4ce60f64b03949c56c9f317
+Retrieved: 2026-12-31
+Both TrueType variable fonts are bundled locally, unmodified. No runtime font downloads.
+
+Manrope:
+  Source path: ofl/manrope/Manrope[wght].ttf
+  Local path: res/font/manrope_variable.ttf
+  Bytes: 164700
+  SHA-256: 3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6
+  License: OFL-MANROPE.txt (SIL Open Font License 1.1)
+  License copyright: Copyright 2018 The Manrope Project Authors
+  Package metadata copyright: Copyright 2019 The Manrope Project Authors
+  Authors/project: https://github.com/googlefonts/manrope
+  Weight axis: 200–800; UI uses 400/500/600.
+
+Roboto:
+  Source path: ofl/roboto/Roboto[wdth,wght].ttf
+  Local path: res/font/roboto_variable.ttf
+  Bytes: 488584
+  SHA-256: d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134
+  License: OFL-ROBOTO.txt (SIL Open Font License 1.1)
+  Copyright 2011 The Roboto Project Authors
+  Authors/project: https://github.com/googlefonts/roboto-classic
+  Weight axis: 100–900; UI uses 400/500. Width axis: 75–100; UI uses 100.
+
+The font binaries retain their original names, copyright and licensing metadata.
+Complete licenses accompany the fonts in this APK under assets/licenses.
