@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_title">Editor</string>
+    <string name="studio_adjust">Ajustar</string>
+    <string name="studio_more">Más</string>
+    <string name="studio_expand">Expandir controles</string>
+    <string name="studio_collapse">Plegar controles</string>
+    <string name="studio_panel_expanded">Panel expandido</string>
+    <string name="studio_panel_collapsed">Panel plegado; los cambios provisionales se conservan</string>
+    <string name="studio_crop_pending">Aplicá o cancelá el recorte para continuar.</string>
+    <string name="studio_sound_pending">Sonido tiene una edición pendiente. Aplicá o cancelá desde sus controles para cambiar de herramienta o salir.</string>
+    <string name="studio_recording_panel">Terminá la grabación antes de plegar los controles.</string>
+    <string name="studio_manual_background">Edición manual del fondo</string>
+    <string name="studio_manual_hide">Ocultar ajustes manuales</string>
+    <string name="studio_layer_style">Fuente, color y contorno</string>
+    <string name="studio_layer_transform">Tamaño y giro</string>
+    <string name="studio_precision">Ajustes de precisión</string>
+    <string name="studio_layers_empty">Añadí texto o emojis para administrar sus capas.</string>
+    <string name="studio_canvas_help">Gestos del lienzo</string>
+    <string name="studio_layer_actions">Acciones de la capa %1$s</string>
+</resources>

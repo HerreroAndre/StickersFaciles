@@ -1,8 +1,6 @@
 package com.dmc.stickersfaciles.feature.editor
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,93 +22,18 @@ fun EditorScreen(padding: PaddingValues, vm: EditorViewModel?, libraryVm: Librar
     val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: EditorUiState()
     val library = libraryVm?.state?.collectAsStateWithLifecycle()?.value?.library ?: com.dmc.stickersfaciles.core.library.Library()
     val p = state.project
-    var advancedTools by rememberSaveable(p?.id) { mutableStateOf(false) }
-    var tool by rememberSaveable(p?.id) { mutableIntStateOf(-1) }
-    LaunchedEffect(p?.id,state.soundTool!=null) { if(state.soundTool!=null) tool=10 }
-    var selected by rememberSaveable(p?.id) { mutableStateOf<String?>(null) }
-    var crop by remember(p?.id) { mutableStateOf(p?.recipe?.crop ?: EditCrop()) }
-    var cropRatio by remember(p?.id) { mutableStateOf<Float?>(null) }
-    var viewportReset by remember { mutableIntStateOf(0) }
-    fun updateCrop(next: EditCrop) {
-        val project = p ?: return
-        val adjusted = cropRatio?.let { EditGeometry.proportionalCrop(next, it, project.sourceWidth, project.sourceHeight) } ?: next
-        if (adjusted.valid()) crop = adjusted
-    }
-    var brush by rememberSaveable { mutableFloatStateOf(.04f) }
-    var soft by rememberSaveable { mutableFloatStateOf(.5f) }
-    var restore by rememberSaveable { mutableStateOf(false) }
-    var save by rememberSaveable { mutableStateOf(false) }
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle,vm) {
-        val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm?.pause();vm?.persistOnStop() }
+    var save by rememberSaveable(p?.id) { mutableStateOf(false) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, vm) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm?.pause(); vm?.persistOnStop() }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer);vm?.persistOnStop() }
+        onDispose { lifecycle.removeObserver(observer); vm?.persistOnStop() }
     }
-    BackHandler { if (!state.busy) vm?.close(onClose) ?: onClose() }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-        val controlsHeight = minOf(280.dp, maxHeight * .38f)
-        val showGestureHint = maxHeight >= 480.dp
-        Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(if(p?.animation!=null) R.string.anim_title else R.string.edit_title)) }, navigationIcon = {
-            TextButton(enabled = !state.busy, onClick = { vm?.close(onClose) ?: onClose() }) { Text(stringResource(R.string.navigate_back)) }
-        }, actions = {
-            TextButton(enabled = state.canUndo && !state.busy && tool != 0, onClick = { vm?.undo() }) { Text(stringResource(R.string.edit_undo)) }
-            TextButton(enabled = state.canRedo && !state.busy && tool != 0, onClick = { vm?.redo() }) { Text(stringResource(R.string.edit_redo)) }
-            TextButton(enabled = p != null && !state.busy && !state.rendering && state.soundTool==null && tool != 0, onClick = { save = true }) { Text(stringResource(R.string.save)) }
-        })
-        if (state.busy || state.rendering || state.savingDraft) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(stringResource(if (state.savingDraft) R.string.edit_autosaving else R.string.edit_processing))
-        }
-        state.progress?.let { Text(stringResource(R.string.anim_progress,it.attempt,it.completed,it.total)) }
-        if (state.busy) TextButton(onClick = { vm?.cancel() }) { Text(stringResource(R.string.cancel)) }
-        if (state.error) {
-            Text(stringResource(state.animationIssue?.let(::animatedError) ?: R.string.edit_error), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { vm?.retry() }) { Text(stringResource(R.string.retry)) }
-        }
-        state.audioIssue?.let { Text(stringResource(soundError(it)),color=MaterialTheme.colorScheme.error) }
-        if (state.recovered) Text(stringResource(R.string.edit_recovered))
-        if (p != null) {
-            EditorCanvas(state, tool, selected, brush, soft, restore, crop, viewportReset, ::updateCrop, { selected = it }, { vm?.change(it) },
-                Modifier.fillMaxWidth().weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (showGestureHint) Text(stringResource(R.string.edit_canvas_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                TextButton(onClick = { viewportReset++ }) { Text(stringResource(R.string.edit_fit)) }
-            }
-            if (p.animation!=null && vm!=null) Column(Modifier.heightIn(max=if(tool==8) 280.dp else 170.dp).verticalScroll(rememberScrollState())) { AnimatedTimeline(p,state,vm,tool) }
-            if(p.sound!=null && vm!=null) SoundPlaybackControls(p,state,vm)
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                val tools=(if(p.animation==null) (0..7).toList() else listOf(8,9,0,1,3,4,5,6)+if(advancedTools) listOf(2,7) else emptyList()) + 10
-                val labels=listOf(R.string.edit_crop, R.string.edit_rotate, R.string.edit_dimensions, R.string.edit_background,
-                    R.string.edit_text, R.string.edit_emojis, R.string.edit_border, R.string.edit_layers,R.string.anim_duration,R.string.anim_speed,R.string.sound_tool)
-                tools.forEach { index ->
-                    val label=labels[index]
-                    FilterChip(tool == index, {
-                        if (tool == 0) return@FilterChip
-                        vm?.cancelSoundTool()
-                        tool = if (tool == index) -1 else index
-                        if(tool==10) vm?.openSoundTool()
-                        if (tool == 0) { crop = p.recipe.crop; cropRatio = null }
-                        vm?.showCrop(tool == 0)
-                    }, enabled = !state.busy, label = { Text(stringResource(label)) })
-                }
-            }
-            if(p.animation!=null) TextButton(enabled=!state.busy,onClick={advancedTools=!advancedTools}) { Text(stringResource(R.string.anim_more)) }
-            if (tool >= 0) Column(Modifier.fillMaxWidth().heightIn(max = controlsHeight).verticalScroll(rememberScrollState())) {
-                EditorControls(p, tool, selected, crop, ::updateCrop, { ratio ->
-                    cropRatio = ratio; updateCrop(crop)
-                }, { apply ->
-                    if (apply) vm?.change(rotatedSize(p, p.recipe.copy(crop = crop)))
-                    tool = -1; vm?.showCrop(false)
-                }, brush, soft, restore, { brush = it }, { soft = it }, { restore = it }, { selected = it }, { vm?.change(it) })
-                if (tool == 10 && vm != null) SoundControls(p,state,vm)
-                if (tool == 3 && vm != null) EditorBackgroundExtras(vm)
-            }
-        } else if (!state.busy) Text(stringResource(R.string.edit_no_project))
-        }
-    }
+    EditorStudio(state, vm, padding,
+        onClose = { vm?.close(onClose) ?: onClose() },
+        onSave = { save = true })
     if (state.pendingBackgroundSelection != null) AlertDialog(
         onDismissRequest={vm?.confirmBackgroundSelection(false)},
         title={Text(stringResource(R.string.edit_background))},

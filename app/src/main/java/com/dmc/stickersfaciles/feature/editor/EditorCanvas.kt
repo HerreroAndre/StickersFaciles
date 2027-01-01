@@ -33,6 +33,7 @@ fun EditorCanvas(state: EditorUiState, tool: Int, selected: String?, brush: Floa
     LaunchedEffect(reset) { zoom = 1f; pan = Offset.Zero }
     var ink by remember { mutableStateOf(listOf<EditPoint>()) }
     var moving by remember { mutableStateOf<EditPoint?>(null) }
+    LaunchedEffect(size) { ink = emptyList(); moving = null }
     val aspect = r.width.toFloat() / r.height
     val fitWidth = min(size.width.toFloat(), size.height * aspect) * .88f
     val fitHeight = fitWidth / aspect
@@ -48,7 +49,7 @@ fun EditorCanvas(state: EditorUiState, tool: Int, selected: String?, brush: Floa
     }
     val latestCrop by rememberUpdatedState(crop)
     val description = stringResource(R.string.edit_preview)
-    Canvas(modifier.semantics { contentDescription = description }.onSizeChanged { size = it }.pointerInput(p.id, tool, selected, r, brush, softness, restore, state.busy, state.rendering) {
+    Canvas(modifier.semantics { contentDescription = description }.onSizeChanged { size = it }.pointerInput(p.id, tool, selected, r, brush, softness, restore, state.busy, state.rendering, size) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             var start = sourceAt(down.position)

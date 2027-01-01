@@ -5,6 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import com.dmc.stickersfaciles.core.ui.AppDimensions
+import com.dmc.stickersfaciles.core.ui.AppSpacing
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -41,7 +45,8 @@ fun BackgroundRemovalControls(editor:EditorViewModel) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer);removal.cancel() }
     }
-    Button(enabled=!current.busy && removal.available,onClick={ opened=true;removal.start() }) {
+    Button(enabled=!current.busy && removal.available,onClick={ opened=true;removal.start() },
+        modifier=Modifier.fillMaxWidth().heightIn(min=AppDimensions.minimumTouchTarget)) {
         Text(stringResource(R.string.background_remove))
     }
     if(!removal.available) Text(stringResource(R.string.background_unavailable))
@@ -70,7 +75,11 @@ fun BackgroundRemovalControls(editor:EditorViewModel) {
                         }
                         current.preview?.takeIf { !current.rendering }?.let { Image(it.asImageBitmap(),stringResource(R.string.background_preview),Modifier.fillMaxSize()) }
                     }
-                    Row { Checkbox(state.compare,{removal.compare(it)});Text(stringResource(R.string.background_compare)) }
+                    Row(Modifier.fillMaxWidth().heightIn(min=AppDimensions.minimumTouchTarget)
+                        .toggleable(state.compare,role=Role.Checkbox,onValueChange=removal::compare)) {
+                        Checkbox(state.compare,null)
+                        Text(stringResource(R.string.background_compare),Modifier.weight(1f).padding(AppSpacing.small))
+                    }
                     if(project.animation!=null || project.sound!=null) TextButton(enabled=!current.rendering,onClick={editor.play()}) {
                         Text(stringResource(if(current.playing) R.string.anim_pause else R.string.sound_preview))
                     }
