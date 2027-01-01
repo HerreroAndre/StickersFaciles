@@ -17,7 +17,8 @@ data class EditorUiState(val drafts: List<DraftEntry> = emptyList(), val project
     val thumbnails: List<Pair<Long, Bitmap>> = emptyList(), val progress: AnimationProgress? = null,
     val animationIssue: AnimationIssue? = null, val soundTool: SoundToolState? = null,
     val audioIssue: AudioIssue? = null, val soundPositionUs: Long = 0, val soundRepeat: Boolean = false,
-    val pendingBackgroundSelection: AnimatedEdit? = null)
+    val pendingBackgroundSelection: AnimatedEdit? = null,
+    val playbackTarget: EditorPlaybackTarget = EditorPlaybackTarget.STICKER, val playbackPreparing: Boolean = false)
 class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle(),
     private val soundPlayer: AudioPlayback? = null, private val recorder: AudioRecorder? = null) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
@@ -70,7 +71,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         saved["draft"] = project.id
         cancelSoundTool()
         history = EditorHistory(EditorEdit(project.recipe,project.animation,project.sound))
-        _state.update { it.copy(project = project, preview = null, thumbnails = emptyList(), positionUs = project.animation?.selection?.startUs ?: 0, soundPositionUs = 0, audioIssue = null, canUndo = false, canRedo = false, recovered = false, error = false) }
+        _state.update { it.copy(project = project, preview = null, thumbnails = emptyList(), positionUs = project.animation?.selection?.startUs ?: 0, soundPositionUs = 0, playbackTarget = EditorPlaybackTarget.STICKER, playbackPreparing = false, audioIssue = null, canUndo = false, canRedo = false, recovered = false, error = false) }
         render(project)
         if (project.animation != null) thumbnails(0)
     }
@@ -233,21 +234,26 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         if (state.value.busy) return
         val bounded=if(p.recipe.temporalMask==null) timeUs.coerceIn(0,a.durationUs-1)
             else timeUs.coerceIn(a.selection.startUs,a.selection.endUs-1)
-        _state.update { it.copy(positionUs=bounded) }
+        _state.update { it.copy(positionUs=bounded, playbackTarget=EditorPlaybackTarget.STICKER) }
         render(backgroundPreviewProject ?: p)
     }
-    fun pause() { playbackGeneration++; playback?.cancel(); soundPlayer?.stop(); _state.update { it.copy(playing=false) } }
+    fun pause() { playbackGeneration++; playback?.cancel(); soundPlayer?.stop(); _state.update { it.copy(playing=false,playbackPreparing=false) } }
     fun play() {
+        if(state.value.playbackTarget==EditorPlaybackTarget.STICKER && state.value.playbackPreparing) { pause();return }
+        if(state.value.playbackTarget==EditorPlaybackTarget.CANDIDATE) pause()
         val p=backgroundPreviewProject ?: state.value.project ?: return
         if (p.sound != null) { playSound(p); return }
         val a=p.animation ?: return
         if (state.value.busy) return
         if (state.value.playing) { pause();return }
         rendering?.cancel();previewGeneration++
-        _state.update { it.copy(playing=true,rendering=false,error=false,animationIssue=null) }
+        _state.update { it.copy(playing=true,rendering=false,error=false,animationIssue=null,playbackTarget=EditorPlaybackTarget.STICKER,playbackPreparing=false) }
         val token=++playbackGeneration
+        val previous=playback
         playback=viewModelScope.launch(Dispatchers.Default) {
             try {
+                previous?.join()
+                ensureActive()
                 val info=repository.animationInfo(p)
                 val plan=AnimationTimeline.plan(info,a.selection,AnimationTarget.LOCAL)
                 var loops=0
@@ -275,7 +281,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
             catch (e: AnimationFailure) { if(token==playbackGeneration) _state.update { it.copy(error=true,animationIssue=e.issue) } }
             catch (_: OutOfMemoryError) { if(token==playbackGeneration) _state.update { it.copy(error=true,animationIssue=AnimationIssue.RESOURCES) } }
             catch (_: Exception) { if(token==playbackGeneration) _state.update { it.copy(error=true,animationIssue=AnimationIssue.CORRUPT) } }
-            finally { if(token==playbackGeneration) _state.update { it.copy(playing=false) } }
+            finally { if(token==playbackGeneration) _state.update { it.copy(playing=false,playbackPreparing=false) } }
         }
     }
     fun thumbnails(windowStartUs: Long) {
@@ -420,16 +426,18 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         val p=state.value.project ?: return
         pause()
         val at=us.coerceIn(0,SoundTimeline.durationUs(p))
-        _state.update { it.copy(soundPositionUs=at,positionUs=SoundTimeline.visualUs(p,at)) }
+        _state.update { it.copy(soundPositionUs=at,positionUs=SoundTimeline.visualUs(p,at),playbackTarget=EditorPlaybackTarget.STICKER) }
         render(p)
     }
     fun listenCandidate() {
+        if(state.value.playbackTarget==EditorPlaybackTarget.CANDIDATE && state.value.playbackPreparing) { pause();return }
+        if(state.value.playbackTarget==EditorPlaybackTarget.STICKER) pause()
         val p=state.value.project ?: return
         val t=state.value.soundTool ?: return
         val s=t.candidate ?: return
-        playSound(p.copy(sound=s),t.result)
+        playSound(p.copy(sound=s),t.result,EditorPlaybackTarget.CANDIDATE)
     }
-    private fun playSound(p:EditorProject, prepared:AudioResult? = null) {
+    private fun playSound(p:EditorProject, prepared:AudioResult? = null, target:EditorPlaybackTarget = EditorPlaybackTarget.STICKER) {
         if(state.value.playing) { pause(); return }
         if(state.value.busy || state.value.soundTool?.busy==true) return
         if(p.animation?.localCompatible==false) { _state.update { it.copy(animationIssue=AnimationIssue.DURATION,error=true) };return }
@@ -437,10 +445,14 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         val player=soundPlayer ?: return
         pause(); rendering?.cancel(); previewGeneration++
         val token=++playbackGeneration
+        _state.update { it.copy(playbackTarget=target,playbackPreparing=true) }
         val start=state.value.soundPositionUs.takeIf { it<SoundTimeline.durationUs(p) } ?: 0
+        val previous=playback
         playback=viewModelScope.launch {
             var generated:java.io.File?=null
             try {
+                previous?.join()
+                ensureActive()
                 val result=prepared ?: repository.soundPreview(p,sound).also { generated=it.file }
                 ensureActive()
                 if(token!=playbackGeneration) return@launch
@@ -457,7 +469,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
                             if(failed) throw AudioFailure(AudioIssue.CORRUPT)
                             if(!player.playing) throw AudioFailure(AudioIssue.ACCESS)
                         } else tailStart=android.os.SystemClock.elapsedRealtime()
-                        _state.update { it.copy(playing=true) }
+                        _state.update { it.copy(playing=true,playbackPreparing=false) }
                         var lastVisual=-1
                         while(isActive && token==playbackGeneration) {
                             val at=if(tailStart>0) maxOf(from,result.durationUs)+(android.os.SystemClock.elapsedRealtime()-tailStart)*1000
@@ -494,7 +506,7 @@ class EditorViewModel(private val repository: EditorRepository, private val save
             } catch(e:CancellationException) { throw e }
             catch(_:Exception) { if(token==playbackGeneration) _state.update { it.copy(audioIssue=AudioIssue.PROCESSING) } }
             finally {
-                if(token==playbackGeneration) { player.stop();_state.update { it.copy(playing=false) } }
+                if(token==playbackGeneration) { player.stop();_state.update { it.copy(playing=false,playbackPreparing=false) } }
                 withContext(NonCancellable) { repository.releaseSoundTemporary(p.id,generated) }
             }
         }

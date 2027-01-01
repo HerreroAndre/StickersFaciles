@@ -7,6 +7,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.dmc.stickersfaciles.core.ui.AppSpacing
+import com.dmc.stickersfaciles.core.ui.AppDimensions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
@@ -33,55 +38,66 @@ fun AnimatedGuide() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AnimatedTimeline(p:EditorProject,state:EditorUiState,vm:EditorViewModel,tool:Int) {
+fun AnimatedTimeline(p:EditorProject,state:EditorUiState,vm:EditorViewModel?,tool:Int,visible:Boolean = true) {
     val a=p.animation ?: return
     val s=a.selection
-    var range by remember(s) { mutableStateOf((s.startUs/1_000_000f)..(s.endUs/1_000_000f)) }
+    var range by rememberSaveable(p.id,s.startUs,s.endUs,stateSaver=MediaRangeSaver) { mutableStateOf((s.startUs/1_000_000f)..(s.endUs/1_000_000f)) }
     var window by rememberSaveable(p.id) { mutableLongStateOf(0) }
-    LaunchedEffect(window,p.id) { vm.thumbnails(window) }
-    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-        Row(horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()) {
-            TextButton(enabled=!state.busy,onClick=vm::play) { Text(stringResource(if(state.playing) R.string.anim_pause else R.string.anim_play)) }
-            Text(stringResource(R.string.anim_position,state.positionUs/1_000_000.0))
-        }
+    var precise by rememberSaveable(p.id) { mutableStateOf(false) }
+    // Se conserva una sola instancia; plegar no vuelve a pedir la misma ventana.
+    var requestedWindow by remember(p.id) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(window,p.id,visible) {
+        if(visible && requestedWindow!=window) { vm?.thumbnails(window);requestedWindow=window }
+    }
+    Column(Modifier.fillMaxWidth().padding(AppSpacing.compact).testTag("editor_timeline_"+tool),verticalArrangement=Arrangement.spacedBy(AppSpacing.small)) {
+        Text(stringResource(R.string.media_source_duration,a.durationUs/1_000_000.0),style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.anim_selection,s.startUs/1_000_000.0,s.endUs/1_000_000.0,a.resultMs/1000.0))
-        val seek=stringResource(R.string.anim_seek)
-        Slider(state.positionUs/1_000_000f,{vm.seek((it*1_000_000).toLong())},enabled=!state.busy,
-            valueRange=0f..(a.durationUs/1_000_000f),modifier=Modifier.semantics { contentDescription=seek })
-        if (tool==8) {
-            Text(stringResource(R.string.anim_source_duration,a.durationUs/1_000_000.0))
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                state.thumbnails.forEach { (time,image) ->
-                    TextButton(onClick={vm.seek(time)},enabled=!state.busy) {
-                        Image(image.asImageBitmap(),stringResource(R.string.anim_thumbnail,time/1_000_000.0),Modifier.size(56.dp))
-                    }
+        Text(stringResource(R.string.media_selection_duration,(s.endUs-s.startUs)/1_000_000.0,a.resultMs/1000.0),style=MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            state.thumbnails.forEach { (time,image) ->
+                TextButton(onClick={vm?.seek(time)},enabled=!state.busy && state.soundTool==null) {
+                    Image(image.asImageBitmap(),stringResource(R.string.anim_thumbnail,time/1_000_000.0),Modifier.size(56.dp))
                 }
             }
-            Row {
-                TextButton(enabled=window>0 && !state.busy,onClick={window=maxOf(0,window-30_000_000)}) { Text(stringResource(R.string.anim_previous_window)) }
-                TextButton(enabled=window+30_000_000<a.durationUs && !state.busy,onClick={window+=30_000_000}) { Text(stringResource(R.string.anim_next_window)) }
-            }
-            val description=stringResource(R.string.anim_start_end)
-            RangeSlider(range,{range=it},valueRange=0f..(a.durationUs/1_000_000f),enabled=!state.busy,
-                modifier=Modifier.semantics { contentDescription=description },
-                onValueChangeFinished={vm.temporal((range.start*1_000_000).toLong(),minOf(a.durationUs,(range.endInclusive*1_000_000).toLong()),s.speedPermille)})
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+        }
+        if(state.thumbnails.isEmpty()) Text(stringResource(R.string.media_frames_missing),style=MaterialTheme.typography.bodySmall)
+        FlowRow {
+            TextButton(enabled=window>0 && !state.busy,onClick={window=maxOf(0,window-30_000_000)}) { Text(stringResource(R.string.anim_previous_window)) }
+            TextButton(enabled=window+30_000_000<a.durationUs && !state.busy,onClick={window+=30_000_000}) { Text(stringResource(R.string.anim_next_window)) }
+        }
+        val description=stringResource(R.string.anim_start_end)
+        RangeSlider(range,{range=it},valueRange=0f..(a.durationUs/1_000_000f),enabled=!state.busy && state.soundTool==null,
+            modifier=Modifier.heightIn(min=AppDimensions.minimumTouchTarget).testTag("editor_animation_range").semantics { contentDescription=description },
+            onValueChangeFinished={vm?.temporal((range.start*1_000_000).toLong(),minOf(a.durationUs,(range.endInclusive*1_000_000).toLong()),s.speedPermille)})
+        TextButton(onClick={precise=!precise}) { Text(stringResource(R.string.media_animation_precision)) }
+        Column(Modifier.heightIn(max=if(precise) androidx.compose.ui.unit.Dp.Infinity else 0.dp)
+            .clipToBounds().then(if(!precise) Modifier.clearAndSetSemantics {} else Modifier)) {
+            FlowRow {
                 listOf(R.string.anim_start_before to (-100_000L to 0L),R.string.anim_start_after to (100_000L to 0L),
                     R.string.anim_end_before to (0L to -100_000L),R.string.anim_end_after to (0L to 100_000L)).forEach { (label,offset) ->
-                    TextButton(enabled=!state.busy,onClick={
-                        vm.temporal((s.startUs+offset.first).coerceIn(0,a.durationUs-1),(s.endUs+offset.second).coerceIn(1,a.durationUs),s.speedPermille)
+                    TextButton(enabled=!state.busy && state.soundTool==null,onClick={
+                        vm?.temporal((s.startUs+offset.first).coerceIn(0,a.durationUs-1),(s.endUs+offset.second).coerceIn(1,a.durationUs),s.speedPermille)
                     }) { Text(stringResource(label)) }
                 }
             }
-            Row { Switch(s.loops==0,{vm.temporalLoop(if(it) 0 else 1)},enabled=!state.busy);Text(stringResource(R.string.anim_loop)) }
         }
-        if (tool==9) Row(Modifier.horizontalScroll(rememberScrollState())) {
+        Text(stringResource(R.string.anim_speed),style=MaterialTheme.typography.titleSmall)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
             val labels=androidx.compose.ui.res.stringArrayResource(R.array.anim_speed_labels)
             listOf(500,750,1000,1500,2000).forEachIndexed { index,speed ->
-                FilterChip(s.speedPermille==speed,{vm.temporal(s.startUs,s.endUs,speed)},enabled=!state.busy,label={Text(labels[index])})
+                FilterChip(s.speedPermille==speed,{vm?.temporal(s.startUs,s.endUs,speed)},enabled=!state.busy && state.soundTool==null,
+                    label={Text(labels[index])},modifier=Modifier.heightIn(min=AppDimensions.minimumTouchTarget).testTag("editor_speed_"+speed))
             }
+        }
+        EditorRepeatControl(p,state,!state.busy && state.soundTool==null) {
+            if(p.sound!=null) vm?.repeatSound(it) else vm?.temporalLoop(if(it) 0 else 1)
+        }
+        // Se conserva la repetición de receta animada, independiente del ciclo sonoro de preview.
+        if(p.sound!=null) Row {
+            Checkbox(s.loops==0,{vm?.temporalLoop(if(it) 0 else 1)},enabled=!state.busy && state.soundTool==null)
+            Text(stringResource(R.string.anim_loop))
         }
         if (!a.localCompatible) Text(stringResource(R.string.anim_local_limit,AnimationCapabilities.LOCAL_MAX_DURATION_MS/1000),color=MaterialTheme.colorScheme.error)
         else if (!a.whatsappCompatible) Text(stringResource(R.string.anim_wa_limit,AnimationCapabilities.WHATSAPP_MAX_DURATION_MS/1000))

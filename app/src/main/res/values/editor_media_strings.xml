@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_sticker">Sticker completo</string>
+    <string name="media_play">Reproducir sticker</string>
+    <string name="media_pause">Pausar sticker</string>
+    <string name="media_preparing">Cancelar preparación de reproducción</string>
+    <string name="media_preparing_state">Preparando reproducción…</string>
+    <string name="media_position">%1$.2f / %2$.2f s</string>
+    <string name="media_cycle_duration">Duración del ciclo: %1$.2f s</string>
+    <string name="media_candidate_position">La última posición es del candidato; reproducí el sticker para volver.</string>
+    <string name="media_expand_timeline">Expandir línea de tiempo</string>
+    <string name="media_collapse_timeline">Plegar línea de tiempo</string>
+    <string name="media_seek">Posición del sticker completo</string>
+    <string name="media_repeat">Repetir vista previa</string>
+    <string name="media_candidate">Audio en edición · sin aplicar</string>
+    <string name="media_candidate_hint">La escucha usa este candidato con el visual. Aplicá los cambios para incorporarlos al sticker.</string>
+    <string name="media_listen_candidate">Escuchar candidato</string>
+    <string name="media_pause_candidate">Pausar candidato</string>
+    <string name="media_candidate_preparing">Cancelar preparación del candidato</string>
+    <string name="media_wave_result">Onda real del fragmento preparado, con sus silencios y volumen. Los marcadores delimitan el contenido de audio.</string>
+    <string name="media_wave_missing">La forma de onda aparece cuando termina de prepararse el fragmento.</string>
+    <string name="media_wave_position">Posición del candidato: %1$.2f s</string>
+    <string name="media_source_duration">Duración original: %1$.2f s</string>
+    <string name="media_selection_duration">Fragmento original: %1$.2f s · resultado a esta velocidad: %2$.2f s</string>
+    <string name="media_animation_precision">Inicio y fin · ajustes de precisión</string>
+    <string name="media_frames_missing">Todavía no hay miniaturas disponibles para esta ventana.</string>
+    <string name="media_record_limit">Grabación local: hasta %1$d s</string>
+    <string name="media_audio_details">Recorte y volumen</string>
+    <string name="media_audio_hide_details">Plegar recorte y volumen</string>
+    <string name="media_audio_advanced">Sincronización y silencio</string>
+    <string name="media_audio_hide_advanced">Plegar sincronización</string>
+</resources>

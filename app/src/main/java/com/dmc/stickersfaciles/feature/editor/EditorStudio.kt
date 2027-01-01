@@ -61,7 +61,7 @@ internal fun EditorStudio(state: EditorUiState, vm: EditorViewModel?, padding: P
         val updated = workspace.select(next, animation, state.busy, soundPending)
         if (updated == workspace) return
         if (next == 0 && !workspace.cropping) { crop = p?.recipe?.crop ?: EditCrop(); ratio = null }
-        if (next != workspace.tool) vm?.pause()
+        if (next != workspace.tool && next !in 8..9) vm?.pause()
         workspace = updated
         if (next == 10 && !soundPending) vm?.openSoundTool()
     }
@@ -128,19 +128,26 @@ internal fun EditorStudio(state: EditorUiState, vm: EditorViewModel?, padding: P
                 }
                 if (gestureHelp) Text(stringResource(R.string.edit_canvas_hint), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = AppSpacing.medium))
-                if (vm != null && (animation || p.sound != null)) Column(
+                if (animation || p.sound != null) Column(
                     Modifier.fillMaxWidth().heightIn(max = mediaLimit).verticalScroll(rememberScrollState())) {
-                    if (animation && workspace.tool !in 8..9) controlsState.SaveableStateProvider("timeline") {
-                        AnimatedTimeline(p, state, vm, -1)
-                    }
-                    if (p.sound != null) SoundPlaybackControls(p, state, vm)
+                    EditorPlaybackControls(p,state,!state.busy && !workspace.cropping && state.soundTool?.busy!=true,
+                        workspace.tool in 8..9 && workspace.expanded,
+                        onPlay={vm?.play()},
+                        onSeek={if(p.sound!=null) vm?.seekSound(it) else vm?.seek(editorVisualSeekUs(p,it))},
+                        onRepeat={if(p.sound!=null) vm?.repeatSound(it) else vm?.temporalLoop(if(it) 0 else 1)},
+                        onTimeline={
+                            if(workspace.tool in 8..9 && workspace.expanded) workspace=workspace.togglePanel()
+                            else select(8)
+                        })
                 }
                 EditorToolBar(workspace, animation, state.busy, soundPending) { group ->
                     val next = if (editorToolGroup(workspace.tool) == group) workspace.tool else editorDefaultTool(group)
                     select(next)
                 }
-                if (workspace.tool >= 0) {
-                    Surface(modifier = Modifier.heightIn(max = panelMaximum), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                run {
+                    Surface(modifier = Modifier.heightIn(max = if(workspace.tool>=0) panelMaximum else 0.dp)
+                        .clipToBounds().then(if(workspace.tool<0) Modifier.clearAndSetSemantics {} else Modifier),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column {
                             val panelDescription = stringResource(if (workspace.expanded) R.string.studio_panel_expanded else R.string.studio_panel_collapsed)
                             Row(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.medium),
@@ -177,10 +184,14 @@ internal fun EditorStudio(state: EditorUiState, vm: EditorViewModel?, padding: P
                                             ::finishCrop, brush, soft, restore, { brush = it }, { soft = it }, { restore = it },
                                             { selected = it }, { vm?.change(it) }, cropActions = false)
                                     }
-                                    if (workspace.tool == 10 && vm != null) SoundControls(p, state, vm)
+                                    if (workspace.tool == 10 && vm != null) SoundControls(p, state, vm,showActions=false)
                                 }
-                                if (workspace.tool in 8..9 && vm != null) controlsState.SaveableStateProvider("timeline") {
-                                    AnimatedTimeline(p, state, vm, workspace.tool)
+                                if (animation) controlsState.SaveableStateProvider("timeline") {
+                                    val visible=workspace.tool in 8..9
+                                    Column(Modifier.heightIn(max=if(visible) androidx.compose.ui.unit.Dp.Infinity else 0.dp)
+                                        .clipToBounds().then(if(!visible) Modifier.clearAndSetSemantics {} else Modifier)) {
+                                        AnimatedTimeline(p,state,vm,workspace.tool,visible && workspace.expanded)
+                                    }
                                 }
                             }
                             if (workspace.cropping) {
@@ -190,9 +201,11 @@ internal fun EditorStudio(state: EditorUiState, vm: EditorViewModel?, padding: P
                                     Button(enabled = !state.busy, onClick = { finishCrop(true) }, modifier = Modifier.testTag("editor_crop_apply")) { Text(stringResource(R.string.edit_apply)) }
                                     TextButton(enabled = !state.busy, onClick = { finishCrop(false) }, modifier = Modifier.testTag("editor_crop_cancel")) { Text(stringResource(R.string.cancel)) }
                                 }
-                            } else if (soundPending) Text(stringResource(
-                                if (state.soundTool.recording) R.string.studio_recording_panel else R.string.studio_sound_pending),
-                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = AppSpacing.medium))
+                            } else if (soundPending) {
+                                Text(stringResource(if(state.soundTool.recording) R.string.studio_recording_panel else R.string.studio_sound_pending),
+                                    style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=AppSpacing.medium))
+                                SoundDecisionControls(state,{vm?.applySound()},{vm?.cancelSoundTool()},{vm?.stopRecording()})
+                            }
                         }
                     }
                 }
