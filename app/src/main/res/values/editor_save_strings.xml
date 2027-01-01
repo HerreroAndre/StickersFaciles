@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="save_organization">Paquetes y etiquetas</string>
+    <string name="save_organization_notice">Estas selecciones se aplican al guardar el nuevo sticker. Podés elegir varios paquetes y etiquetas.</string>
+    <string name="save_advanced">Opciones avanzadas</string>
+    <string name="save_show">Mostrar</string>
+    <string name="save_hide">Ocultar</string>
+    <string name="save_expanded">Expandido</string>
+    <string name="save_collapsed">Plegado</string>
+    <string name="save_static_format">Formato local: PNG sin pérdida. Se conserva la configuración del editor.</string>
+    <string name="save_animated_format">Formato local: WebP animado. Se conservan el fragmento, la velocidad y la repetición seleccionados.</string>
+    <string name="save_dimensions">Dimensiones configuradas: %1$d × %2$d px</string>
+    <string name="save_animation_duration">Duración del resultado animado: %1$.2f s</string>
+    <string name="save_audio_format">Sonido local: WAV. Se conservan el fragmento, el volumen y la sincronización aplicados.</string>
+    <string name="save_sound_review">El asistente revisará los límites y la compatibilidad del sonido antes de exportar. No lo quitamos ni lo recortamos automáticamente; la reproducción en cada cliente sigue pendiente de comprobación.</string>
+    <string name="save_error">No pudimos guardar el sticker. Revisá el acceso, el espacio disponible o la integridad del contenido y reintentá. Conservamos el proyecto.</string>
+    <string name="save_draft_error">No pudimos guardar el borrador. Conservamos el proyecto abierto para que puedas reintentar.</string>
+    <string name="save_confirmed_exit">Sticker guardado en Biblioteca. Falta completar la salida del editor; Continuar reintenta la salida sin guardar otro sticker.</string>
+    <string name="save_continue">Continuar</string>
+    <string name="save_entity_notice">Crear conserva el paquete o la etiqueta aunque cierres este formulario. La pertenencia del sticker se confirma al guardarlo.</string>
+    <string name="save_create_select">Crear y seleccionar</string>
+    <string name="save_entity_error">No pudimos crear el paquete o la etiqueta. Revisá el nombre y reintentá.</string>
+    <string name="save_draft_confirmed">Borrador guardado</string>
+    <string name="save_cancelled">Guardado cancelado. El proyecto sigue abierto y conserva las ediciones aplicadas.</string>
+    <string name="save_sound_duration_warning">El sonido supera el límite de WhatsApp. Ajustalo en Sonido antes de exportar; el asistente mantendrá sus validaciones.</string>
+    <string name="save_export_busy">Exportación está ocupada. Esperá a que termine para continuar al asistente.</string>
+    <string name="save_success">Sticker guardado en Biblioteca</string>
+</resources>

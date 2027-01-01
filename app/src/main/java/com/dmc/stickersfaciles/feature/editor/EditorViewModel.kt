@@ -18,7 +18,9 @@ data class EditorUiState(val drafts: List<DraftEntry> = emptyList(), val project
     val animationIssue: AnimationIssue? = null, val soundTool: SoundToolState? = null,
     val audioIssue: AudioIssue? = null, val soundPositionUs: Long = 0, val soundRepeat: Boolean = false,
     val pendingBackgroundSelection: AnimatedEdit? = null,
-    val playbackTarget: EditorPlaybackTarget = EditorPlaybackTarget.STICKER, val playbackPreparing: Boolean = false)
+    val playbackTarget: EditorPlaybackTarget = EditorPlaybackTarget.STICKER, val playbackPreparing: Boolean = false,
+    val saveReceipt: EditorSaveReceipt? = null, val draftSaved: DraftSaveStamp? = null, val draftError: Boolean = false,
+    val saveCancelled: Boolean = false)
 class EditorViewModel(private val repository: EditorRepository, private val saved: SavedStateHandle = SavedStateHandle(),
     private val soundPlayer: AudioPlayback? = null, private val recorder: AudioRecorder? = null) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
@@ -37,6 +39,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     private var cropPreview = false
     private var work: Job? = null
     private val disk = Mutex()
+    private val draftWrites = java.util.concurrent.atomic.AtomicInteger()
+    private var saveContinuation = EditorSaveContinuation()
+    private fun restoredSave(projectId: String) =
+        EditorSaveReceipt.restore(saved.get<ArrayList<String>>("saveReceipt"))?.takeIf { it.projectId == projectId }
     init { refresh(); saved.get<String>("draft")?.let(::open) }
     fun refresh() { viewModelScope.launch { try {
         val entries = withContext(Dispatchers.IO) { repository.drafts.list() }; _state.update { it.copy(drafts = entries) }
@@ -66,6 +72,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
         activate(project); _state.update { it.copy(recovered = backup) }
     }
     private fun activate(project: EditorProject) {
+        val receipt = restoredSave(project.id)
+        saveContinuation = EditorSaveContinuation(receipt)
+        if (receipt == null) saved["saveReceipt"] = null
+        _state.update { it.copy(saveReceipt = receipt, savedId = receipt?.stickerId, draftSaved = null, draftError = false) }
         backgroundPreviewProject = null
         cropPreview = false
         saved["draft"] = project.id
@@ -120,26 +130,46 @@ class EditorViewModel(private val repository: EditorRepository, private val save
     }
     suspend fun flush(): Boolean {
         val p = state.value.project ?: return true
+        draftWrites.incrementAndGet()
         _state.update { it.copy(savingDraft = true) }
         return try {
             disk.withLock { withContext(Dispatchers.IO) { repository.drafts.save(p) } }
-            _state.update { it.copy(savingDraft = false) }; true
-        } catch (e: CancellationException) { _state.update { it.copy(savingDraft = false) }; throw e }
-        catch (_: Exception) { _state.update { it.copy(savingDraft = false, error = true) }; false }
+            _state.update {
+                if (it.project?.id == p.id && it.project.revision == p.revision)
+                    it.copy(draftSaved = DraftSaveStamp(p.id, p.revision), draftError = false) else it
+            }
+            true
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) {
+            _state.update { if (it.project?.id == p.id) it.copy(draftError = true, error = true) else it }
+            false
+        } finally {
+            draftWrites.decrementAndGet()
+            _state.update { it.copy(savingDraft = draftWrites.get() > 0) }
+        }
     }
     fun retry() { viewModelScope.launch { if (flush()) state.value.project?.let(::render) }; refresh() }
     fun close(onClosed: () -> Unit) {
-        if (state.value.busy) return
-        cancelSoundTool()
+        if (state.value.project == null) return
+        operation { if (finishClose()) onClosed() }
+    }
+    private suspend fun finishClose(mayClose: () -> Boolean = { true }): Boolean {
+        if (!mayClose()) return false
         persist?.cancel()
-        viewModelScope.launch { if (flush()) {
-            cancelSoundTool(); pause(); rendering?.cancel(); thumbnailJob?.cancel()
-            frames.withLock {
-                saved["draft"] = null
-                _state.update { it.copy(project = null, preview = null, thumbnails = emptyList()) }
-            }
-            refresh(); onClosed()
-        } }
+        _state.update { it.copy(progress = AnimationProgress(0, 0, 1, com.dmc.stickersfaciles.core.media.MediaStage.SAVING)) }
+        val project = state.value.project
+        if (!flush()) {
+            _state.update { it.copy(rendering = false) }
+            return false
+        }
+        cancelSoundTool(); pause(); rendering?.cancel(); thumbnailJob?.cancel()
+        return frames.withLock {
+            if (!mayClose() || state.value.project?.id != project?.id || state.value.project?.revision != project?.revision) return@withLock false
+            saved["draft"] = null
+            _state.update { it.copy(project = null, preview = null, thumbnails = emptyList(), draftSaved = null) }
+            refresh()
+            true
+        }
     }
     fun discard(id: String) = operation {
         withContext(Dispatchers.IO) { disk.withLock { repository.drafts.discard(id) } }; refresh()
@@ -150,15 +180,42 @@ class EditorViewModel(private val repository: EditorRepository, private val save
             repository.drafts.save(p.copy(name = name.take(120), revision = p.revision + 1, modified = System.currentTimeMillis()))
         } }; refresh()
     }
-    fun save(name: String, favorite: Boolean, tags: Set<String>, packs: Set<String>, onSaved: (String) -> Unit) = operation {
-        persist?.cancel(); rendering?.cancel()
-        val old = state.value.project ?: return@operation
-        val p = if (old.name == name) old else old.copy(name = name.take(120), revision = old.revision + 1, modified = System.currentTimeMillis())
-        _state.update { it.copy(project = p) }
-        val id = disk.withLock { frames.withLock { repository.save(p, name, favorite, tags, packs) { progress ->
-            _state.update { if (it.busy && it.project?.id == p.id) it.copy(progress = progress) else it }
-        } } }
-        _state.update { it.copy(savedId = id, busy = false) }; onSaved(id)
+    fun saveAndLeave(form: EditorSaveForm, destination: EditorSaveDestination,
+        canContinue: () -> Boolean = { true }, onCompleted: (EditorSaveReceipt) -> Unit) {
+        val current = state.value
+        val project = current.project ?: return
+        if (current.saveReceipt == null && !(if (destination == EditorSaveDestination.EXPORT)
+                editorCanSaveAndExport(current) else editorCanSave(current))) return
+        val request = EditorSaveRequest(project.id, form.copy(name = form.name.take(120),
+            tags = form.tags.toSet(), packs = form.packs.toSet()), destination)
+        operation {
+            _state.update { it.copy(saveCancelled = false, audioIssue = null) }
+            try { saveContinuation.run(request, commit = { input ->
+                persist?.cancel(); rendering?.cancel()
+                val old = state.value.project ?: error("Project closed")
+                check(old.id == input.projectId)
+                val p = if (old.name == input.form.name) old else old.copy(name = input.form.name,
+                    revision = old.revision + 1, modified = System.currentTimeMillis())
+                _state.update { it.copy(project = p) }
+                disk.withLock { frames.withLock {
+                    repository.save(p, input.form.name, input.form.favorite, input.form.tags, input.form.packs) { progress ->
+                        _state.update { if (it.busy && it.project?.id == p.id) it.copy(progress = progress) else it }
+                    }
+                } }
+            }, onConfirmed = { receipt ->
+                saved["saveReceipt"] = receipt.savedState()
+                _state.update { it.copy(savedId = receipt.stickerId, saveReceipt = receipt) }
+            }, close = {
+                finishClose { saveContinuation.receipt?.destination != EditorSaveDestination.EXPORT || canContinue() }
+            }, onCompleted = { receipt ->
+                saved["saveReceipt"] = null
+                _state.update { it.copy(saveReceipt = null, savedId = receipt.stickerId) }
+                onCompleted(receipt)
+            }) } catch (e: CancellationException) {
+                _state.update { it.copy(saveCancelled = it.saveReceipt == null) }
+                throw e
+            }
+        }
     }
     fun backgroundProcessor(cpu: com.dmc.stickersfaciles.feature.editor.segmentation.U2NetCpu) = repository.backgroundProcessor(cpu)
     fun showBackgroundPreview(source: EditorProject, recipe: EditRecipe): Boolean {
@@ -511,7 +568,10 @@ class EditorViewModel(private val repository: EditorRepository, private val save
             }
         }
     }
-    fun cancel() { work?.cancel();cancelSoundTool();pause() }
+    fun cancel() {
+        if (state.value.progress?.stage == com.dmc.stickersfaciles.core.media.MediaStage.SAVING) return
+        work?.cancel(); cancelSoundTool(); pause()
+    }
     override fun onCleared() { cancelSoundTool(); pause(); soundPlayer?.close();thumbnailJob?.cancel();rendering?.cancel() }
 
 }

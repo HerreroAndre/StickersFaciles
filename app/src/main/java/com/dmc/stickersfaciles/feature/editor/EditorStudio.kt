@@ -105,7 +105,9 @@ internal fun EditorStudio(state: EditorUiState, vm: EditorViewModel?, padding: P
                     Text(stringResource(if (state.savingDraft) R.string.edit_autosaving else R.string.edit_processing),
                         style = MaterialTheme.typography.labelSmall)
                 }
-                if (state.error) ErrorMessage(stringResource(state.animationIssue?.let(::animatedError) ?: R.string.edit_error),
+                if (!state.busy && !state.savingDraft && !state.error && state.draftSaved?.matches(p) == true)
+                    Text(stringResource(R.string.save_draft_confirmed), style = MaterialTheme.typography.labelSmall)
+                if (state.error) ErrorMessage(stringResource(if (state.draftError) R.string.save_draft_error else state.animationIssue?.let(::animatedError) ?: R.string.edit_error),
                     { vm?.retry() })
                 state.audioIssue?.let { Text(stringResource(soundError(it)), color = MaterialTheme.colorScheme.error) }
                 if (state.recovered) Text(stringResource(R.string.edit_recovered), style = MaterialTheme.typography.labelSmall)

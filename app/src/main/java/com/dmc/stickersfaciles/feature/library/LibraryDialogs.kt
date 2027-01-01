@@ -66,7 +66,7 @@ fun OrganizationContent(ids: Set<String>, library: Library, vm: LibraryViewModel
 }
 
 @Composable
-private fun AssignmentRow(label: String, state: AssignmentState, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun AssignmentRow(label: String, state: AssignmentState, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val toggle = when (state) {
         AssignmentState.NONE -> ToggleableState.Off
         AssignmentState.SOME -> ToggleableState.Indeterminate

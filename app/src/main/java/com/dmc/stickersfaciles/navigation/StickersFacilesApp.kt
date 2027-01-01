@@ -34,6 +34,7 @@ import com.dmc.stickersfaciles.core.ui.AppMotion
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -105,6 +106,10 @@ fun StickersFacilesApp(
     val libraryState = libraryViewModel?.state?.collectAsStateWithLifecycle()?.value ?: LibraryUiState(loading = false)
     val selectedIds = libraryBrowser.selection.ids.intersect(libraryBrowser.visible(libraryState.library).map { it.id }.toSet())
     val snackbar = remember { SnackbarHostState() }
+    val feedbackScope = androidx.compose.runtime.rememberCoroutineScope()
+    val savedMessage = stringResource(R.string.save_success)
+    val exportBusyFlow = remember(exportViewModel) { exportViewModel?.state?.map { it.busy }?.distinctUntilChanged() }
+    val exportBusy = exportBusyFlow?.collectAsStateWithLifecycle(initialValue = true)?.value == true
     val undo = libraryViewModel?.trashUndo?.collectAsStateWithLifecycle()?.value
     val movedMessage = stringResource(R.string.trash_moved)
     val undoLabel = stringResource(R.string.trash_undo)
@@ -264,8 +269,14 @@ fun StickersFacilesApp(
             composable("editor") {
                 com.dmc.stickersfaciles.feature.editor.EditorScreen(padding, editorViewModel, libraryViewModel,
                     onClose = { navController.popBackStack() },
-                    onLibrary = { navController.popBackStack(); navController.navigateMain(MainDestination.LIBRARY) },
-                    onExport = { ids, name, source -> navController.popBackStack(); openExport(ids, name, source) })
+                    onLibrary = {
+                        navController.popBackStack(); navController.navigateMain(MainDestination.LIBRARY)
+                        feedbackScope.launch { snackbar.showSnackbar(savedMessage) }
+                    },
+                    onExport = { ids, name, source ->
+                        navController.popBackStack(); openExport(ids, name, source)
+                        feedbackScope.launch { snackbar.showSnackbar(savedMessage) }
+                    }, exportAvailable = !exportBusy, exportReady = { exportViewModel?.state?.value?.busy != true })
             }
             composable(MainDestination.WHATSAPP.route) {
                 WhatsAppScreen(padding, integrationViewModel, libraryVm = libraryViewModel,
